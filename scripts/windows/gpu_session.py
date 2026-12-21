@@ -16,10 +16,14 @@ from gpu_probe import gpu_inventory
 from launch import private_directory, tray_commands
 
 
+def in_window(hour: int, policy: argparse.Namespace) -> bool:
+    return (hour - policy.start) % 24 < (policy.end - policy.start) % 24
+
+
 def availability(
     card: dict[str, Any] | None, hour: int, idle_ms: int, policy: argparse.Namespace
 ) -> tuple[int, str]:
-    if (hour - policy.start) % 24 >= (policy.end - policy.start) % 24:
+    if not in_window(hour, policy):
         return 0, "Hors plage horaire"
     if idle_ms < policy.idle * 60000:
         return 0, "Activité récente"

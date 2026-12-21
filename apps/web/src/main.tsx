@@ -19,7 +19,14 @@ void i18n.use(initReactI18next).init({
 			translation: {
 				...supervisionFr,
 				network: "Réseau privé",
-				inference: "IA privée · 0.15.0",
+				inference: "IA privée · 0.17.0",
+				manager:
+					"Icône OCN → Gestionnaire de modèles IA : vérifier, télécharger ou choisir le modèle au prochain démarrage. Les autres PC restent en consultation uniquement.",
+				rates: "Débits locaux sur 24 h · moyennes par modèle et périphérique",
+				ratesHelp:
+					"Les questions et leurs longueurs varient. Ces mesures ne sont pas un test à charge identique.",
+				noRates: "Aucune génération locale mesurée.",
+				samples: "mesure(s)",
 				catalog: "Catalogue GGUF · modèles actifs et déclarés",
 				replicas: "déclarations en ligne",
 				unloaded: "Non chargé sur ce PC · consultation uniquement",
@@ -108,6 +115,12 @@ type Exchange = {
 	failure?: string;
 	contextual: boolean;
 };
+type ModelRate = {
+	digest: string;
+	device: string;
+	samples: number;
+	speed: number;
+};
 type Model = {
 	label: string;
 	digest: string;
@@ -170,6 +183,16 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 				signal,
 			});
 			if (!response.ok) throw new Error("catalog");
+			return response.json();
+		},
+		retry: false,
+		refetchInterval: 10000,
+	});
+	const rates = useQuery({
+		queryKey: ["model-rates"],
+		queryFn: async ({ signal }): Promise<ModelRate[]> => {
+			const response = await fetch("/api/v1/models/rates", { headers, signal });
+			if (!response.ok) throw new Error("model-rates");
 			return response.json();
 		},
 		retry: false,
@@ -273,6 +296,7 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			</h2>
 			<details>
 				<summary>{t("catalog")}</summary>
+				<p className="my-2 text-sm">{t("manager")}</p>
 				{catalog.isError && <p role="alert">{t("error")}</p>}
 				{catalog.data?.map((model) => (
 					<div className="my-2 break-all text-sm" key={model.digest}>
@@ -284,6 +308,28 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 						<p>SHA-256 · {model.digest}</p>
 					</div>
 				))}
+				<h3 className="mt-4 font-semibold">{t("rates")}</h3>
+				{rates.isError && <p role="alert">{t("error")}</p>}
+				{rates.data?.length === 0 && <p>{t("noRates")}</p>}
+				{rates.data?.map((rate) => (
+					<p
+						key={`${rate.digest}:${rate.device}`}
+						className="my-2 break-words text-sm"
+					>
+						{catalog.data?.find((m) => m.digest === rate.digest)?.label ??
+							"GGUF"}{" "}
+						· <code title={rate.digest}>{rate.digest.slice(0, 12)}</code> ·{" "}
+						{rate.device} ·{" "}
+						<strong>
+							{rate.speed.toLocaleString(i18n.language, {
+								maximumFractionDigits: 1,
+							})}{" "}
+							{t("speed")}
+						</strong>{" "}
+						· {rate.samples} {t("samples")}
+					</p>
+				))}
+				<p className="text-sm text-slate-400">{t("ratesHelp")}</p>
 			</details>
 			<strong aria-live="polite">
 				{t(

@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "0.15.0"
+#define Version "0.17.0"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
@@ -42,6 +42,8 @@ Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\cuda"
 Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\vulkan"
 Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\scripts\windows\{#PG}\native\bin"
 Source: "station.py"; DestDir: "{app}\scripts\windows"
+Source: "model_manager.py"; DestDir: "{app}\scripts\windows"
+Source: "..\..\apps\api\gguf_catalog.py"; DestDir: "{app}\apps\api"
 Source: "cloud_agent.py"; DestDir: "{app}\scripts\windows"
 Source: "cpu_worker.py"; DestDir: "{app}\scripts\windows"
 Source: "gpu_worker.py"; DestDir: "{app}\scripts\windows"

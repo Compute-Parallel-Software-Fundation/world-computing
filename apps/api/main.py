@@ -20,7 +20,16 @@ from sqlalchemy.orm import Session
 from database import Node, engine
 from distribution import Dispatcher, DistributedAnswer, Performance
 from inference import MODEL, Answer, LocalPrompt, Prompt, generate
-from monitoring import History, Snapshot, history, lifespan, snapshot, track
+from monitoring import (
+    History,
+    ModelRate,
+    Snapshot,
+    history,
+    lifespan,
+    model_rates,
+    snapshot,
+    track,
+)
 from telemetry import Placement, ReplicaPlan, Sample, Zone
 
 admin = os.environ["OCN_ADMIN_TOKEN"]
@@ -95,6 +104,12 @@ class RemotePrompt(Prompt):
 async def current_samples() -> dict[UUID, Sample]:
     machines = await asyncio.to_thread(nodes, Response())
     return {n.id: n.telemetry for n in machines if n.online and n.telemetry}
+
+
+@app.get(prefix + "/models/rates", dependencies=[Depends(operator)])
+def rates(response: Response) -> list[ModelRate]:
+    response.headers["Cache-Control"] = "no-store"
+    return model_rates()
 
 
 class CatalogEntry(BaseModel):

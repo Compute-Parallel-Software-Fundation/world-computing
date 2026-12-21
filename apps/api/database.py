@@ -51,3 +51,5 @@ class Generation(Base):
     latency_ms: Mapped[int | None]
     tokens: Mapped[int | None]
     tokens_per_second: Mapped[float | None]
+    model_digest: Mapped[str | None] = mapped_column(String(64))
+    model_device: Mapped[str | None] = mapped_column(String(64))

@@ -31,6 +31,21 @@ par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
 watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
 une prévisualisation administrative sans bail, autorisation ou exécution distante.
 
+En 0.17.0, le mode volontaire Sonceboz consulte seulement l’horodatage de
+la dernière entrée de la session Windows courante, sans lire les touches ni
+les mouvements. Il ne détecte ni les autres sessions ni un utilisateur
+passif. L’horaire et l’inactivité ne sont ni enregistrés ni transmis.
+Azure reçoit les mêmes résultats et métadonnées qu’en automatique, pas
+une preuve d’inactivité. Le mode ne remplace pas les autorisations du PC.
+
+Le gestionnaire 0.16.0 ne contacte Hugging Face qu’après confirmation locale.
+Le fournisseur voit l’adresse IP et la révision demandée. Pas d’URL libre :
+HTTPS, révision fixe, redirections limitées aux domaines du fournisseur,
+taille bornée et SHA-256 vérifié avant publication locale. Les noms réservés
+du catalogue sont contrôlés à nouveau par le moteur au chargement. L’empreinte
+vérifie l’intégrité, pas l’innocuité. Le suivi privé associe empreinte et
+périphérique aux mesures locales pendant 24 h, sans question ni réponse.
+
 En 0.15.0, le client peut réserver jusqu’à quatre blocs à la fois (`reserve`).
 Chaque résultat reste lié à son propre bail et au PC. Le serveur vérifie le
 groupe entier avant écriture conditionnelle (`submit`). La comparaison locale

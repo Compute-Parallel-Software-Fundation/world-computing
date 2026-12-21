@@ -379,7 +379,7 @@ export default function Beta({
 				/>
 			)}
 			<p>
-				Bêta 0.15.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
+				Bêta 0.17.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
 				GPU. Aucun texte ni document. Le calcul et la simulation partagent le
 				quota. Sans PC actif, la tâche expire après 120 s.
 			</p>
@@ -403,15 +403,25 @@ export default function Beta({
 				</p>
 			)}
 			{status && (
-				<p>
-					GPU : HTTPS sortant sans VPN par défaut. Après accord de votre
-					organisation, créez une tâche puis saisissez son identifiant dans «
-					Calcul GPU distribué » sur chaque PC autorisé. Automatique : un accord
-					par tâche et par PC, huit lots regroupés par quatre au maximum. Les
-					GPU compatibles peuvent travailler en parallèle. Manuel : deux
-					contributions distinctes. Pour le VPN privé + mTLS, utilisez GPU Pair
-					sans créer de tâche Azure.
-				</p>
+				<>
+					<p>
+						GPU : HTTPS sortant sans VPN par défaut. Après accord de votre
+						organisation, créez une tâche puis saisissez son identifiant dans «
+						Calcul GPU distribué » sur chaque PC autorisé. Automatique : un
+						accord par tâche et par PC, huit lots regroupés par quatre au
+						maximum. Les GPU compatibles peuvent travailler en parallèle. Manuel
+						: deux contributions distinctes. Pour le VPN privé + mTLS, utilisez
+						GPU Pair sans créer de tâche Azure.
+					</p>
+					<p>
+						Sonceboz · contribution volontaire : pour une tâche GPU automatique,
+						choisissez « Inactivité uniquement » sur le PC NVIDIA et validez
+						rapidement l’identifiant. Laissez ensuite le poste inactif 60 s. Le
+						délai Azure de 120 s inclut cette attente. La reprise arrête la
+						contribution de ce PC, pas celle des autres. Aucun horaire ni
+						événement clavier ou souris n’est envoyé.
+					</p>
+				</>
 			)}
 			{status?.job?.gpu && (
 				<p style={{ overflowWrap: "anywhere" }}>

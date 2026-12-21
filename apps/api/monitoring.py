@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
@@ -71,6 +72,8 @@ class Tracking:
             started_at=datetime.now(UTC),
             state="running",
             distributed=distributed,
+            model_digest=None if distributed else os.getenv("OCN_MODEL_SHA256"),
+            model_device=None if distributed else os.getenv("OCN_MODEL_DEVICE"),
             agents=[],
         )
 
@@ -105,6 +108,40 @@ async def track(distributed: bool) -> AsyncIterator[Tracking]:
                 (datetime.now(UTC) - task.row.started_at).total_seconds() * 1000
             )
         await asyncio.to_thread(task.save)
+
+
+class ModelRate(BaseModel):
+    digest: str
+    device: str
+    samples: int
+    speed: float
+
+
+def model_rates() -> list[ModelRate]:
+    with Session(engine) as db:
+        rows = db.execute(
+            select(
+                Generation.model_digest,
+                Generation.model_device,
+                func.count(),
+                func.avg(Generation.tokens_per_second),
+            )
+            .where(
+                Generation.started_at >= datetime.now(UTC) - RETENTION,
+                Generation.state == "completed",
+                Generation.distributed.is_(False),
+                Generation.tokens_per_second.is_not(None),
+                Generation.model_digest.is_not(None),
+                Generation.model_device.is_not(None),
+            )
+            .group_by(Generation.model_digest, Generation.model_device)
+            .order_by(func.avg(Generation.tokens_per_second).desc())
+        )
+        return [
+            ModelRate(digest=digest, device=device, samples=count, speed=speed)
+            for digest, device, count, speed in rows
+            if digest and device
+        ]
 
 
 class Activity(BaseModel):

@@ -13,6 +13,77 @@ from station import Station, detect, identity
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_idle_gpu_no_reservation_until_idle() -> None:
+    from uuid import uuid4
+
+    import gpu_worker as worker
+
+    gate = worker.IdleGate(22, 7)
+    with (
+        patch.object(worker, "datetime") as clock,
+        patch.object(worker.win32api, "GetLastInputInfo", return_value=1),
+        patch.object(worker.win32api, "GetTickCount", return_value=60000),
+        patch.object(worker.time, "monotonic", side_effect=[0, 0, 120]),
+        patch.object(worker.time, "sleep"),
+        patch.object(worker, "engine") as engine,
+        patch.object(worker, "exchange") as exchange,
+    ):
+        clock.now.return_value.hour = 23
+        with pytest.raises(TimeoutError):
+            worker.contribute("fixture", uuid4(), "auto", idle=gate)
+        clock.now.return_value.hour = 7
+        with pytest.raises(RuntimeError, match="Hors plage"):
+            gate.check_input()
+        engine.assert_not_called()
+        exchange.assert_not_called()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+@pytest.mark.parametrize("count", [1, 2])
+def test_idle_gpu_stops_on_input_before_submit(count: int) -> None:
+    from uuid import uuid4
+
+    import gpu_worker as worker
+
+    job = uuid4()
+    card = {"temperature_c": 45, "power_w": 10, "usage_percent": 5, "free_mib": 5120}
+    with (
+        patch.object(worker, "datetime") as clock,
+        patch.object(worker.win32api, "GetLastInputInfo", return_value=1) as last,
+        patch.object(worker.win32api, "GetTickCount", return_value=60001),
+        patch.object(worker.psutil, "cpu_percent", return_value=1),
+        patch.object(worker.psutil, "virtual_memory") as ram,
+        patch.object(worker, "gpu_inventory", return_value=[card]),
+        patch.object(worker, "engine") as engine,
+        patch.object(
+            worker,
+            "exchange",
+            return_value={
+                "state": "work",
+                "reservations": [
+                    {"index": i, "lease": str(uuid4())} for i in range(count)
+                ],
+            },
+        ) as exchange,
+    ):
+
+        def compute(index):
+            last.return_value = 60001
+            return bytes(worker.SIZE // 4), 10
+
+        engine.return_value.side_effect = compute
+        clock.now.return_value.hour = 0
+        ram.return_value.available = 2**30
+        with pytest.raises(RuntimeError, match="Activité Windows"):
+            worker.contribute("fixture", job, "auto", idle=worker.IdleGate(22, 7))
+        engine.assert_called_once_with("nvidia", 64)
+        engine.return_value.assert_called_once_with(0)
+        exchange.assert_called_once_with(
+            "fixture", {"job": str(job), "action": "reserve"}, gpu=True
+        )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
 def test_auto_gpu_balances_only_the_requested_job() -> None:
     from uuid import uuid4
 
@@ -257,6 +328,65 @@ def test_cloud_hardware_only_and_stop_before_send(tmp_path: Path) -> None:
         measure.side_effect = stop_during_measure
         publish("test", False, True, stop, True)
         send.assert_not_called()
+
+
+def test_model_download_verifies_before_publish(tmp_path: Path) -> None:
+    from io import BytesIO
+
+    import model_manager as manager
+    from gguf_catalog import Model, identify
+
+    data = b"GGUFfixture"
+    model = Model("Qwen3-test-Q4", len(data), hashlib.sha256(data).hexdigest(), "rev")
+    target = tmp_path / model.filename
+    with patch.object(manager, "build_opener") as opener:
+        for invalid in (data[:-1], data + b"x", b"GGUFxxxxxxx", b"FAILfixture"):
+            opener.return_value.open.return_value = BytesIO(invalid)
+            with pytest.raises(ValueError):
+                manager.download(tmp_path, model)
+            assert not list(tmp_path.iterdir())
+        opener.return_value.open.return_value = BytesIO(data)
+        manager.download(tmp_path, model)
+        with pytest.raises(FileExistsError):
+            manager.download(tmp_path, model)
+        assert target.read_bytes() == data
+    with pytest.raises(ValueError):
+        identify("QWEN3-14B-Q5_K_M.gguf", model.digest)
+
+
+def test_model_consent_and_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import model_manager as manager
+    from gguf_catalog import Model
+
+    profile = tmp_path / "station.json"
+    initial = Station(
+        role="coordinator", host="", model=tmp_path / "other.gguf", zone="CH"
+    )
+    profile.write_text(initial.model_dump_json())
+    model = Model("Qwen3-test-Q4", 4, hashlib.sha256(b"GGUF").hexdigest(), "rev")
+    monkeypatch.setattr(manager, "MODELS", (model,))
+    monkeypatch.setattr(manager, "PROFILE", profile)
+    monkeypatch.setattr(manager, "ROOT", tmp_path)
+    monkeypatch.setattr(manager, "accelerators", lambda _: [])
+    with (
+        patch("builtins.input", side_effect=["1", ""]),
+        patch.object(manager, "download") as fetch,
+    ):
+        manager.manage()
+        fetch.assert_not_called()
+    (tmp_path / model.filename).write_bytes(b"GGUF")
+    with patch("builtins.input", side_effect=["1", "non"]):
+        manager.manage()
+    assert Station.model_validate_json(profile.read_bytes()) == initial
+    with patch("builtins.input", side_effect=["1", "OUI"]):
+        manager.manage()
+    assert Station.model_validate_json(profile.read_bytes()) == initial.model_copy(
+        update={"model": tmp_path / model.filename}
+    )
+    assert manager.recommend([model], 5 * manager.GIB, 2 * manager.GIB) is None
+    assert manager.recommend([model], 5 * manager.GIB, 3 * manager.GIB) == model
 
 
 def test_telemetry_does_not_require_gpu_or_accept_a_model(tmp_path: Path) -> None:

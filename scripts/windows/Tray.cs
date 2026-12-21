@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.15.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.17.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -86,6 +86,16 @@ internal sealed class Tray : ApplicationContext
         open = menu.Items.Add("Ouvrir le tableau de bord", null, delegate { Send("o"); });
         if (File.Exists(Path.Combine(Root, "python", "python.exe")))
         {
+            menu.Items.Add("Gestionnaire de modèles IA…", null, delegate
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(Path.Combine(Root, "python", "python.exe"),
+                        "-B -X utf8 -u scripts\\windows\\model_manager.py")
+                        { WorkingDirectory = Root, UseShellExecute = true });
+                }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "Modèles IA"); }
+            });
             var azure = new ToolStripMenuItem("Observatoire public Azure");
             menu.Items.Add(azure);
             cloudStatus = azure.DropDownItems.Add("Partage désactivé");
@@ -265,25 +275,33 @@ internal sealed class Tray : ApplicationContext
 
     private void ContributeGpu()
     {
-        using (var dialog = new Form { Text = "Calcul GPU · HTTPS sortant", ClientSize = new Size(460, 200),
+        using (var dialog = new Form { Text = "Calcul GPU · HTTPS sortant", ClientSize = new Size(460, 340),
             StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog })
         {
             var job = new TextBox { Left = 12, Top = 40, Width = 430 };
             var vendor = new ComboBox { Left = 12, Top = 73, DropDownStyle = ComboBoxStyle.DropDownList };
             vendor.Width = 420;
-            vendor.Items.AddRange(new object[] { "Automatique · NVIDIA et Intel disponibles · 8 lots", "NVIDIA · une moitié", "Intel · une moitié" });
+            vendor.Items.AddRange(new object[] { "Automatique · NVIDIA et Intel disponibles · 8 lots", "NVIDIA · une moitié", "Intel · une moitié", "Sonceboz · inactivité uniquement · NVIDIA · 8 lots" });
             vendor.SelectedIndex = 0;
-            var cancel = new Button { Text = "Annuler", Left = 350, Top = 160, Width = 90, DialogResult = DialogResult.Cancel };
+            var start = new NumericUpDown { Left = 210, Top = 166, Width = 60, Maximum = 23, Value = 22, Enabled = false };
+            var end = new NumericUpDown { Left = 335, Top = 166, Width = 60, Maximum = 23, Value = 7, Enabled = false };
+            vendor.SelectedIndexChanged += delegate { start.Enabled = end.Enabled = vendor.SelectedIndex == 3; };
+            var cancel = new Button { Text = "Annuler", Left = 350, Top = 300, Width = 90, DialogResult = DialogResult.Cancel };
             dialog.Controls.AddRange(new Control[] {
                 new Label { Text = "Identifiant de la tâche GPU du portail OCN :", Left = 12, Top = 12, Width = 430 },
                 job, vendor,
                 new Label { Text = "Une tâche fixe, 120 s maximum. Azure reçoit l’identité du PC, les résultats et, en automatique, le fabricant et les durées des noyaux. Pas de contrôle thermique Intel. Accord de votre organisation requis.", Left = 12, Top = 105, Width = 435, Height = 52 },
-                new Button { Text = "Autoriser une fois", Left = 185, Top = 160, Width = 150, DialogResult = DialogResult.OK }, cancel });
+                new Label { Text = "Inactivité · de (heure locale)", Left = 12, Top = 169, Width = 195 },
+                start, new Label { Text = "à", Left = 290, Top = 169, Width = 30 }, end,
+                new Label { Text = "Mode inactivité : tâche automatique, 60 s sans clavier ni souris dans les 120 s disponibles. Arrêt à la reprise avant le prochain bloc ou envoi. NVIDIA < 70 °C et < 60 W, CPU et GPU < 50 %, au moins 5 Gio de VRAM et 1 Gio de RAM libres. Seuils contrôlés, pas de plafonds matériels. Horaires et activité restent locaux.", Left = 12, Top = 198, Width = 435, Height = 96 },
+                new Button { Text = "Autoriser une fois", Left = 185, Top = 300, Width = 150, DialogResult = DialogResult.OK }, cancel });
             dialog.CancelButton = cancel;
             if (dialog.ShowDialog() != DialogResult.OK) return;
             Guid id;
             if (!Guid.TryParseExact(job.Text.Trim(), "D", out id)) { MessageBox.Show("Identifiant de tâche invalide."); return; }
-            string choice = new string[] { "auto", "nvidia", "intel" }[vendor.SelectedIndex];
+            if (start.Enabled && start.Value == end.Value) { MessageBox.Show("Choisir deux heures différentes."); return; }
+            string choice = new string[] { "auto", "nvidia", "intel", "auto" }[vendor.SelectedIndex];
+            if (vendor.SelectedIndex == 3) choice += " --idle-window " + (int)start.Value + " " + (int)end.Value;
             RunGpu(CloudCommand("--confirm --job " + id + " --vendor " + choice, "gpu_worker.py"));
             gpuStop.Enabled = gpuProbe != null;
         }

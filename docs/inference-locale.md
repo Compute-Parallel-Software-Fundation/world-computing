@@ -9,6 +9,34 @@ Tailscale ou un agent. Le tableau de bord peut donc indiquer zéro nœud
 alors que le modèle fonctionne. Le registre PostgreSQL reste requis pour
 le tableau de bord. Ne pas lancer le collecteur pour ce test.
 
+## Gestionnaire de modèles Windows (0.16.0)
+
+Menu OCN → **Gestionnaire de modèles IA** sur un coordinateur ou un poste de
+calcul. La console propose Qwen3 4B et 14B Q4_K_M (dépôts officiels Qwen,
+licence Apache 2.0), ainsi que le 14B Q5_K_M historique s’il est présent.
+Les fichiers restent dans le dossier du modèle configuré. Le gestionnaire
+n’efface et ne remplace aucun poids. Conserver les fichiers après désinstallation.
+
+La suggestion choisit le plus gros fichier dont la taille, majorée de 4 Gio
+de RAM et 2 Gio de mémoire GPU, tient dans les disponibilités actuelles.
+Les mémoires GPU ne sont pas additionnées. Le modèle en cours occupe encore
+de la place ; contexte, caches et mémoire partagée rendent ces budgets indicatifs.
+
+1. Entrer le numéro. Si le fichier manque, vérifier la source et la taille,
+   puis saisir `OUI` pour le transfert HTTPS. Entrée seule annule.
+2. Le client contrôle taille, en-tête GGUF et SHA-256. Saisir à nouveau
+   `OUI` pour modifier le profil ; sinon le fichier reste disponible.
+3. Redémarrer OCN après les calculs. Pour revenir en arrière, sélectionner
+   l’ancien modèle du catalogue. Pour un GGUF personnel hors catalogue,
+   utiliser la configuration de l’installateur.
+
+Dans **IA privée → Catalogue GGUF**, comparer les débits moyens locaux
+par empreinte et périphérique sur les dernières 24 h (`GET /api/v1/models/rates`,
+accès opérateur). Seules les générations locales terminées avec une mesure
+sont comptées. Les anciennes mesures sans empreinte sont exclues. Utiliser
+la même question et un contexte vide pour comparer deux modèles. Les répliques
+en ligne restent consultables sans commande d’installation distante.
+
 ## Conversation et lots (0.12.0)
 
 Le catalogue privé (`GET /api/v1/models/catalog`, authentification opérateur)

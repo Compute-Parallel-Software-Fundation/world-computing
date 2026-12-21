@@ -1,4 +1,25 @@
-# OCN 0.15.0 — calcul GPU Windows
+# OCN 0.17.0 — calcul GPU Windows
+
+## Sonceboz : une tâche pendant l’inactivité
+
+Créer une tâche **automatique** sur le portail, puis saisir rapidement son
+UUID dans **Calcul GPU distribué → HTTPS**. Sélectionner **Sonceboz ·
+inactivité uniquement**, régler les heures locales (par défaut de 22 h à
+7 h, fin exclue) et autoriser une fois. Laisser le poste inactif une minute.
+Les 120 s côté Azure commencent à la création, pas à la première réservation.
+La simulation de disponibilité ne déclenche jamais ce mode.
+
+Le client attend sans réserver. Avant de démarrer, de réserver et de calculer
+chaque bloc : charge CPU et GPU sous 50 %, RAM disponible ≥ 1 Gio, une NVIDIA
+mesurable sous 70 °C et 60 W, VRAM libre ≥ 5 Gio dont 4 Gio de réserve.
+Ce sont des conditions d’admission, pas des plafonds. Aucun repli Intel.
+L’énergie estimée concerne la carte entière, hors attente initiale.
+
+Une nouvelle entrée dans la session Windows après le début du travail,
+une sortie de plage ou un seuil dépassé au contrôle met fin à la participation.
+Le client contrôle aussi l’activité avant envoi. Un bloc ou une requête déjà
+lancé peut finir ; les réservations abandonnées expirent après 30 s.
+Pour réessayer, un nouvel accord est nécessaire. Aucune autre tâche ne suit.
 
 ## Comparer les GPU sans réseau
 
@@ -13,7 +34,7 @@ files ne garantit pas que les noyaux matériels se chevauchent.
 ## Par défaut : HTTPS sortant, sans VPN
 
 Attendre l’accord de l’organisation pour le calcul et les communications
-avec Azure. Le client Windows 0.15.0 et les fonctions correspondantes doivent
+avec Azure. Le client Windows 0.17.0 et les fonctions correspondantes doivent
 être déployés. Le kit ZIP autonome antérieur ne propose que le mode privé.
 
 1. Sur chaque PC, vérifier le pilote OpenCL Intel ou NVIDIA. Inscrire le PC
@@ -62,7 +83,7 @@ contrôle thermique Intel. Les horaires de simulation ne limitent pas ce test.
 
 Ne pas créer de tâche Azure. Le mode direct nécessite un VPN Tailscale
 autorisé pour deux PC ; aucun VPN n’est installé automatiquement.
-Avec le client Windows 0.15.0, ouvrir PowerShell dans le répertoire
+Avec le client Windows 0.17.0, ouvrir PowerShell dans le répertoire
 d’installation, utiliser `$python = '.\python\python.exe'` à la place du
 Python du kit et passer directement à « Deux PC de confiance ».
 

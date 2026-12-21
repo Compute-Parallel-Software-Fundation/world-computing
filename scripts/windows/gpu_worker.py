@@ -4,19 +4,24 @@ import argparse
 import base64
 import hashlib
 import os
+import subprocess
 import sys
 import threading
 import time
 import zlib
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from http.client import HTTPException
 from pathlib import Path
 from statistics import median
 from uuid import UUID
 
+import psutil
+import win32api
 from cloud_agent import DEVICE, device
 from cpu_worker import exchange
+from gpu_session import availability, in_window
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gpu_pair import SIZE, compatible, engine, prepare
@@ -26,14 +31,71 @@ Runner = Callable[[int], tuple[bytes, int]]
 Block = tuple[int, str, bytes, int]
 
 
-def contribute(token: str, job: UUID, vendor: str) -> None:
+class IdleGate:
+    def __init__(self, start: int, end: int):
+        if not (0 <= start < 24 and 0 <= end < 24 and start != end):
+            raise ValueError("Plage horaire invalide")
+        self.policy = argparse.Namespace(
+            start=start, end=end, idle=1, reserve=4, temp=70, power=60
+        )
+        self.last_input: int | None = None
+
+    def check_input(self) -> int:
+        hour = datetime.now().hour
+        if not in_window(hour, self.policy):
+            raise RuntimeError("Hors plage horaire")
+        last = win32api.GetLastInputInfo()
+        elapsed = (win32api.GetTickCount() - last) & 0xFFFFFFFF
+        if self.last_input is not None and (last != self.last_input or elapsed < 60000):
+            raise RuntimeError("Activité Windows détectée, contribution arrêtée")
+        return elapsed
+
+    def wait(self, deadline: float) -> None:
+        print("Attente de 60 s d’inactivité Windows, sans réservation.", flush=True)
+        while True:
+            if time.monotonic() >= deadline:
+                raise TimeoutError("Inactivité non atteinte à temps")
+            if self.check_input() >= 60000:
+                self.last_input = win32api.GetLastInputInfo()
+                self.check_input()
+                return
+            time.sleep(0.5)
+
+    def check_resources(self) -> None:
+        self.check_input()
+        if psutil.cpu_percent(interval=0.1) >= 50:
+            raise RuntimeError("Charge CPU élevée")
+        if psutil.virtual_memory().available < 2**30:
+            raise RuntimeError("Moins de 1 Gio de RAM disponible")
+        cards = gpu_inventory()
+        card = cards[0] if len(cards) == 1 else None
+        offered, reason = availability(
+            card, datetime.now().hour, self.check_input(), self.policy
+        )
+        if not offered:
+            raise RuntimeError(reason)
+
+
+def contribute(
+    token: str, job: UUID, vendor: str, *, idle: IdleGate | None = None
+) -> None:
     started = time.monotonic()
     deadline = started + 120
     requests = 0
+    if idle:
+        if vendor != "auto":
+            raise ValueError("Le mode inactif exige une tâche automatique")
+        idle.wait(deadline)
+        idle.check_resources()
 
     def send(command: dict[str, object]) -> dict[str, object]:
         nonlocal requests
         for _ in range(3):
+            if idle:
+                if command["action"] == "reserve":
+                    idle.check_resources()
+                else:
+                    idle.check_input()
             if time.monotonic() >= deadline:
                 raise TimeoutError("Durée de contribution dépassée")
             requests += 1
@@ -44,7 +106,7 @@ def contribute(token: str, job: UUID, vendor: str) -> None:
         raise ValueError("Tâche indisponible ou réservation expirée")
 
     if vendor == "auto":
-        automatic(send)
+        automatic(send, idle)
         print(f"Agent : {requests} requêtes HTTPS · {time.monotonic() - started:.3f} s")
         return
     reply = send({"action": "claim"})
@@ -182,8 +244,19 @@ def benchmark() -> None:
     print("Mode local le plus rapide :", min(scores, key=scores.__getitem__))
 
 
-def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
-    runners = available()
+def automatic(
+    send: Callable[[dict[str, object]], dict[str, object]], idle: IdleGate | None = None
+) -> None:
+    if idle:
+        run = engine("nvidia", 64)
+
+        def guarded(index: int) -> tuple[bytes, int]:
+            idle.check_resources()
+            return run(index)
+
+        runners: dict[str, Runner] = {"nvidia": guarded}
+    else:
+        runners = available()
     times = dict.fromkeys(runners, 0)
     counts = dict.fromkeys(runners, 0)
     previous: tuple[float, float] | None = None
@@ -283,10 +356,13 @@ if __name__ == "__main__":
     mode.add_argument("--job", type=UUID)
     mode.add_argument("--benchmark", action="store_true")
     parser.add_argument("--vendor", choices=("intel", "nvidia", "auto"))
+    parser.add_argument("--idle-window", nargs=2, type=int, metavar=("DEBUT", "FIN"))
     parser.add_argument("--confirm", action="store_true", required=True)
     args = parser.parse_args()
     if bool(args.vendor) != bool(args.job):
         parser.error("--vendor requis uniquement avec --job")
+    if args.idle_window and args.vendor != "auto":
+        parser.error("--idle-window nécessite --job et --vendor auto")
     if args.job and not DEVICE.exists():
         raise SystemExit("Inscrire le PC avant de contribuer")
     timer = threading.Timer(120, expire)
@@ -296,8 +372,16 @@ if __name__ == "__main__":
         if args.benchmark:
             benchmark()
         else:
-            contribute(device(), args.job, args.vendor)
-    except (OSError, HTTPException, ValueError, RuntimeError) as error:
+            gate = IdleGate(*args.idle_window) if args.idle_window else None
+            contribute(device(), args.job, args.vendor, idle=gate)
+    except (
+        OSError,
+        HTTPException,
+        ValueError,
+        RuntimeError,
+        win32api.error,
+        subprocess.SubprocessError,
+    ) as error:
         raise SystemExit(f"Contribution GPU interrompue : {error}") from None
     finally:
         timer.cancel()

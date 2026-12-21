@@ -14,10 +14,9 @@ from pathlib import Path
 import uvicorn
 
 from distribution import Dispatcher, work
+from gguf_catalog import identify
 from inference import MODEL, PORT
 from private_tls import check_address
-
-QWEN_SHA256 = "305309039ea44df963c01f66d65e949f8eebca238554916df437f02295a3a413"
 
 
 def wait_ready(process: subprocess.Popen[bytes], key: str) -> None:
@@ -110,8 +109,10 @@ def main() -> None:
             parser.error("Format GGUF attendu")
         model.seek(0)
         digest = hashlib.file_digest(model, "sha256").hexdigest()
-    if args.model.name.lower() == "qwen3-14b-q5_k_m.gguf" and digest != QWEN_SHA256:
-        parser.error("Empreinte incorrecte pour la version Qwen3 14B Q5_K_M attendue")
+    try:
+        known = identify(args.model.name, digest)
+    except ValueError as error:
+        parser.error(str(error))
     if not 1024 <= args.port <= 65535 or args.port == PORT:
         parser.error("Port API invalide")
     key = secrets.token_hex(32)
@@ -159,9 +160,11 @@ def main() -> None:
         "--no-mmproj",
         "--log-disable",
     ]
-    if digest == QWEN_SHA256:
+    if known:
         command.extend(["--reasoning", "off"])
-        os.environ["OCN_MODEL_LABEL"] = "Qwen3 14B · Q5_K_M"
+        os.environ["OCN_MODEL_LABEL"] = known.name.replace("-", " ", 1).replace(
+            "-", " · "
+        )
     else:
         os.environ["OCN_MODEL_LABEL"] = MODEL
     with subprocess.Popen(command, env=env) as process:

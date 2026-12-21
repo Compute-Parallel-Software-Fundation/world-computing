@@ -130,6 +130,8 @@ def test_monitoring(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None
         )
 
     monkeypatch.setattr(main, "generate", generate)
+    monkeypatch.setenv("OCN_MODEL_SHA256", "b" * 64)
+    monkeypatch.setenv("OCN_MODEL_DEVICE", "CUDA0")
     headers = {"Authorization": "Bearer " + os.environ["OCN_ADMIN_TOKEN"]}
     path = "/api/v1/monitoring"
     assert client.get(path).status_code == 401
@@ -145,6 +147,16 @@ def test_monitoring(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None
         ).status_code
         == 200
     )
+    rates = "/api/v1/models/rates"
+    assert client.get(rates).status_code == 401
+    response = client.get(rates, headers=headers)
+    assert response.headers["cache-control"] == "no-store"
+    assert {
+        "digest": "b" * 64,
+        "device": "CUDA0",
+        "samples": 1,
+        "speed": 4.0,
+    } in response.json()
     node = uuid4()
     now = datetime.now(UTC)
     expired = now - timedelta(hours=25)

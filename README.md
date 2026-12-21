@@ -143,6 +143,21 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
+### Version 0.17.0 : réseau communautaire Sonceboz
+
+**Calcul GPU distribué → HTTPS → Sonceboz · inactivité uniquement** autorise
+une tâche automatique sur NVIDIA après 60 s sans entrée dans la session Windows.
+La plage est configurable pour cet essai. Aucun démarrage permanent ni
+enchaînement de tâches. [Conditions et arrêt](docs/gpu-pair.md).
+
+### Version 0.16.0 : gestionnaire de modèles IA
+
+Dans le menu Windows OCN, **Gestionnaire de modèles IA** propose des fichiers
+GGUF vérifiés selon la mémoire disponible. Le téléchargement et le changement
+au prochain démarrage nécessitent deux confirmations distinctes. Le catalogue
+du tableau de bord privé compare les débits locaux sur 24 h et affiche les
+répliques déclarées. [Mode d’emploi](docs/inference-locale.md).
+
 ### Version 0.15.0 : comparaison locale et lots groupés
 
 **Calcul GPU distribué → Comparer les GPU en local** mesure les modes
