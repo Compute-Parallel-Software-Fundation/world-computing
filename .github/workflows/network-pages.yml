@@ -1,4 +1,4 @@
-name: World Computing Network 2.0.0
+name: World Computing Network 2.1.0
 on:
   workflow_dispatch:
     inputs:

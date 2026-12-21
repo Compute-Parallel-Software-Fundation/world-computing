@@ -32,3 +32,10 @@
 #account p {
 	overflow-wrap: anywhere;
 }
+.devices,
+.device {
+	border-top: 1px solid var(--line);
+	margin-top: 1.5rem;
+	padding-top: 1rem;
+	overflow-wrap: anywhere;
+}

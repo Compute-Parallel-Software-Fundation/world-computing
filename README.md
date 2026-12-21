@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.0.0 — édition publique
+### World Computing Network 2.1.0 — édition publique
 
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
@@ -20,6 +20,16 @@ Sur une base Supabase neuve, appliquer ce fichier une seule fois. Le profil
 privé est créé au premier enregistrement du pseudonyme. Seul le propriétaire
 peut le lire et modifier son pseudonyme. Le rôle initial est `member` ;
 la gestion des rôles reste réservée au serveur.
+
+La [migration des ordinateurs](supabase/migrations/20261221224600_browser_devices.sql)
+est également appliquée par l’éditeur SQL, après celle des profils. Depuis
+« Mes ordinateurs », associer explicitement le navigateur sous un nom privé.
+Un UUID aléatoire est conservé par compte et par origine dans le navigateur.
+Ce n’est ni une preuve de possession du matériel ni un identifiant d’agent.
+Le propriétaire peut renommer ou révoquer ses associations. La révocation
+est définitive pour cette ligne ; une nouvelle inscription crée un nouvel UUID.
+Après effacement du stockage local, révoquer l’ancienne association manuellement.
+Cette version n’envoie aucune télémétrie et n’autorise aucun calcul.
 
 1. Dans `apps\web\network\.env.local` (ignoré par Git), définir
    `VITE_SUPABASE_PUBLISHABLE_KEY` avec la clé **publishable** du projet.
@@ -38,7 +48,10 @@ la gestion des rôles reste réservée au serveur.
    pour Pages si cette adresse est retenue. Définir la Site URL de production
    avant ouverture. Tester chaque retour OAuth, la déconnexion, la persistance
    du pseudonyme et l’isolation entre deux comptes distincts.
-5. Pour [GitHub Pages](.github/workflows/network-pages.yml), déclarer la même
+5. Pour publier le build statique, utiliser la racine de `gh-pages` comme
+   source de GitHub Pages, avec uniquement le contenu de `apps\web\dist\network`
+   et `.nojekyll`. Ne pas y mettre les sources ni les fichiers `.env`.
+   En alternative, pour le [workflow Actions](.github/workflows/network-pages.yml), déclarer la même
    clé publique comme variable Actions du dépôt. Le workflow manuel doit
    exister sur la branche par défaut pour apparaître dans Actions. Choisir
    `suprabase` et laisser `publish` décoché pour tester le build uniquement.
