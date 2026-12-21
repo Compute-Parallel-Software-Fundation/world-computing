@@ -124,7 +124,7 @@ function CpuFlows({
 			</p>
 			<svg viewBox="0 0 950 510" aria-label="Flux CPU par pays déclaré">
 				{countries.map((c) => (
-					<path key={c.index} d={c.d} fill="#e0e4e9" stroke="white" />
+					<path key={c.index} d={c.d} fill="var(--line)" stroke="var(--page)" />
 				))}
 				{rows.map((row) => {
 					if (!row.country) return null;
@@ -138,7 +138,7 @@ function CpuFlows({
 								<path
 									d={`M475,490 Q${x},450 ${x},${y}`}
 									fill="none"
-									stroke="#e1051c"
+									stroke="var(--mint)"
 									strokeWidth={2}
 								/>
 							)}
@@ -146,7 +146,7 @@ function CpuFlows({
 								cx={x}
 								cy={y}
 								r={6}
-								fill={row.working ? "#e1051c" : "#191b20"}
+								fill={row.working ? "var(--mint)" : "var(--ink)"}
 							>
 								<title>
 									{nameOf(row.country)} · {row.ready} disponibles ·{" "}
@@ -264,12 +264,12 @@ function World({ stats: s }: { stats: Stats }) {
 							d={c.d}
 							fill={
 								code && code === selected
-									? "#191b20"
+									? "var(--ink)"
 									: row
-										? "#e1051c"
-										: "#cbd0d6"
+										? "var(--mint)"
+										: "var(--line)"
 							}
-							stroke="white"
+							stroke="var(--page)"
 							strokeWidth={1 / zoom}
 							onClick={() => code && select(code)}
 							onKeyDown={(event) => {
@@ -426,21 +426,28 @@ function Local() {
 				</div>
 				<ResponsiveContainer width="100%" height={220}>
 					<AreaChart data={data}>
-						<CartesianGrid vertical={false} stroke="#e2e5e9" />
+						<CartesianGrid vertical={false} stroke="var(--line)" />
 						<XAxis
+							stroke="var(--muted)"
 							dataKey="at"
 							type="number"
 							domain={["dataMin", "dataMax"]}
 							tickFormatter={clock}
 							minTickGap={36}
 						/>
-						<YAxis width={48} />
-						<Tooltip labelFormatter={(v) => clock(Number(v))} />
+						<YAxis width={48} stroke="var(--muted)" />
+						<Tooltip
+							contentStyle={{
+								background: "var(--surface)",
+								borderColor: "var(--line)",
+							}}
+							labelFormatter={(v) => clock(Number(v))}
+						/>
 						<Area
 							dataKey={metric}
 							name={metric === "watts" ? "W" : "%"}
-							stroke="#e1051c"
-							fill="#e1051c"
+							stroke="var(--mint)"
+							fill="var(--mint)"
 							fillOpacity={0.09}
 							dot={{ r: 2 }}
 							isAnimationActive={false}
@@ -506,22 +513,27 @@ function Performance({ stats: s, points }: { stats: Stats; points: Stats[] }) {
 				</div>
 				<ResponsiveContainer width="100%" height={220}>
 					<AreaChart data={points}>
-						<CartesianGrid vertical={false} stroke="#e2e5e9" />
+						<CartesianGrid vertical={false} stroke="var(--line)" />
 						<XAxis
+							stroke="var(--muted)"
 							dataKey="measured_at"
 							tickFormatter={(v) => new Date(v).toLocaleTimeString("fr-FR")}
 							minTickGap={36}
 						/>
-						<YAxis width={56} />
+						<YAxis width={56} stroke="var(--muted)" />
 						<Tooltip
+							contentStyle={{
+								background: "var(--surface)",
+								borderColor: "var(--line)",
+							}}
 							labelFormatter={(v) =>
 								new Date(String(v)).toLocaleTimeString("fr-FR")
 							}
 						/>
 						<Area
 							dataKey={metric}
-							stroke="#e1051c"
-							fill="#e1051c"
+							stroke="var(--mint)"
+							fill="var(--mint)"
 							fillOpacity={0.1}
 							dot={{ r: 2 }}
 							isAnimationActive={false}

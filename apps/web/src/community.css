@@ -25,7 +25,7 @@ main {
 .avatar {
 	height: 44px;
 	width: 44px;
-	background: var(--mint);
+	background: var(--action);
 	color: white;
 	overflow: hidden;
 }
@@ -44,7 +44,7 @@ main {
 	width: min(17rem, 85vw);
 	overflow-wrap: anywhere;
 	padding: 1.2rem;
-	background: white;
+	background: var(--surface);
 	border: 1px solid var(--line);
 	border-radius: 0.8rem;
 	box-shadow: 0 10px 28px #1112;
@@ -122,14 +122,14 @@ label {
 }
 .world svg {
 	width: 100%;
-	background: #f6f7f8;
+	background: var(--page);
 	aspect-ratio: 950 / 480;
 }
 .world path {
 	cursor: pointer;
 }
 .world path:hover {
-	fill: #e1051c;
+	fill: var(--mint);
 }
 .tools {
 	display: flex;
@@ -139,7 +139,7 @@ label {
 }
 button,
 select {
-	background: white;
+	background: var(--surface);
 	color: var(--ink);
 	border: 1px solid #abb1b9;
 	border-radius: 3px;
@@ -198,8 +198,8 @@ progress {
 }
 .admin-tabs [aria-pressed="true"] {
 	color: white;
-	background: var(--mint);
-	border-color: var(--mint);
+	background: var(--action);
+	border-color: var(--action);
 }
 .admin-row {
 	grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
@@ -228,7 +228,7 @@ progress {
 	min-width: 0;
 }
 .admin-panel [role="status"] {
-	color: #006546;
+	color: #68dfb6;
 }
 .cpu-summary,
 .cpu-progress {
@@ -237,7 +237,7 @@ progress {
 	flex-wrap: wrap;
 	gap: 0.6rem 1.4rem;
 	padding: 0.8rem;
-	background: #f6f7f8;
+	background: var(--page);
 	font-size: 0.9rem;
 }
 .cpu-summary span:last-child {
@@ -281,17 +281,17 @@ progress {
 	margin-right: 0.45rem;
 }
 .cpu-state:is([data-state="online"], [data-state="verified"]) {
-	color: #006546;
+	color: #68dfb6;
 }
 .cpu-state[data-state="ready"] {
-	color: #0755a5;
+	color: #83beff;
 }
 .cpu-state:is(
 	[data-state="working"],
 	[data-state="assigned"],
 	[data-state="retry"]
 ) {
-	color: #994700;
+	color: #ffc072;
 }
 .cpu-state:is([data-state="revoked"], [data-state="suspended"]) {
 	color: var(--mint);

@@ -1,10 +1,13 @@
 :root {
-	color-scheme: light;
-	--ink: #18191c;
-	--mint: #d4051c;
-	--line: #d9dce0;
-	--muted: #50555c;
-	background: #f6f7f8;
+	color-scheme: dark;
+	--page: #101216;
+	--surface: #1b1e24;
+	--ink: #f5f6f8;
+	--mint: #ff6879;
+	--action: #d4051c;
+	--line: #393f49;
+	--muted: #b8bfca;
+	background: var(--page);
 	color: var(--ink);
 	font:
 		17px / 1.6 "Segoe UI",
@@ -70,7 +73,7 @@ summary:hover {
 	text-underline-offset: 0.35em;
 }
 :focus-visible {
-	outline: 3px solid #ae0015;
+	outline: 3px solid var(--mint);
 	outline-offset: 5px;
 }
 .hero,
@@ -145,7 +148,7 @@ b {
 	font-size: 0.95rem;
 }
 .button {
-	background: var(--mint);
+	background: var(--action);
 	color: white;
 	border-radius: 6px;
 	padding: 0.9rem 1.25rem;
@@ -182,7 +185,7 @@ blockquote {
 	margin: 0;
 	padding: 5rem 6%;
 	border-left: 2px solid var(--mint);
-	background: white;
+	background: var(--surface);
 }
 blockquote em {
 	letter-spacing: inherit;
@@ -206,7 +209,7 @@ article,
 	padding: clamp(1.2rem, 3vw, 2.3rem);
 	border-radius: 12px;
 	border: 1px solid var(--line);
-	background: white;
+	background: var(--surface);
 	min-width: 0;
 }
 article:nth-child(2) small {
@@ -222,29 +225,29 @@ article:nth-child(2) small {
 .diagram {
 	display: block;
 	width: 100%;
-	background: radial-gradient(#d9dce0 0.8px, transparent 1px) 0 0 / 12px 12px #f6f7f8;
+	background: radial-gradient(var(--line) 0.8px, transparent 1px) 0 0 / 12px 12px var(--page);
 	border-radius: 9px;
 	font: 600 13px "Segoe UI", sans-serif;
 	text-anchor: middle;
 	fill: var(--ink);
 }
 .diagram rect {
-	fill: white;
-	stroke: #a3a8af;
+	fill: var(--surface);
+	stroke: #788394;
 }
 .diagram .hub {
 	fill: var(--ink);
 	stroke: none;
 }
 .diagram .inverse {
-	fill: white;
+	fill: var(--page);
 }
 .diagram .sub {
 	fill: var(--muted);
 	font: 12px "Segoe UI", sans-serif;
 }
 .diagram .signal {
-	fill: #af0015;
+	fill: var(--mint);
 	font-size: 11px;
 }
 .route {
@@ -271,7 +274,7 @@ article:nth-child(2) small {
 }
 .trust {
 	grid-template-columns: 4rem 1fr;
-	background: var(--ink);
+	background: #30212a;
 	color: white;
 	border-radius: 12px;
 	padding: clamp(1.25rem, 4vw, 3rem);
@@ -295,7 +298,7 @@ article:nth-child(2) small {
 	grid-template-columns: 1.2fr 1fr;
 }
 .gpu-example figure {
-	background: #f6f7f8;
+	background: var(--page);
 	border-radius: 9px;
 	padding: clamp(0.8rem, 2vw, 1.6rem);
 	width: 100%;
@@ -336,11 +339,11 @@ article:nth-child(2) small {
 }
 .blocks span,
 .legend span::before {
-	background: var(--mint);
+	background: var(--action);
 }
 .blocks span:nth-child(2),
 .legend span:nth-child(2)::before {
-	background: var(--ink);
+	background: #53627a;
 }
 #calcul details p {
 	max-width: 88ch;
