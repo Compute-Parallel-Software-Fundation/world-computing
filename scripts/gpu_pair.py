@@ -82,9 +82,6 @@ def engine(vendor: str, rows: int) -> Callable[[int], tuple[bytes, int]]:
         event = kernel(queue, (rows, N), None, a, b, out)
         cl.enqueue_copy(queue, result, out, wait_for=[event], is_blocking=True)
         micros = max(1, round((event.profile.end - event.profile.start) / 1000))
-        print(
-            f"{vendor} · lot {index + 1} · noyau : {micros / 1000:.3f} ms", flush=True
-        )
         return result.tobytes(), micros
 
     return run
@@ -92,7 +89,13 @@ def engine(vendor: str, rows: int) -> Callable[[int], tuple[bytes, int]]:
 
 def prepare(vendor: str, half: int) -> Callable[[], bytes]:
     run = engine(vendor, HALF)
-    return lambda: run(half)[0]
+
+    def compute() -> bytes:
+        data, micros = run(half)
+        print(f"{vendor} · lot {half + 1} · noyau : {micros / 1000:.3f} ms", flush=True)
+        return data
+
+    return compute
 
 
 def assemble(first: bytes, second: bytes) -> bytes:

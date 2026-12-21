@@ -2,14 +2,17 @@
 
 import argparse
 import base64
+import hashlib
 import os
 import sys
 import threading
 import time
 import zlib
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path
+from statistics import median
 from uuid import UUID
 
 from cloud_agent import DEVICE, device
@@ -18,6 +21,9 @@ from cpu_worker import exchange
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from gpu_pair import SIZE, compatible, engine, prepare
 from gpu_probe import check_card, gpu_inventory
+
+Runner = Callable[[int], tuple[bytes, int]]
+Block = tuple[int, str, bytes, int]
 
 
 def contribute(token: str, job: UUID, vendor: str) -> None:
@@ -76,8 +82,8 @@ def accepted(result: dict[str, object]) -> bool:
     return completed
 
 
-def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
-    runners = {}
+def available() -> dict[str, Runner]:
+    runners: dict[str, Runner] = {}
     for name in ("nvidia", "intel"):
         if len(compatible(name)) != 1:
             print(f"{name} : carte absente ou sélection ambiguë")
@@ -88,6 +94,70 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
             print(f"{name} indisponible : {error}")
     if not runners:
         raise RuntimeError("Aucun GPU compatible disponible")
+    return runners
+
+
+def schedule(costs: dict[str, float], indices: list[int]) -> dict[str, list[int]]:
+    groups: dict[str, list[int]] = {name: [] for name in costs}
+    for index in indices:
+        name = min(
+            costs,
+            key=lambda key: (costs[key] * (len(groups[key]) + 1), len(groups[key])),
+        )
+        groups[name].append(index)
+    return {name: group for name, group in groups.items() if group}
+
+
+def execute(
+    pool: ThreadPoolExecutor, runners: dict[str, Runner], groups: dict[str, list[int]]
+) -> list[Block]:
+    # Each OpenCL queue and its output buffer belong to exactly one thread per batch.
+    def compute(name: str, indices: list[int]) -> list[Block]:
+        return [(index, name, *runners[name](index)) for index in indices]
+
+    if len(groups) == 1:
+        name, indices = next(iter(groups.items()))
+        return compute(name, indices)
+    futures = [pool.submit(compute, name, indices) for name, indices in groups.items()]
+    return [block for future in futures for block in future.result()]
+
+
+def benchmark() -> None:
+    runners = available()
+    indices = list(range(8))
+    modes = {name: {name: indices} for name in runners}
+    if len(runners) > 1:
+        modes["parallèle"] = schedule(dict.fromkeys(runners, 1.0), indices)
+    scores = {}
+    with ThreadPoolExecutor(max_workers=len(runners)) as pool:
+        for mode, groups in modes.items():
+            if "nvidia" in groups:
+                check_card(gpu_inventory())
+            samples = []
+            for trial in range(6):
+                started = time.perf_counter()
+                blocks = execute(pool, runners, groups)
+                elapsed = (time.perf_counter() - started) * 1000
+                ordered = [data for _, _, data, _ in sorted(blocks)]
+                matrix = b"".join(
+                    data[offset : offset + 256]
+                    for offset in range(0, SIZE // 4, 256)
+                    for data in ordered
+                )
+                if (
+                    hashlib.sha256(matrix).hexdigest()
+                    != "b1facd1e0de99fda6a6375283b7f529737f8ad7d8ff3a58dc15020accc0dc3b2"
+                ):
+                    raise ValueError("Matrice locale incorrecte")
+                if trial:
+                    samples.append(elapsed)
+            scores[mode] = median(samples)
+            print(f"{mode} · 8 lots vérifiés · médiane : {scores[mode]:.3f} ms")
+    print("Mode local le plus rapide :", min(scores, key=scores.__getitem__))
+
+
+def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
+    runners = available()
     times = dict.fromkeys(runners, 0)
     counts = dict.fromkeys(runners, 0)
     previous: tuple[float, float] | None = None
@@ -104,40 +174,58 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
             measured += seconds
         previous = now, watts
 
-    while True:
-        reply = send({"action": "next"})
-        if reply.get("state") == "completed":
-            break
-        if reply.get("state") == "waiting":
-            time.sleep(2)
-            continue
-        index, lease = reservation(reply, 8)
-        while runners:
-            # Equal cumulative kernel time gives faster GPUs proportionally more blocks.
-            name = min(runners, key=times.__getitem__)
-            try:
-                if name == "nvidia":
-                    sample()
-                data, micros = runners[name](index)
+    with ThreadPoolExecutor(max_workers=len(runners)) as pool:
+        while True:
+            reply = send({"action": "reserve"})
+            if reply.get("state") == "completed":
                 break
-            except RuntimeError as error:
-                print(f"{name} retiré : {error}")
-                del runners[name]
-        else:
-            raise RuntimeError("Plus de GPU disponible, lot à réattribuer")
-        times[name] += micros
-        counts[name] += 1
-        result = send(
-            {
-                "action": "block",
-                "lease": lease,
-                "data": encode(data, SIZE // 4),
-                "accelerator": name,
-                "kernelUs": micros,
+            if reply.get("state") == "waiting":
+                time.sleep(2)
+                continue
+            items = reply.get("reservations")
+            if (
+                reply.get("state") != "work"
+                or not isinstance(items, list)
+                or not 1 <= len(items) <= 4
+            ):
+                raise ValueError("Groupe de réservations invalide")
+            leases = {}
+            for item in items:
+                if not isinstance(item, dict) or set(item) != {"index", "lease"}:
+                    raise ValueError("Lot inattendu")
+                index, lease = reservation({"state": "work", **item}, 8)
+                if index in leases or lease in leases.values():
+                    raise ValueError("Réservation dupliquée")
+                leases[index] = lease
+            if "nvidia" in runners:
+                try:
+                    sample()
+                except RuntimeError as error:
+                    print(f"NVIDIA retirée : {error}")
+                    del runners["nvidia"]
+            if not runners:
+                raise RuntimeError("Plus de GPU disponible, lot à réattribuer")
+            costs = {
+                name: times[name] / counts[name] if counts[name] else 1.0
+                for name in runners
             }
-        )
-        if accepted(result):
-            break
+            groups = schedule(costs, list(leases))
+            results = []
+            for index, name, data, micros in execute(pool, runners, groups):
+                times[name] += micros
+                counts[name] += 1
+                results.append(
+                    {
+                        "lease": leases[index],
+                        "data": encode(data, SIZE // 4),
+                        "accelerator": name,
+                        "kernelUs": micros,
+                    }
+                )
+            print(f"Groupe : {len(results)} lot(s) · {', '.join(groups)}", flush=True)
+            result = send({"action": "submit", "blocks": results})
+            if accepted(result):
+                break
     print("Matrice complète vérifiée")
     for name, count in counts.items():
         print(f"{name} : {count} lot(s), {times[name] / 1000:.3f} ms de noyau")
@@ -161,17 +249,24 @@ def expire() -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--job", type=UUID, required=True)
-    parser.add_argument("--vendor", choices=("intel", "nvidia", "auto"), required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--job", type=UUID)
+    mode.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--vendor", choices=("intel", "nvidia", "auto"))
     parser.add_argument("--confirm", action="store_true", required=True)
     args = parser.parse_args()
-    if not DEVICE.exists():
+    if bool(args.vendor) != bool(args.job):
+        parser.error("--vendor requis uniquement avec --job")
+    if args.job and not DEVICE.exists():
         raise SystemExit("Inscrire le PC avant de contribuer")
     timer = threading.Timer(120, expire)
     timer.daemon = True
     timer.start()
     try:
-        contribute(device(), args.job, args.vendor)
+        if args.benchmark:
+            benchmark()
+        else:
+            contribute(device(), args.job, args.vendor)
     except (OSError, HTTPException, ValueError, RuntimeError) as error:
         raise SystemExit(f"Contribution GPU interrompue : {error}") from None
     finally:

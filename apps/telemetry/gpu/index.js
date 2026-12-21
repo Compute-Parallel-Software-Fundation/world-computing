@@ -29,27 +29,44 @@ function verify(data, index, rows) {
 	return half;
 }
 
+function validResult(item, adaptive, grouped) {
+	return (
+		item &&
+		Object.keys(item).length === (adaptive ? (grouped ? 4 : 6) : 4) &&
+		typeof item.lease === "string" &&
+		uuid.test(item.lease) &&
+		typeof item.data === "string" &&
+		item.data.length <= 8192 &&
+		(!adaptive ||
+			(["intel", "nvidia"].includes(item.accelerator) &&
+				Number.isSafeInteger(item.kernelUs) &&
+				item.kernelUs > 0 &&
+				item.kernelUs <= 30000000))
+	);
+}
+
 async function work(table, device, command, now = Date.now()) {
 	if (!device?.gpuEnabled || device.revoked || device.suspended)
 		return { status: 403 };
-	const adaptive = command?.action === "next" || command?.action === "block";
-	const claim = command?.action === "claim" || command?.action === "next";
+	const { action, job } = command ?? {};
+	const grouped = action === "reserve" || action === "submit";
+	const adaptive = grouped || action === "next" || action === "block";
+	const claim = action === "claim" || action === "next" || action === "reserve";
 	if (
-		typeof command?.job !== "string" ||
-		!uuid.test(command.job) ||
-		Object.keys(command).length !== (claim ? 2 : adaptive ? 6 : 4) ||
-		(adaptive &&
-			!claim &&
-			(!["intel", "nvidia"].includes(command.accelerator) ||
-				!Number.isSafeInteger(command.kernelUs) ||
-				command.kernelUs < 1 ||
-				command.kernelUs > 30000000)) ||
-		(!claim &&
-			((!adaptive && command.action !== "result") ||
-				typeof command.lease !== "string" ||
-				!uuid.test(command.lease) ||
-				typeof command.data !== "string" ||
-				command.data.length > 8192))
+		typeof job !== "string" ||
+		!uuid.test(job) ||
+		(!claim && !["block", "result", "submit"].includes(action)) ||
+		(claim && Object.keys(command).length !== 2) ||
+		(action === "submit" && Object.keys(command).length !== 3)
+	)
+		return { status: 400 };
+	const results = grouped ? command.blocks : [command];
+	if (
+		!claim &&
+		(!Array.isArray(results) ||
+			!results.length ||
+			results.length > 4 ||
+			!results.every((item) => validResult(item, adaptive, grouped)))
 	)
 		return { status: 400 };
 	const policy = await read(table, "policy", "diagnostics");
@@ -78,13 +95,6 @@ async function work(table, device, command, now = Date.now()) {
 			parts.some((p) => p?.device === device.id && p.until > now)
 		)
 			return wait;
-		const index = parts.findIndex((p) =>
-			claim
-				? !p || p.until <= now
-				: p?.device === device.id && p.lease === command.lease && p.until > now,
-		);
-		if (index < 0) return adaptive && claim ? wait : { status: 409 };
-		const previous = parts[index];
 		const updated = {
 			partitionKey: "diagnostic",
 			rowKey: row.rowKey,
@@ -98,30 +108,48 @@ async function work(table, device, command, now = Date.now()) {
 		};
 		let body;
 		if (claim) {
-			const lease = randomUUID();
-			parts[index] = {
-				device: device.id,
-				lease,
-				started: now,
-				until: Math.min(now + 30000, row.expires),
-				missed: previous ? [...previous.missed, previous.device] : [],
+			const reservations = [];
+			for (const [index, previous] of parts.entries()) {
+				if (previous && !(previous.until <= now)) continue;
+				const lease = randomUUID();
+				parts[index] = {
+					device: device.id,
+					lease,
+					started: now,
+					until: Math.min(now + 30000, row.expires),
+					missed: previous ? [...previous.missed, previous.device] : [],
+				};
+				reservations.push({ index, lease });
+				if (reservations.length === (grouped ? 4 : 1)) break;
+			}
+			if (!reservations.length) return adaptive ? wait : { status: 409 };
+			body = {
+				state: "work",
+				...(grouped ? { reservations } : reservations[0]),
 			};
-			body = { state: "work", index, lease };
 		} else {
-			const half = verify(command.data, index, rows);
-			if (!half) return { status: 422 };
-			parts[index] = {
-				device: device.id,
-				started: previous.started,
-				finished: now,
-				missed: previous.missed,
-				count: size / 4,
-				...(adaptive && {
-					accelerator: command.accelerator,
-					kernelUs: command.kernelUs,
-				}),
-				data: deflateSync(half).toString("base64"),
-			};
+			for (const item of results) {
+				const index = parts.findIndex(
+					(p) =>
+						p?.device === device.id && p.lease === item.lease && p.until > now,
+				);
+				if (index < 0) return { status: 409 };
+				const previous = parts[index];
+				const half = verify(item.data, index, rows);
+				if (!half) return { status: 422 };
+				parts[index] = {
+					device: device.id,
+					started: previous.started,
+					finished: now,
+					missed: previous.missed,
+					count: size / 4,
+					...(adaptive && {
+						accelerator: item.accelerator,
+						kernelUs: item.kernelUs,
+					}),
+					data: deflateSync(half).toString("base64"),
+				};
+			}
 			if (parts.every((p) => p?.data)) {
 				const halves = parts.map((p) =>
 					inflateSync(Buffer.from(p.data, "base64"), { maxOutputLength: size }),
