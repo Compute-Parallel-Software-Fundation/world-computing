@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "0.7.2"
+#define Version "0.8.0"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
@@ -43,6 +43,7 @@ Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\vulkan"
 Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\scripts\windows\{#PG}\native\bin"
 Source: "station.py"; DestDir: "{app}\scripts\windows"
 Source: "cloud_agent.py"; DestDir: "{app}\scripts\windows"
+Source: "cpu_worker.py"; DestDir: "{app}\scripts\windows"
 Source: "..\..\OpenCompute.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Demarrer-OCN.cmd"; DestDir: "{app}"
 Source: "..\..\Arreter-OCN.cmd"; DestDir: "{app}"

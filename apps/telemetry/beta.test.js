@@ -5,6 +5,7 @@ const { authenticate } = require("./beta/identity");
 const { coordinate } = require("./beta/coordinator");
 const { handle, machines, machineId } = require("./beta/directory");
 const beta = require("./beta");
+const { work } = require("./cpu");
 
 test("Entra: signed delegated v2 access token, audience, tenant, scope and role required", async () => {
 	const context = {};
@@ -57,7 +58,9 @@ function memory() {
 	return {
 		async *listEntities({ queryOptions: { filter } }) {
 			for (const row of rows.values()) {
-				if (filter === `PartitionKey eq '${row.partitionKey}'`) yield row;
+				const key = `PartitionKey eq '${row.partitionKey}'`;
+				if (filter === key || filter === `${key} and state eq '${row.state}'`)
+					yield row;
 			}
 		},
 		async getEntity(p, k) {
@@ -167,7 +170,20 @@ test("link the existing PC without changing its row; suspension and permanent re
 		403,
 	);
 	const approval = { member: member.owner, digest: "c".repeat(64) };
-	assert.equal((await change("approve", approval)).status, 200);
+	const approved = await change("approve", approval);
+	assert.equal(approved.status, 200);
+	const fresh = approved.body.admin.computers.find(
+		(c) => c.owner === member.owner,
+	);
+	assert.equal(fresh.cpu, false);
+	const grant = { id: fresh.id, version: fresh.version, enabled: true };
+	assert.equal(
+		(await call(member, { action: "admin", operation: "cpu", ...grant }))
+			.status,
+		403,
+	);
+	assert.equal((await change("cpu", grant)).status, 200);
+	assert.ok((await machines(table, [legacy])).get(fresh.id).cpu);
 	assert.equal((await change("approve", approval)).status, 409);
 	const suspended = await change("member", {
 		member: member.owner,
@@ -228,4 +244,166 @@ test("one active slot, 120s expiry, daily quota and UTC reset", async () => {
 	for (let i = 1; i < 20; i++) assert.equal((await at(i * 120000)).status, 200);
 	assert.equal((await at(20 * 120000)).status, 429);
 	assert.equal((await at(86400000)).body.remaining, 19);
+});
+
+test("CPU: four verified shards, two workers, no replay or simulation, shared quota", async () => {
+	const table = memory();
+	const a = { id: "a", cpu: true },
+		b = { id: "b", cpu: true };
+	const claim = { action: "claim" };
+	const start = await coordinate(table, user, { action: "primes" }, 0, 1);
+	const id = start.body.job.id;
+	assert.equal(start.body.remaining, 0);
+	assert.equal(
+		(await coordinate(table, user, { action: "simulate", id }, 1)).status,
+		409,
+	);
+	for (const device of [
+		{},
+		{ ...a, suspended: true },
+		{ ...a, revoked: true },
+	]) {
+		assert.equal((await work(table, device, claim, 1)).status, 403);
+	}
+	const result = (lease, count) => ({ action: "result", lease, count });
+	const first = (await work(table, a, claim, 1)).body;
+	assert.deepEqual(Object.keys(first).sort(), ["index", "lease", "state"]);
+	assert.equal(
+		(await work(table, b, result(first.lease, 22044), 2)).status,
+		409,
+	);
+	assert.equal((await work(table, a, result(first.lease, 42), 2)).status, 422);
+	const second = (await work(table, b, claim, 3)).body;
+	assert.equal(second.index, 1);
+	for (const [device, part, count] of [
+		[a, first, 22044],
+		[b, second, 19494],
+	]) {
+		assert.equal(
+			(await work(table, device, result(part.lease, count), 4)).body.state,
+			"accepted",
+		);
+		assert.equal(
+			(await work(table, device, result(part.lease, count), 5)).status,
+			409,
+		);
+	}
+	for (const count of [18700, 18260]) {
+		const { lease } = (await work(table, a, claim, 6)).body;
+		assert.equal((await work(table, a, result(lease, count), 7)).status, 200);
+	}
+	const { job } = (await coordinate(table, user, { action: "status" }, 8, 1))
+		.body;
+	assert.equal(job.total, 78498);
+	assert.equal(job.workers, 2);
+	assert.equal(job.state, "completed");
+	assert.equal(job.elapsedMs, 7);
+	assert.equal(job.parts, undefined);
+	const view = await handle(
+		table,
+		admin,
+		{ action: "status" },
+		{ agents: [], readings: async () => [] },
+		9,
+	);
+	const parts = view.body.admin.jobs[0].parts;
+	assert.deepEqual(
+		parts.map((p) => [p.device, p.count, p.durationMs]),
+		[
+			["a", 22044, 3],
+			["b", 19494, 1],
+			["a", 18700, 1],
+			["a", 18260, 1],
+		],
+	);
+	assert.ok(parts.every((p) => p.state === "verified" && !("lease" in p)));
+	assert.equal((await coordinate(table, user, enqueue, 9, 1)).status, 429);
+});
+
+test("CPU supervision distinguishes reporting, idle, assigned, stale and blocked PCs", async () => {
+	const table = memory();
+	const digest = "e".repeat(64);
+	const id = machineId(digest);
+	const owner = "f".repeat(64);
+	const pc = {
+		partitionKey: "access",
+		rowKey: `pc-${id}`,
+		owner,
+		cpu: true,
+		revoked: false,
+	};
+	await table.createEntity(pc);
+	const network = {
+		agents: [],
+		readings: async () => [
+			{
+				PartitionKey: "live",
+				RowKey: id,
+				Timestamp: new Date(0).toISOString(),
+				report: '{"cards":[]}',
+			},
+		],
+	};
+	const view = async (now) =>
+		(await handle(table, admin, { action: "status" }, network, now)).body.admin;
+	const state = async (now) => (await view(now)).computers[0].state;
+	const device = (await machines(table, [])).get(id);
+	assert.equal(await state(0), "online");
+	await work(table, device, { action: "claim" }, 100);
+	assert.equal(await state(101), "ready");
+	await coordinate(table, user, { action: "primes" }, 110);
+	await work(table, device, { action: "claim" }, 120);
+	const live = await view(121);
+	assert.equal(live.computers[0].state, "working");
+	assert.deepEqual(
+		live.jobs[0].parts.map((p) => p.state),
+		["assigned", "waiting", "waiting", "waiting"],
+	);
+	assert.equal((await view(30120)).jobs[0].parts[0].state, "retry");
+	assert.equal(await state(35120), "online");
+	assert.equal(await state(60000), "offline");
+	await work(table, device, { action: "claim" }, 130000);
+	assert.equal(await state(130001), "ready");
+	await table.upsertEntity({ ...pc, revoked: true });
+	assert.equal(await state(130002), "revoked");
+	await table.upsertEntity(pc);
+	assert.equal(await state(130003), "offline");
+	await table.upsertEntity({
+		partitionKey: "access",
+		rowKey: `user-${owner}`,
+		suspended: true,
+	});
+	assert.equal(await state(130004), "suspended");
+});
+
+test("CPU: pause, expired leases, suspension and cancellation stop dispatch and late results", async () => {
+	const table = memory();
+	const device = { id: "worker", cpu: true };
+	const claim = { action: "claim" };
+	const id = (await coordinate(table, user, { action: "primes" }, 0)).body.job
+		.id;
+	const first = (await work(table, device, claim, 10)).body;
+	const submit = { action: "result", lease: first.lease, count: 22044 };
+	await coordinate(table, admin, { action: "pause" }, 20);
+	assert.equal((await work(table, device, submit, 30)).body.state, "paused");
+	await coordinate(table, admin, { action: "resume" }, 40);
+	await table.upsertEntity({
+		partitionKey: "access",
+		rowKey: `user-${user.owner}`,
+		suspended: true,
+	});
+	assert.equal((await work(table, device, claim, 50)).body.state, "idle");
+	await table.upsertEntity({
+		partitionKey: "access",
+		rowKey: `user-${user.owner}`,
+		suspended: false,
+	});
+	assert.equal((await work(table, device, submit, 30010)).status, 409);
+	const next = (await work(table, device, claim, 30011)).body;
+	assert.equal(next.index, 0);
+	await coordinate(table, user, { action: "cancel", id }, 30012);
+	assert.equal(
+		(await work(table, device, { ...submit, lease: next.lease }, 30013)).status,
+		409,
+	);
 });

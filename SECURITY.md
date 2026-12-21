@@ -2,8 +2,18 @@
 
 ## Conditions de sortie de la bêta
 
-La bêta Entra ne traite que des diagnostics prédéfinis. Le simulateur change
-un état sans exécuter de contenu. Aucun lien avec les agents privés. Les
+La bêta Entra accepte une simulation et un seul calcul CPU prédéfini. Le
+programme Windows local ne reçoit qu’un indice de lot (0 à 3) et un identifiant
+temporaire. Il n’exécute ni contenu distant ni inférence. Il fonctionne sous
+le compte Windows, sans sandbox : ne pas étendre ce mécanisme à du code ou
+des données utilisateur. Chaque lot est lié au PC autorisé, avec un bail de
+30 s. Le serveur vérifie les résultats connus, sans prouver le travail fourni :
+aucun crédit ne doit être attribué sur cette base. La dernière tâche conserve
+les identifiants pseudonymes des PC participants et les horaires d’attribution
+et de retour. Le détail par lot est réservé aux administrateurs, sans identifiant
+de bail. La partition `cpuPresence` conserve le dernier appel de recherche de lot
+par PC et la version de son autorisation, indépendamment des mesures matérielles.
+Ces données ne figurent pas dans l’observatoire public. Les
 identifiants de ligne dérivés de `tid` et `oid` restent des données pseudonymes.
 Les rôles n’activent jamais l’inférence publique.
 
@@ -32,9 +42,10 @@ Le passage en production nécessite une décision explicite après ces contrôle
 ## Confidentialité des calculs
 
 1. **Réseau public** : l’observatoire publie des agrégats. Seules les sondes
-   approuvées peuvent déposer des mesures. Ni requête de calcul ni accès au
-   coordinateur. Le calcul public reste fermé tant que l’identité et
-   l’isolation ne sont pas validées ; il devra exclure les données sensibles.
+   approuvées peuvent déposer des mesures. La bêta CPU exige une autorisation
+   administrateur par PC et un accord local par session. La pause empêche
+   les prochains échanges, sans interrompre un lot déjà en cours sur le PC.
+   Aucun accès au coordinateur privé. L’inférence publique reste fermée.
 2. **Coordinateur privé** : local par défaut. Toute distribution exige le
    jeton opérateur et `scope: "trusted"` pour cette requête. Seuls les
    agents mTLS approuvés sont éligibles, y compris pour l’unique reprise.

@@ -1,7 +1,13 @@
 import { type AccountInfo, PublicClientApplication } from "@azure/msal-browser";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Admin, type Change, type Directory, states } from "./Admin";
+import {
+	Admin,
+	type Change,
+	type Directory,
+	type Job,
+	jobLabel,
+} from "./Admin";
 
 const clientId = "c0abbad2-467e-4c85-819d-bb9836016952";
 const scopes = [`${clientId}/beta.access`];
@@ -22,14 +28,14 @@ type Status = {
 	paused: boolean;
 	remaining: number;
 	roles: string[];
-	job: { id: string; state: keyof typeof states } | null;
+	job: Job | null;
 };
 const failures: Record<number, string> = {
 	401: "Session invalide ou expirée. Reconnectez-vous.",
 	403: "Accès refusé. Vérifiez votre rôle ou une suspension auprès de l’administrateur.",
 	409: "État modifié, empreinte déjà enregistrée ou limite atteinte. Actualisez la vue.",
 	429: "Quota quotidien atteint. Réinitialisation à minuit UTC.",
-	503: "Diagnostics suspendus ou service indisponible.",
+	503: "Tâches suspendues ou service indisponible.",
 };
 
 class DiagnosticError extends Error {}
@@ -148,6 +154,8 @@ async function request(
 export default function Beta() {
 	const [status, setStatus] = useState<Status>();
 	const [busy, setBusy] = useState(true);
+	const [tab, setTab] = useState("Membres");
+	const [syncError, setSyncError] = useState("");
 	const [error, setError] = useState("");
 	const [account, setAccount] = useState<AccountInfo | null>(null);
 	const header = document.getElementById("account");
@@ -173,9 +181,50 @@ export default function Beta() {
 				setBusy(false);
 			});
 	}, []);
+	const active =
+		(status?.job?.state === "queued" && status.job.cpu) ||
+		status?.admin?.jobs.some((job) => job.cpu && job.state === "queued");
+	const interval = active
+		? 3000
+		: status?.admin && tab !== "Membres"
+			? 15000
+			: 0;
+	useEffect(() => {
+		if (!interval || busy || !account) return;
+		let cancelled = false;
+		let timer: number;
+		async function poll() {
+			if (!document.hidden) {
+				try {
+					const next = await request("status");
+					if (cancelled) return;
+					setStatus(next);
+					setSyncError("");
+				} catch (e) {
+					if (cancelled) return;
+					if (!client.getActiveAccount()) {
+						setStatus(undefined);
+						setAccount(null);
+					}
+					setSyncError(
+						e instanceof DiagnosticError
+							? e.message
+							: "Suivi interrompu. Dernier relevé affiché.",
+					);
+				}
+			}
+			if (!cancelled) timer = window.setTimeout(poll, interval);
+		}
+		timer = window.setTimeout(poll, interval);
+		return () => {
+			cancelled = true;
+			window.clearTimeout(timer);
+		};
+	}, [interval, busy, account]);
 	async function run(action: string, change?: Change) {
 		setBusy(true);
 		setError("");
+		setSyncError("");
 		try {
 			if (action === "logout") {
 				await client.clearCache();
@@ -227,7 +276,7 @@ export default function Beta() {
 								<a href="#beta">
 									{status?.roles.includes("OCN.Admin")
 										? "Administration"
-										: "Mes diagnostics"}
+										: "Mes tâches"}
 								</a>
 								<button
 									type="button"
@@ -272,30 +321,35 @@ export default function Beta() {
 			<h2>
 				{status?.roles.includes("OCN.Admin")
 					? "Administration du coordinateur"
-					: "Diagnostic du coordinateur"}
+					: "Calcul distribué CPU"}
 			</h2>
 			{error && <p role="alert">{error}</p>}
+			{syncError && <p role="alert">{syncError}</p>}
 			{status?.admin && (
 				<Admin
 					data={status.admin}
+					tab={tab}
+					setTab={setTab}
 					busy={busy}
 					save={(change) => run("admin", change)}
 					refresh={() => void run("status")}
 				/>
 			)}
 			<p>
-				Simulation sans texte, sans document et sans accès à un GPU.
-				L’observatoire reste public.
+				Bêta 0.8.1 · compter les nombres premiers jusqu’à 1 000 000 en quatre
+				lots sur les PC volontaires. Aucun texte, document ou GPU. Le calcul et
+				la simulation partagent le quota. Sans PC actif, la tâche expire après
+				120 s.
 			</p>
 			{status && (
 				<p>
 					{status.roles.join(" · ")} ·{" "}
-					{status.paused ? "Diagnostics suspendus" : "Diagnostics disponibles"}
+					{status.paused ? "Tâches suspendues" : "File ouverte"}
 				</p>
 			)}
 			{status?.roles.includes("OCN.User") && (
 				<p>
-					{status.job ? states[status.job.state] : "Aucun diagnostic"} ·{" "}
+					{status.job ? jobLabel(status.job) : "Aucune tâche"} ·{" "}
 					{status.remaining}/{status.quota} restants aujourd’hui (UTC).
 				</p>
 			)}
@@ -311,13 +365,15 @@ export default function Beta() {
 				{status?.roles.includes("OCN.User") &&
 					(queued ? (
 						<>
-							<button
-								type="button"
-								disabled={busy || status.paused}
-								onClick={() => run("simulate")}
-							>
-								Simuler le traitement
-							</button>
+							{!status.job?.cpu && (
+								<button
+									type="button"
+									disabled={busy || status.paused}
+									onClick={() => run("simulate")}
+								>
+									Simuler le traitement
+								</button>
+							)}
 							<button
 								type="button"
 								disabled={busy}
@@ -327,13 +383,22 @@ export default function Beta() {
 							</button>
 						</>
 					) : (
-						<button
-							type="button"
-							disabled={busy || status.paused || !status.remaining}
-							onClick={() => run("enqueue")}
-						>
-							Mettre un diagnostic en file
-						</button>
+						<>
+							<button
+								type="button"
+								disabled={busy || status.paused || !status.remaining}
+								onClick={() => run("primes")}
+							>
+								Lancer le calcul CPU
+							</button>
+							<button
+								type="button"
+								disabled={busy || status.paused || !status.remaining}
+								onClick={() => run("enqueue")}
+							>
+								Préparer une simulation
+							</button>
+						</>
 					))}
 				{status?.roles.includes("OCN.Admin") && (
 					<button
@@ -341,9 +406,7 @@ export default function Beta() {
 						disabled={busy}
 						onClick={() => run(status.paused ? "resume" : "pause")}
 					>
-						{status.paused
-							? "Rétablir les diagnostics"
-							: "Suspendre les diagnostics"}
+						{status.paused ? "Rétablir les tâches" : "Suspendre les tâches"}
 					</button>
 				)}
 				{status && (

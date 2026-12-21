@@ -10,6 +10,16 @@ from invitation import approve
 from station import Station, detect, identity
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
+def test_cpu_worker_fixed_intervals() -> None:
+    from cpu_worker import count_primes
+
+    assert [count_primes(i) for i in range(4)] == [22044, 19494, 18700, 18260]
+    for invalid in (-1, 4, True):
+        with pytest.raises(ValueError):
+            count_primes(invalid)
+
+
 def test_observer_excludes_private_configuration(tmp_path: Path) -> None:
     Station(role="observer", host="", model=None)
     with pytest.raises(ValueError, match="Observatoire"):

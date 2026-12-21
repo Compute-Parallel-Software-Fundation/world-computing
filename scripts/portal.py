@@ -38,6 +38,8 @@ def sources(output: Path) -> None:
         "apps/telemetry/beta/function.json",
         "apps/telemetry/network/index.js",
         "apps/telemetry/network/function.json",
+        "apps/telemetry/cpu/index.js",
+        "apps/telemetry/cpu/function.json",
         "docs/*.md",
         "scripts/portal.py",
         "scripts/windows/*.py",

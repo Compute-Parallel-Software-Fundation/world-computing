@@ -3,6 +3,7 @@ import { useState } from "react";
 export const states = {
 	queued: "En attente",
 	simulated: "Simulation terminée",
+	completed: "Calcul vérifié",
 	cancelled: "Annulé",
 	expired: "Expiré",
 };
@@ -17,11 +18,32 @@ type Member = {
 	used: number;
 	version: string;
 };
+const presence = {
+	online: "Connecté",
+	ready: "CPU disponible",
+	working: "Calcul en cours",
+	offline: "Hors ligne",
+	suspended: "Suspendu",
+	revoked: "Révoqué",
+};
+const stages = {
+	waiting: "En attente",
+	assigned: "En cours",
+	verified: "Vérifié",
+	retry: "À réattribuer",
+	closed: "Non terminé",
+};
+const duration = (ms: number | null) =>
+	ms == null
+		? "—"
+		: `${(ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} s`;
 type Computer = {
+	state: keyof typeof presence;
 	id: string;
 	owner: string;
 	online: boolean;
 	unlinked: boolean;
+	cpu: boolean;
 	suspended: boolean;
 	revoked: boolean;
 	gpus: number;
@@ -29,20 +51,41 @@ type Computer = {
 	last: string | null;
 	version: string;
 };
+export type Job = {
+	id: string;
+	state: keyof typeof states;
+	expires: number;
+	cpu?: boolean;
+	completed?: number;
+	workers?: number;
+	total?: number | null;
+	elapsedMs?: number | null;
+};
+export function jobLabel(job: Job) {
+	return job.cpu
+		? `CPU · ${states[job.state]} · ${job.completed}/4 lots · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} nombres premiers` : ""}`
+		: states[job.state];
+}
 export type Directory = {
+	updated: number;
 	members: Member[];
 	computers: Computer[];
-	jobs: {
-		id: string;
+	jobs: (Job & {
 		owner: string;
-		state: keyof typeof states;
-		expires: number;
-	}[];
+		parts?: {
+			number: number;
+			device: string | null;
+			state: keyof typeof stages;
+			durationMs: number | null;
+			count: number | null;
+		}[];
+	})[];
 };
 export type Change = { version: string } & (
 	| { operation: "member"; member: string; quota: number; suspended: boolean }
 	| { operation: "approve"; member: string; digest: string }
 	| { operation: "link" | "revoke"; id: string }
+	| { operation: "cpu"; id: string; enabled: boolean }
 );
 const date = (value: string | number) =>
 	new Date(value).toLocaleString("fr-FR");
@@ -54,14 +97,17 @@ export function Admin({
 	busy,
 	save,
 	refresh,
+	tab,
+	setTab,
 }: {
 	data: Directory;
 	busy: boolean;
 	save: (change: Change) => Promise<boolean>;
 	refresh: () => void;
+	tab: string;
+	setTab: (tab: string) => void;
 }) {
 	const { members, computers, jobs } = data;
-	const [tab, setTab] = useState("Membres");
 	const [search, setSearch] = useState("");
 	const [message, setMessage] = useState("");
 	const byId = new Map(members.map((m) => [m.id, m]));
@@ -89,7 +135,10 @@ export function Admin({
 		matches(pc.owner, pc.id.slice(0, 12)),
 	);
 	const visibleJobs = jobs.filter((job) =>
-		matches(job.owner, `${job.id} ${states[job.state]}`),
+		matches(
+			job.owner,
+			`${job.id} ${states[job.state]} ${job.parts?.map((p) => p.device?.slice(0, 12)).join(" ") ?? ""}`,
+		),
 	);
 	return (
 		<section className="admin-panel" aria-label="Gestion de la bêta">
@@ -128,12 +177,27 @@ export function Admin({
 					Actualiser la vue
 				</button>
 			</div>
+			{tab !== "Membres" && (
+				<p className="cpu-summary">
+					<strong>
+						{computers.filter((pc) => pc.state === "ready").length} PC
+						disponibles
+					</strong>
+					<span>
+						{computers.filter((pc) => pc.state === "working").length} en calcul
+					</span>
+					<span>
+						Relevé : {new Date(data.updated).toLocaleTimeString("fr-FR")} ·
+						suivi automatique
+					</span>
+				</p>
+			)}
 			{message && <p role="status">{message}</p>}
 			{tab === "Membres" && (
 				<>
 					<p>
 						Comptes vus dans la bêta · rôles attribués dans Entra. Suspendre
-						bloque les diagnostics et les PC associés, sans désactiver le compte
+						bloque les tâches et les PC associés, sans désactiver le compte
 						Microsoft.
 					</p>
 					{visibleMembers.map((m) => (
@@ -220,7 +284,8 @@ export function Admin({
 					<h3>Approuver un contributeur</h3>
 					<p>
 						Vérifiez l’empreinte avec le propriétaire. Cette autorisation
-						concerne uniquement la télémétrie, jamais le calcul.
+						concerne uniquement la télémétrie. Le calcul CPU nécessite une
+						autorisation distincte et un démarrage manuel sur le PC.
 					</p>
 					<form
 						className="tools"
@@ -283,8 +348,8 @@ export function Admin({
 					</form>
 					<p>
 						{computers.filter((pc) => pc.online).length} en ligne ·{" "}
-						{computers.filter((pc) => pc.revoked).length} révoqués · seuil de
-						présence : 60 s.
+						{computers.filter((pc) => pc.revoked).length} révoqués · télémétrie
+						: 60 s · disponibilité CPU : demande de lot depuis moins de 35 s.
 					</p>
 					{visiblePCs.map((pc) => (
 						<div className="admin-row" key={pc.id}>
@@ -293,16 +358,8 @@ export function Admin({
 								<p>{contact(byId.get(pc.owner))}</p>
 							</div>
 							<div>
-								<b>
-									{pc.revoked
-										? "Révoqué"
-										: pc.suspended
-											? "Suspendu"
-											: pc.online
-												? "En ligne"
-												: pc.last
-													? "Hors ligne"
-													: "En attente"}
+								<b className="cpu-state" data-state={pc.state}>
+									{presence[pc.state]}
 								</b>
 								<p>
 									{pc.last
@@ -312,6 +369,34 @@ export function Admin({
 							</div>
 							{!pc.revoked && (
 								<div className="tools">
+									{!pc.unlinked && (
+										<button
+											type="button"
+											disabled={busy || (pc.suspended && !pc.cpu)}
+											onClick={() => {
+												if (
+													window.confirm(
+														`${pc.cpu ? "Retirer" : "Accorder"} l’autorisation de calcul CPU du PC ${pc.id.slice(0, 12)} ?`,
+													)
+												)
+													void update(
+														{
+															operation: "cpu",
+															id: pc.id,
+															version: pc.version,
+															enabled: !pc.cpu,
+														},
+														pc.cpu
+															? "Calcul CPU interdit."
+															: "CPU autorisé. Le propriétaire doit encore démarrer la contribution.",
+													);
+											}}
+										>
+											{pc.cpu
+												? "Retirer l’autorisation CPU"
+												: "Autoriser le CPU"}
+										</button>
+									)}
 									{pc.unlinked && (
 										<button
 											type="button"
@@ -357,18 +442,65 @@ export function Admin({
 			{tab === "Tâches" && (
 				<>
 					<p>
-						Dernier diagnostic par compte · aucun contenu de requête. Actualisez
-						pour suivre les changements.
+						Dernière tâche par compte. Durées mesurées par Azure, réseau inclus.
+						Un lot en cours correspond à une réservation de 30 s maximum.
 					</p>
 					{visibleJobs.map((job) => (
-						<div className="admin-row" key={job.id}>
-							<div>
-								<strong>{contact(byId.get(job.owner))}</strong>
-								<p>{job.id}</p>
+						<section className="cpu-job" key={job.id}>
+							<div className="admin-row">
+								<div>
+									<strong>{contact(byId.get(job.owner))}</strong>
+									<p>{job.id}</p>
+								</div>
+								<b>{jobLabel(job)}</b>
+								<span>
+									Créé le {date(job.expires - 120000)}
+									{job.elapsedMs != null && (
+										<p>Temps total : {duration(job.elapsedMs)}</p>
+									)}
+								</span>
 							</div>
-							<b>{states[job.state]}</b>
-							<span>Créé le {date(job.expires - 120000)}</span>
-						</div>
+							{job.parts && (
+								<>
+									<div className="cpu-progress">
+										<progress
+											aria-label="Lots vérifiés"
+											value={job.completed}
+											max={4}
+										/>
+										<strong>{(job.completed ?? 0) * 25} %</strong>
+									</div>
+									<div className="cpu-table">
+										<table>
+											<thead>
+												<tr>
+													<th>Lot</th>
+													<th>PC</th>
+													<th>État</th>
+													<th>Durée</th>
+													<th>Nombres premiers</th>
+												</tr>
+											</thead>
+											<tbody>
+												{job.parts.map((p) => (
+													<tr key={p.number}>
+														<th scope="row">{p.number}/4</th>
+														<td>{p.device?.slice(0, 12) ?? "—"}</td>
+														<td>
+															<span className="cpu-state" data-state={p.state}>
+																{stages[p.state]}
+															</span>
+														</td>
+														<td>{duration(p.durationMs)}</td>
+														<td>{p.count?.toLocaleString("fr-FR") ?? "—"}</td>
+													</tr>
+												))}
+											</tbody>
+										</table>
+									</div>
+								</>
+							)}
+						</section>
 					))}
 					{!visibleJobs.length && <p>Aucune tâche trouvée.</p>}
 				</>

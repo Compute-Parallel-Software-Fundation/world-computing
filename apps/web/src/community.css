@@ -223,6 +223,72 @@ progress {
 .admin-panel [role="status"] {
 	color: #006546;
 }
+.cpu-summary,
+.cpu-progress {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.6rem 1.4rem;
+	padding: 0.8rem;
+	background: #f6f7f8;
+	font-size: 0.9rem;
+}
+.cpu-summary span:last-child {
+	margin-left: auto;
+}
+.cpu-progress progress {
+	flex: 1;
+	min-width: 0;
+	accent-color: var(--mint);
+}
+.cpu-job {
+	margin-bottom: 1.5rem;
+	min-width: 0;
+}
+.cpu-table {
+	overflow-x: auto;
+}
+.cpu-table table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.88rem;
+	font-variant-numeric: tabular-nums;
+}
+.cpu-table :is(th, td) {
+	padding: 0.65rem;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	white-space: nowrap;
+}
+.cpu-state {
+	color: var(--muted);
+	font-weight: 600;
+}
+.cpu-state::before {
+	content: "";
+	display: inline-block;
+	width: 0.55rem;
+	height: 0.55rem;
+	border-radius: 50%;
+	background: currentColor;
+	margin-right: 0.45rem;
+}
+.cpu-state:is([data-state="online"], [data-state="verified"]) {
+	color: #006546;
+}
+.cpu-state[data-state="ready"] {
+	color: #0755a5;
+}
+.cpu-state:is(
+	[data-state="working"],
+	[data-state="assigned"],
+	[data-state="retry"]
+) {
+	color: #994700;
+}
+.cpu-state:is([data-state="revoked"], [data-state="suspended"]) {
+	color: var(--mint);
+}
 button:hover:not(:disabled) {
 	color: white;
 	background: #d4051c;

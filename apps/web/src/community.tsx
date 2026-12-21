@@ -529,9 +529,9 @@ function Dashboard() {
 							Le réseau <em>en chiffres.</em>
 						</h1>
 						<p>
-							<strong>Réseau public · observation uniquement.</strong> Les
-							demandes de calcul sont désactivées. Les machines déclarées ne
-							sont pas automatiquement approuvées pour le calcul privé.
+							<strong>Observatoire public.</strong> La télémétrie ne donne aucun
+							droit de calcul. La bêta CPU nécessite une autorisation distincte
+							et un démarrage volontaire. L’inférence reste privée.
 						</p>
 						<div className="tiles">
 							<Tile

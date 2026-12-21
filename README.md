@@ -106,7 +106,38 @@ les parcours d'inscription, de connexion et d'administration sont suspendus.
 Les instructions de création de compte et d'association ci-dessous décrivent
 le parcours antérieur, pas une option disponible sur la vitrine.
 
-### Bêta Entra : diagnostic sans calcul
+### Bêta Entra 0.8.1 : calcul distribué CPU et supervision (client Windows 0.8.0)
+
+1. L’administrateur rattache ou approuve la machine, puis choisit **Administration
+   → Ordinateurs → Autoriser le CPU**. Par défaut, tous les PC sont exclus.
+2. Sur chaque PC volontaire, ouvrir le menu OCN **Calcul public CPU · bêta →
+   Contribuer pour cette session** et confirmer. Ce choix n’est pas mémorisé.
+   La contribution est indépendante du partage des mesures et peut être arrêtée
+   depuis ce menu. Relancer manuellement après un arrêt ou une erreur réseau.
+3. Avec `OCN.User`, sélectionner **Lancer le calcul CPU**, puis **Actualiser**.
+   Un à quatre PC comptent les nombres premiers jusqu’à un million en quatre
+   lots fixes. Le résultat attendu est 78 498. Un lot abandonné est réattribuable
+   après 30 s. L’écran indique les lots validés et les PC distincts ayant répondu.
+   Une tâche expire après 120 s, y compris pendant une pause.
+
+Les contributions utilisent `POST /api/cpu` (`claim`, `result`) avec l’identité
+de la sonde et l’autorisation CPU spécifique du PC. Déployer le dossier
+`apps/telemetry/cpu` à côté de `network` et `beta`. Aucun port entrant à ouvrir.
+
+**Supervision 0.8.1** : le portail visible actualise les tâches CPU en attente
+toutes les 3 s et les vues administratives Ordinateurs et Tâches au repos toutes
+les 15 s. Un relevé matériel récent (60 s) signale une connexion, pas une
+contribution. « CPU disponible » indique une demande de lot autorisée dans
+les 35 dernières secondes, même sans télémétrie ; ce statut peut donc persister
+brièvement après l’arrêt. « Calcul en cours » signifie qu’un lot est réservé.
+Seuls les lots vérifiés comptent dans la progression. Les durées par lot
+incluent le réseau, le temps total inclut aussi l’attente. Les anciennes
+tâches sans horodatage n’affichent pas de durée estimée.
+
+Pour tester deux PC, installer le client en mode Observatoire uniquement sur
+le second et approuver son empreinte distincte. Démarrer les deux contributions
+avant de lancer le calcul. Vérifier **4/4**, **78 498** et deux identifiants de
+PC différents dans **Tâches**. Un seul PC peut terminer les quatre lots.
 
 La [bêta](https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta)
 est séparée de la télémétrie anonyme. L’application mono-tenant
@@ -129,8 +160,8 @@ les autres applications Microsoft.
 Dans Entra → Applications d’entreprise → `sbz-sbx-ocn-app` → Utilisateurs et
 groupes, un administrateur habilité peut attribuer manuellement :
 
-- `OCN.User` : déposer, consulter, annuler et simuler son diagnostic fixe.
-- `OCN.Contributor` : consulter les conditions ; aucun droit d’exécution.
+- `OCN.User` : lancer un calcul fixe ou un diagnostic simulé, consulter et annuler.
+- `OCN.Contributor` : consulter les conditions ; aucun droit CPU automatique.
 - `OCN.Admin` : gérer les membres, quotas et PC, suivre le dernier diagnostic
   de chaque compte et suspendre ou rétablir les diagnostics. Aucun droit
   implicite de soumission ou de calcul privé.
@@ -160,14 +191,14 @@ Renouveler le SAS de cette table avant 90 jours ; le renouvellement normal
 sans `-BetaOnly` renouvelle les deux SAS depuis le registre maître.
 `GET /api/beta` renvoie l’état personnel et, pour un administrateur uniquement,
 le registre. `POST /api/beta` accepte les opérations de gestion `admin`
-(`member`, `approve`, `link`, `revoke`) réservées au rôle `OCN.Admin` ou
-`action` (`enqueue`, `simulate`, `cancel`, `pause`, `resume`, `status`) et
+(`member`, `approve`, `link`, `cpu`, `revoke`) réservées au rôle `OCN.Admin` ou
+`action` (`primes`, `enqueue`, `simulate`, `cancel`, `pause`, `resume`, `status`) et
 `id` pour simuler ou annuler. Quota : 20 créations par jour UTC par défaut,
 modifiable de 0 à 100 sans remettre la consommation à zéro, une place par
 utilisateur, expiration logique en 120 s, mises à jour conditionnelles par ETag.
 Une ligne pseudonymisée par compte conserve le dernier état jusqu’au
 remplacement ou à la suppression administrative, sans prompt ni résultat IA.
-L’arrêt bloque les nouveaux diagnostics et simulations, pas les annulations.
+La pause bloque les soumissions, simulations, attributions et résultats, pas les annulations.
 Ce n’est pas une file de production ni une protection contre le déni de service.
 
 ### Variante portail complet : Hetzner Cloud + Coolify + PostgreSQL

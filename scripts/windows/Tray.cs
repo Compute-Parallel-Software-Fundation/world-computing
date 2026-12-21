@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.7.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.8.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -19,6 +19,9 @@ internal sealed class Tray : ApplicationContext
     private readonly Icon logo = CreateLogo();
     private Process launcher;
     private Process cloud;
+    private Process cpuWorker;
+    private ToolStripItem cpuStatus, cpuToggle;
+    private volatile string cpuMessage;
     private ToolStripItem cloudStatus, activate, disable;
     private volatile string cloudMessage;
     private volatile bool observer;
@@ -94,6 +97,15 @@ internal sealed class Tray : ApplicationContext
                 try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"); }
                 catch (Win32Exception error) { MessageBox.Show(error.Message, "Observatoire Azure"); }
             });
+            var cpu = new ToolStripMenuItem("Calcul public CPU · bêta");
+            menu.Items.Add(cpu);
+            cpuStatus = cpu.DropDownItems.Add("Désactivé");
+            cpuStatus.Enabled = false;
+            cpuToggle = cpu.DropDownItems.Add("Contribuer pour cette session…", null, delegate
+            {
+                if (cpuWorker == null) StartCpu();
+                else StopCpu();
+            });
         }
         var report = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "detection.txt");
         if (File.Exists(report))
@@ -122,15 +134,49 @@ internal sealed class Tray : ApplicationContext
         quit.Enabled = !stopping;
     }
 
-    private static ProcessStartInfo CloudCommand(string action)
+    private static ProcessStartInfo CloudCommand(string action, string script = "cloud_agent.py")
     {
         return new ProcessStartInfo(Path.Combine(Root, "python", "python.exe"),
-            "-B -X utf8 -u scripts\\windows\\cloud_agent.py " + action)
+            "-B -X utf8 -u scripts\\windows\\" + script + " " + action)
         {
             WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
+    }
+
+    private void StartCpu()
+    {
+        if (MessageBox.Show("Autoriser pour cette session le comptage de nombres premiers pour la bêta Entra ? Un seul fil CPU, sans GPU, fichier utilisateur ni code distant. Azure reçoit l’identité de la sonde et le résultat numérique. Arrêt possible à tout moment depuis ce menu.",
+            "Calcul public CPU", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        var child = new Process { StartInfo = CloudCommand("", "cpu_worker.py") };
+        cpuMessage = "Connexion…";
+        child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
+        {
+            if (!String.IsNullOrWhiteSpace(e.Data)) cpuMessage = e.Data;
+        };
+        child.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+        {
+            if (!String.IsNullOrWhiteSpace(e.Data)) cpuMessage = e.Data;
+        };
+        try { child.Start(); }
+        catch (Win32Exception error) { child.Dispose(); cpuStatus.Text = error.Message; return; }
+        cpuWorker = child;
+        cpuToggle.Text = "Arrêter la contribution CPU";
+        child.BeginOutputReadLine();
+        child.BeginErrorReadLine();
+    }
+
+    private void StopCpu()
+    {
+        if (cpuWorker == null) return;
+        cpuWorker.StandardInput.Close();
+        if (!cpuWorker.WaitForExit(1500)) cpuWorker.Kill();
+        cpuWorker.WaitForExit();
+        cpuWorker.Dispose();
+        cpuWorker = null;
+        cpuStatus.Text = "Désactivé";
+        cpuToggle.Text = "Contribuer pour cette session…";
     }
 
     private void CopyInvitation()
@@ -291,6 +337,16 @@ internal sealed class Tray : ApplicationContext
 
     private void Update()
     {
+        if (cpuWorker != null)
+        {
+            if (cpuWorker.HasExited)
+            {
+                StopCpu();
+                cpuStatus.Text = "Arrêt · " + cpuMessage;
+                icon.ShowBalloonTip(6000, "Calcul CPU", cpuMessage, ToolTipIcon.Warning);
+            }
+            else cpuStatus.Text = cpuMessage;
+        }
         if (cloudStatus != null && !cloudInitialized) StartCloud();
         if (cloud != null)
         {
@@ -325,6 +381,7 @@ internal sealed class Tray : ApplicationContext
         if (disposing)
         {
             timer.Dispose();
+            StopCpu();
             StopCloud();
             icon.Visible = false;
             icon.Dispose();
