@@ -22,6 +22,8 @@ export type Snapshot = Record<
 	keyof typeof labels | "members" | "devices" | "online",
 	number
 > & {
+	verified: number;
+	primes: number;
 	countries: Record<string, number>;
 	history: { day: string; n: number }[];
 };
@@ -186,6 +188,40 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 						{totals[k]}
 					</article>
 				))}
+			</div>
+			<div className="panels">
+				<article>
+					<small>Projet CPU · démonstration</small>
+					<h3>Nombres premiers sous un million</h3>
+					<progress
+						max={4}
+						value={data.verified}
+						aria-label="Lots CPU validés"
+					/>
+					<p>
+						{data.verified}/4 lots validés ·{" "}
+						{data.primes.toLocaleString("fr-FR")} nombres premiers{" "}
+						{data.verified === 4 ? "au total" : "dans les lots validés"}
+					</p>
+					<p>
+						{data.verified === 4
+							? "Projet terminé. Aucun autre lot à calculer."
+							: "Chaque lot couvre 250 000 entiers. Le serveur compare le résultat à une valeur de référence."}
+					</p>
+				</article>
+				<article>
+					<h3>Participer avec Windows</h3>
+					<p>
+						Le partage matériel ne démarre aucun calcul. Dans le{" "}
+						<a href="#windows">client 2.4.0</a>, autorisez un seul lot à la fois
+						: un thread avec pauses, dix secondes de calcul maximum. Annulation
+						possible avant soumission.
+					</p>
+					<p>
+						Aucun code téléchargé, aucun GPU sollicité. Un lot non rendu
+						redevient disponible après une minute.
+					</p>
+				</article>
 			</div>
 			<div className="panels">
 				<article>

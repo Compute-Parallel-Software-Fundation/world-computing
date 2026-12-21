@@ -1,4 +1,4 @@
-name: World Computing Network 2.3.0
+name: World Computing Network 2.4.0
 on:
   workflow_dispatch:
     inputs:
@@ -39,9 +39,9 @@ jobs:
           npm run build:network
       - name: Conserver le client Windows public vérifié
         run: |
-          file=WCN-2.3.0-x64.exe
+          file=WCN-2.4.0-x64.exe
           curl -fsSL "https://raw.githubusercontent.com/OpenSource4Manufacturing/world-computing/gh-pages/$file" -o "dist/network/$file"
-          echo "016781452BA4AB52BB519FE2059DBD5E1C1384DA60667FE570EE0AA666890EB8  dist/network/$file" | sha256sum -c -
+          echo "2E688991893190B60B61D6CBA6887E56993D88E2D291AB9E2FCA5E0E333F1E6C  dist/network/$file" | sha256sum -c -
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist/network

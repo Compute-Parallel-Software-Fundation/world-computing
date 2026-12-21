@@ -9,7 +9,7 @@ try {
     if ($LASTEXITCODE) { throw 'Compilation WCN' }
     & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Qp scripts\wcn\installer.iss
     if ($LASTEXITCODE) { throw 'Compilation Inno Setup' }
-    Get-FileHash dist\wcn\WCN-2.3.0-x64.exe | Format-List Hash
+    (Get-FileHash dist\wcn\WCN-2.4.0-x64.exe).Hash
 } finally {
     Pop-Location
 }

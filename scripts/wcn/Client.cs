@@ -10,11 +10,11 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("2.3.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.4.0.0")]
 
 sealed class Client : Form
 {
-    const string Endpoint = "https://xcskxczqvbpkureanrmc.supabase.co/rest/v1/rpc/windows_report";
+    const string Endpoint = "https://xcskxczqvbpkureanrmc.supabase.co/rest/v1/rpc/";
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldComputingNetwork");
     static readonly string Identity = Path.Combine(Folder, "device.bin");
     readonly TextBox code = new TextBox { UseSystemPasswordChar = true, MaxLength = 128 };
@@ -22,6 +22,9 @@ sealed class Client : Form
     readonly Button stop = new Button { Text = "Arrêter et retirer les capacités publiées" };
     readonly Label state = new Label { Text = "Hors ligne. Aucun envoi automatique." };
     readonly Timer timer = new Timer { Interval = 300000 };
+    readonly Button cpu = new Button { Text = "Autoriser un lot CPU · nombres premiers", Enabled = false, BackColor = Color.Firebrick };
+    readonly Label progress = new Label { Text = "1 thread · pauses · calcul limité à 10 s · aucun redémarrage automatique." };
+    System.Threading.CancellationTokenSource work;
     bool busy;
 
     static int GiB(long bytes) { return (int)Math.Round(bytes / 1073741824.0); }
@@ -68,12 +71,19 @@ sealed class Client : Form
 
     static bool Report(string token, string replacement, int[] m)
     {
-        if (!Regex.IsMatch(token, @"\A[0-9a-f]{64}\z")) throw new InvalidOperationException("Code non valide.");
-        string body = "{\"token\":\"" + token + "\"";
+        string body = "";
         if (replacement != null) body += ",\"replacement\":\"" + replacement + "\"";
         if (m != null) body += String.Format(",\"cores\":{0},\"cards\":{1},\"memory_gib\":{2},\"video_gib\":{3}", m[0], m[1], m[2], m[3]);
-        byte[] bytes = Encoding.UTF8.GetBytes(body + "}");
-        var request = (HttpWebRequest)WebRequest.Create(Endpoint);
+        string result = Rpc("windows_report", token, body);
+        if (result != "true" && result != "false") throw new InvalidOperationException("Réponse inattendue du service.");
+        return result == "true";
+    }
+
+    static string Rpc(string method, string token, string fields)
+    {
+        if (!Regex.IsMatch(token, @"\A[0-9a-f]{64}\z")) throw new InvalidOperationException("Code non valide.");
+        byte[] bytes = Encoding.UTF8.GetBytes("{\"token\":\"" + token + "\"" + fields + "}");
+        var request = (HttpWebRequest)WebRequest.Create(Endpoint + method);
         request.Method = "POST";
         request.AllowAutoRedirect = false;
         request.Timeout = request.ReadWriteTimeout = 15000;
@@ -86,9 +96,80 @@ sealed class Client : Form
         using (var input = new StreamReader(response.GetResponseStream()))
         {
             string result = input.ReadToEnd().Trim();
-            if (response.StatusCode != HttpStatusCode.OK || (result != "true" && result != "false"))
+            if (response.StatusCode != HttpStatusCode.OK)
                 throw new InvalidOperationException("Réponse inattendue du service.");
-            return result == "true";
+            return result;
+        }
+    }
+
+    static int CountPrimes(int batch, System.Threading.CancellationToken cancel)
+    {
+        if (batch < 0 || batch > 3) throw new ArgumentOutOfRangeException("batch");
+        const int size = 250000;
+        int low = batch * size, high = low + size, count = 0;
+        var composite = new bool[size];
+        for (int d = 2; d * d < high; d++)
+        {
+            if (d % 16 == 0 && cancel.WaitHandle.WaitOne(15)) cancel.ThrowIfCancellationRequested();
+            int first = Math.Max(d * d, (low + d - 1) / d * d);
+            for (int n = first; n < high; n += d) composite[n - low] = true;
+        }
+        for (int n = Math.Max(2, low); n < high; n++)
+            if (!composite[n - low]) count++;
+        cancel.ThrowIfCancellationRequested();
+        return count;
+    }
+
+    async Task Compute()
+    {
+        if (work != null) { work.Cancel(); cpu.Enabled = false; return; }
+        if (busy || !timer.Enabled) return;
+        busy = true;
+        stop.Enabled = false;
+        work = new System.Threading.CancellationTokenSource();
+        cpu.Text = "Annuler le lot CPU";
+        progress.Text = "Réservation d’un seul lot…";
+        try
+        {
+            string token = LoadToken();
+            string reply = await Task.Run(() => Rpc("cpu_job", token, ",\"action\":\"consent_one\""));
+            if (reply == "\"empty\"") { progress.Text = "Aucun lot disponible ou projet terminé."; return; }
+            if (reply == "\"busy\"") { progress.Text = "Lot déjà réservé. Attendez une minute."; return; }
+            var match = Regex.Match(reply, "\\A\"([0-3]):([0-9a-f-]{36})\"\\z");
+            Guid ticket;
+            if (!match.Success || !Guid.TryParseExact(match.Groups[2].Value, "D", out ticket))
+                throw new InvalidOperationException("Réservation refusée. Vérifiez le partage et l’association.");
+            int batch = match.Groups[1].Value[0] - '0';
+            string lease = ",\"lease\":\"" + ticket + "\"";
+            progress.Text = "Calcul du lot " + (batch + 1) + " sur 4…";
+            work.CancelAfter(10000);
+            int count;
+            try { count = await Task.Run(() => CountPrimes(batch, work.Token)); }
+            catch (OperationCanceledException) { count = -1; }
+            cpu.Enabled = false;
+            if (work.IsCancellationRequested || count < 0)
+            {
+                reply = await Task.Run(() => Rpc("cpu_job", token, lease + ",\"action\":\"cancel\""));
+                progress.Text = reply == "\"cancelled\"" ? "Lot annulé et libéré." : "Calcul arrêté, libération non confirmée.";
+                return;
+            }
+            progress.Text = "Validation par le serveur…";
+            reply = await Task.Run(() => Rpc("cpu_job", token, lease + ",\"action\":\"submit\",\"answer\":" + count));
+            progress.Text = reply == "\"verified\"" ? String.Format("Lot {0}/4 validé : {1} nombres premiers.", batch + 1, count) : "Résultat refusé ou réservation expirée.";
+        }
+        catch (WebException ex) { if (ex.Response != null) ex.Response.Close(); progress.Text = "Service indisponible. Validation non confirmée."; }
+        catch (IOException) { progress.Text = "Erreur de lecture. Validation non confirmée."; }
+        catch (CryptographicException) { progress.Text = "Impossible de lire l’identité protégée."; }
+        catch (UnauthorizedAccessException) { progress.Text = "Accès à l’identité refusé."; }
+        catch (InvalidOperationException ex) { progress.Text = ex.Message; }
+        finally
+        {
+            work.Dispose();
+            work = null;
+            busy = false;
+            stop.Enabled = true;
+            cpu.Text = "Autoriser un lot CPU · nombres premiers";
+            cpu.Enabled = timer.Enabled;
         }
     }
 
@@ -102,7 +183,7 @@ sealed class Client : Form
         if (busy) return;
         timer.Stop();
         busy = true;
-        start.Enabled = stop.Enabled = code.Enabled = false;
+        start.Enabled = stop.Enabled = code.Enabled = cpu.Enabled = false;
         state.Text = "Envoi en cours…";
         try
         {
@@ -136,15 +217,16 @@ sealed class Client : Form
             busy = false;
             code.Enabled = !File.Exists(Identity);
             start.Enabled = !timer.Enabled;
+            cpu.Enabled = timer.Enabled;
             stop.Enabled = !code.Enabled;
         }
     }
 
     Client()
     {
-        Text = "World Computing Network · 2.3.0";
+        Text = "World Computing Network · 2.4.0";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(540, 445);
+        ClientSize = new Size(540, 560);
         Font = new Font("Segoe UI", 10);
         BackColor = Color.FromArgb(22, 25, 31);
         ForeColor = Color.White;
@@ -152,13 +234,13 @@ sealed class Client : Form
         MaximizeBox = false;
         var info = new Label { Text = Summary(Probe()) + "\nVRAM dédiée connue uniquement ; 0 peut signifier inconnue." };
         var help = new Label { Text = "Créez un code Windows dans Mes ordinateurs et collez-le ci-dessous au premier partage. Ne le communiquez à personne." };
-        var consent = new Label { Text = "Activer envoie ces quatre valeurs et votre présence à Supabase toutes les 5 min. Les totaux sont publics, même si vous êtes seul. Fermer suspend les envois mais conserve les capacités. Aucun calcul." };
+        var consent = new Label { Text = "Activer envoie ces quatre valeurs et votre présence à Supabase toutes les 5 min. Les totaux sont publics, même si vous êtes seul. Fermer suspend les envois mais conserve les capacités. CPU sur clic distinct." };
         code.Enabled = !File.Exists(Identity);
         stop.Enabled = !code.Enabled;
         start.BackColor = Color.Firebrick;
         stop.BackColor = Color.DarkSlateGray;
         int y = 16;
-        foreach (Control c in new Control[] { info, help, code, consent, start, stop, state })
+        foreach (Control c in new Control[] { info, help, code, consent, start, stop, state, cpu, progress })
         {
             c.SetBounds(20, y, 500, c == consent ? 80 : c == code ? 30 : c == state ? 64 : 45);
             Controls.Add(c);
@@ -166,6 +248,7 @@ sealed class Client : Form
         }
         start.Click += async delegate { await Send(false); };
         stop.Click += async delegate { await Send(true); };
+        cpu.Click += async delegate { await Compute(); };
         timer.Tick += async delegate { await Send(false); };
         FormClosing += delegate(object sender, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
     }
@@ -174,6 +257,19 @@ sealed class Client : Form
     static int Main(string[] args)
     {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        if (args.Length == 1 && args[0] == "--test-cpu")
+        {
+            int[] expected = { 22044, 19494, 18700, 18260 };
+            for (int i = 0; i < 4; i++)
+            {
+                int actual = CountPrimes(i, System.Threading.CancellationToken.None);
+                Console.WriteLine(actual);
+                if (actual != expected[i]) return 3;
+            }
+            try { CountPrimes(0, new System.Threading.CancellationToken(true)); }
+            catch (OperationCanceledException) { return 0; }
+            return 4;
+        }
         if (args.Length == 1 && args[0] == "--diagnostic")
         {
             Console.WriteLine(Summary(Probe()));

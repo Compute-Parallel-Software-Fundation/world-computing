@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.3.0 — édition publique
+### World Computing Network 2.4.0 — édition publique
 
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
@@ -43,12 +43,12 @@ recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
 l’onglet visible, sans Edge Function ni géolocalisation.
 
-#### Client Windows public 2.3.0
+#### Client Windows public 2.4.0
 
 La [migration Windows](supabase/migrations/20261221234000_windows.sql) est
 appliquée après celle de l’observatoire sur le projet public. Ne pas les rejouer.
 [Télécharger et vérifier le SHA-256](https://opensource4manufacturing.github.io/world-computing/#windows)
-avec `Get-FileHash .\WCN-2.3.0-x64.exe`. Installateur **non signé** par
+avec `Get-FileHash .\WCN-2.4.0-x64.exe`. Installateur **non signé** par
 utilisateur, indépendant du pilote. Aucun lancement automatique.
 
 Depuis un profil enregistré, créer un code Windows dans « Mes ordinateurs ».
@@ -65,8 +65,20 @@ actifs, RAM et VRAM dédiée détectée en Gio arrondis (la VRAM sans valeur
 après le dernier signal. Fermer suspend les envois, sans retirer les
 capacités. Arrêter dans le client pour les retirer ou révoquer sur le
 portail avant désinstallation. Ne pas aussi déclarer le PC par navigateur.
-Ni moteur de calcul ni données du pilote. `WCN.exe --diagnostic` effectue
+Sans données du pilote. `WCN.exe --diagnostic` effectue
 la détection seule, sans appel réseau ni création d’identité.
+
+La [migration CPU](supabase/migrations/20261221235000_cpu.sql), déjà appliquée
+après Windows, ouvre une démonstration unique de quatre lots de 250 000
+entiers. Après activation du partage, chaque clic sur « Autoriser un lot CPU »
+demande un seul lot pour cet appareil. Un thread avec pauses, crible local
+fixe, délai coopératif de 10 s hors réseau. Annuler avant la soumission
+libère le lot ; en cas d’interruption, le bail expire après 60 s.
+Le serveur vérifie l’association, la présence, le bail et la valeur attendue.
+L’observatoire cumule les lots validés une seule fois. Les valeurs étant
+publiques, ce contrôle valide le résultat, pas la preuve du travail effectué.
+Pas de relance automatique après les quatre lots. `WCN.exe --test-cpu`
+vérifie hors ligne les quatre références (78 498 au total) et l’annulation.
 
 Pour reconstruire : .NET Framework 4.8 x64, Inno Setup 6 par utilisateur,
 clé publique configurée comme ci-dessous, puis `.\scripts\wcn\build.ps1`.
@@ -97,7 +109,7 @@ mettre à jour le lien versionné et le SHA-256 du portail avant publication.
    du pseudonyme et l’isolation entre deux comptes distincts.
 5. Pour publier le build statique, utiliser la racine de `gh-pages` comme
    source de GitHub Pages, avec uniquement le contenu de `apps\web\dist\network`
-   avec `.nojekyll` et l’installateur vérifié `WCN-2.3.0-x64.exe` à la racine.
+   avec `.nojekyll` et l’installateur vérifié `WCN-2.4.0-x64.exe` à la racine.
    Ne pas y mettre les sources ni les fichiers `.env`.
    En alternative, pour le [workflow Actions](.github/workflows/network-pages.yml), déclarer la même
    clé publique comme variable Actions du dépôt. Le workflow manuel doit
