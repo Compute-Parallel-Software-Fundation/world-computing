@@ -1,0 +1,34 @@
+#compte {
+	align-items: center;
+	scroll-margin-top: 1rem;
+}
+#account button,
+#account input {
+	display: block;
+	width: 100%;
+	padding: 0.85rem 1rem;
+	margin-top: 0.75rem;
+	font: inherit;
+	color: var(--ink);
+	border: 1px solid #707986;
+	border-radius: 6px;
+	background: var(--page);
+}
+#account button:enabled {
+	cursor: pointer;
+}
+#account button:disabled {
+	color: var(--muted);
+	cursor: not-allowed;
+}
+#account button:enabled:hover,
+#account button[type="submit"]:enabled {
+	background: var(--action);
+	color: white;
+}
+#account [role="alert"] {
+	color: var(--mint);
+}
+#account p {
+	overflow-wrap: anywhere;
+}

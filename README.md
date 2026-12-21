@@ -9,6 +9,45 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
+### World Computing Network 2.0.0 — édition publique
+
+La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
+Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
+[migration des profils](supabase/migrations/20261221224000_public_profiles.sql)
+a déjà été exécutée dans l’éditeur SQL de ce projet, pas par la CLI. Ne pas
+la rejouer ; réconcilier l’historique avant une première migration CLI.
+Sur une base Supabase neuve, appliquer ce fichier une seule fois. Le profil
+privé est créé au premier enregistrement du pseudonyme. Seul le propriétaire
+peut le lire et modifier son pseudonyme. Le rôle initial est `member` ;
+la gestion des rôles reste réservée au serveur.
+
+1. Dans `apps\web\network\.env.local` (ignoré par Git), définir
+   `VITE_SUPABASE_PUBLISHABLE_KEY` avec la clé **publishable** du projet.
+   Ne jamais utiliser de clé secrète ni de secret OAuth dans Vite.
+2. Exécuter `npm.cmd --prefix apps\web ci`, `npm.cmd --prefix apps\web run build:network`
+   puis `npm.cmd --prefix apps\web run preview:network`. Ouvrir
+   `http://127.0.0.1:5174/`. Reconstruire après modification du code ou de la clé.
+3. Dans Google Cloud et GitHub OAuth Apps, enregistrer le callback exact
+   `https://xcskxczqvbpkureanrmc.supabase.co/auth/v1/callback`. Dans
+   Supabase Auth → Providers, renseigner les identifiants et secrets correspondants.
+   Désactiver les méthodes non retenues, notamment Email activé par défaut :
+   masquer un bouton ne désactive pas le fournisseur. Les boutons Google et
+   GitHub reflètent les fournisseurs activés au chargement.
+4. Dans Auth → URL Configuration, autoriser exactement `http://127.0.0.1:5174/`
+   pour la recette et `https://opensource4manufacturing.github.io/world-computing/`
+   pour Pages si cette adresse est retenue. Définir la Site URL de production
+   avant ouverture. Tester chaque retour OAuth, la déconnexion, la persistance
+   du pseudonyme et l’isolation entre deux comptes distincts.
+5. Pour [GitHub Pages](.github/workflows/network-pages.yml), déclarer la même
+   clé publique comme variable Actions du dépôt. Le workflow manuel doit
+   exister sur la branche par défaut pour apparaître dans Actions. Choisir
+   `suprabase` et laisser `publish` décoché pour tester le build uniquement.
+   Pour publier ultérieurement, choisir GitHub Actions comme source Pages,
+   autoriser la branche dans l’environnement `github-pages` et valider le
+   remplacement du site existant. Ce workflow ne publie aucun client Windows.
+   Utiliser un domaine dédié avant ouverture si d’autres sites partagent
+   l’origine GitHub Pages et son stockage navigateur.
+
 ### Vitrine Azure Static Web Apps Free
 
 La vitrine publique est indépendante des comptes et du calcul privé.

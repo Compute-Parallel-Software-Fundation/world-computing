@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "preview:network": "vite preview network --outDir ../dist/network --host 127.0.0.1 --port 5174 --strictPort",
+    "build:network": "tsc --noEmit && vite build network --base=./ --outDir ../dist/network --emptyOutDir",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:community": "tsc --noEmit && vite build --config community.vite.mjs",
@@ -10,6 +12,7 @@
     "lint": "biome lint src"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
     "@azure/msal-browser": "4.30.0",
     "@tanstack/react-query": "5.108.9",
     "d3-geo": "3.1.1",
