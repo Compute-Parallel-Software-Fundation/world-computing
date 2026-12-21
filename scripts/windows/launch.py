@@ -34,7 +34,10 @@ API = ROOT / "apps" / "api"
 WEB = ROOT / "apps" / "web"
 PG = HERE / "node_modules" / "@embedded-postgres" / "windows-x64" / "native" / "bin"
 PILOT = (ROOT / "pilote.flag").is_file() or (ROOT / "OpenCompute-Pilote.exe").is_file()
-HOME = Path(os.environ["LOCALAPPDATA"]) / ("OCN-Pilote" if PILOT else "OCN")
+PORTABLE = (ROOT / "portable.flag").is_file()
+HOME = Path(os.environ["LOCALAPPDATA"]) / (
+    "OCN-Pilote" if PILOT else "OCN-Portable" if PORTABLE else "OCN"
+)
 STATE = HOME / "desktop"
 DATA = STATE / "postgres"
 SERVER = HOME / "llama-b13562-cuda13" / "llama-server.exe"

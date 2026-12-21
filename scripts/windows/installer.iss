@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "1.0.0"
+#define Version "1.0.1"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
@@ -27,7 +27,7 @@ DisableWelcomePage=no
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-WelcomeLabel2=Installation hors ligne pour votre compte Windows. Python, PostgreSQL et les moteurs CUDA et Vulkan sont inclus.%n%nPour le calcul, prévoyez un pilote compatible et un fichier GGUF local. Pour relier des postes, configurez Tailscale séparément.%n%nFermez OCN avant de continuer. Les données locales seront conservées.
+WelcomeLabel2=Client complet : agents CPU/GPU manuels et moteurs IA CUDA et Vulkan. Aucun modèle fourni.%n%nPour le pilote Sonceboz, gardez le mode communautaire et choisissez le partage matériel à l’étape Azure. Aucun VPN nécessaire.%n%nFermez OCN avant de continuer. Les données locales seront conservées.
 
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"
@@ -78,6 +78,9 @@ Source: "..\..\apps\node-agent\report.py"; DestDir: "{app}\apps\node-agent"
 Source: "..\..\apps\web\dist\index.html"; DestDir: "{app}\apps\web\dist"
 Source: "..\..\apps\web\dist\assets\*"; DestDir: "{app}\apps\web\dist\assets"
 
+[Run]
+Filename: "{app}\OpenCompute.exe"; Description: "Démarrer OpenCompute Network"; Flags: nowait postinstall skipifsilent
+
 [Icons]
 Name: "{userprograms}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{app}"
 Name: "{userprograms}\OCN - Inventaire communautaire"; Filename: "{app}\Inventaire-OCN.cmd"; WorkingDir: "{app}"
@@ -123,9 +126,9 @@ begin
     'Choisissez une seule fonction.', 'Le coordinateur conserve le tableau de bord et les données. Un contributeur ne publie aucun port.', True, False);
   RolePage.Add('Coordinateur : tableau de bord, sonde et inférence locale');
   RolePage.Add('Contributeur : partager les mesures matérielles avec le coordinateur');
-  RolePage.Add('Observatoire uniquement : sans modèle, Tailscale ni calcul privé');
+  RolePage.Add('Communauté Azure : télémétrie facultative et agents CPU/GPU manuels, sans VPN ni modèle');
   RolePage.SelectedValueIndex := 0;
-  if WizardSilent and (ExpandConstant('{param:OCNROLE|}') = 'observer') then
+  if (not WizardSilent) or (ExpandConstant('{param:OCNROLE|}') = 'observer') then
     RolePage.SelectedValueIndex := 2;
   ConsentPage := CreateInputOptionPage(RolePage.ID, 'Participation au calcul',
     'Par défaut, seules les mesures matérielles sont transmises.',

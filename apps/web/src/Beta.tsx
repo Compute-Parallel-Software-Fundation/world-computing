@@ -121,6 +121,15 @@ async function request(
 	id?: string,
 	change?: Change,
 ): Promise<Status> {
+	return (await betaResponse(action, id, change)).json();
+}
+
+async function betaResponse(
+	action: string,
+	id?: string,
+	change?: Change,
+	offset?: number,
+) {
 	const account = client.getActiveAccount();
 	if (!account) throw new DiagnosticError(failures[401]);
 	const login = await client
@@ -138,12 +147,12 @@ async function request(
 		},
 		redirect: "error",
 		cache: "no-store",
-		signal: AbortSignal.timeout(15000),
+		signal: AbortSignal.timeout(action === "download" ? 45000 : 15000),
 		...(action === "status"
 			? {}
 			: {
 					method: "POST",
-					body: JSON.stringify({ action, id, ...change }),
+					body: JSON.stringify({ action, id, ...change, offset }),
 				}),
 	});
 	if (!response.ok) {
@@ -162,7 +171,43 @@ async function request(
 			failures[response.status] ?? `Diagnostic refusé (${response.status}).`,
 		);
 	}
-	return response.json();
+	return response;
+}
+
+async function download(id: string, progress: (value: string) => void) {
+	const chunks: Blob[] = [];
+	let offset = 0;
+	let total = 0;
+	let version: string | null = null;
+	do {
+		const response = await betaResponse("download", id, undefined, offset);
+		const size = Number(response.headers.get("X-OCN-Size"));
+		const etag = response.headers.get("X-OCN-Version");
+		const chunk = await response.blob();
+		if (
+			!etag ||
+			!Number.isSafeInteger(size) ||
+			size <= 0 ||
+			size > 2 ** 31 ||
+			(offset && (size !== total || version !== etag)) ||
+			chunk.size !== Math.min(4 * 1024 * 1024, size - offset)
+		)
+			throw new DiagnosticError(
+				"Fichier incomplet ou modifié. Relancez le téléchargement.",
+			);
+		version = etag;
+		total = size;
+		chunks.push(chunk);
+		offset += chunk.size;
+		progress(`${id} · ${Math.floor((100 * offset) / total)} %`);
+	} while (offset < total);
+	const link = document.createElement("a");
+	link.href = URL.createObjectURL(
+		new Blob(chunks, { type: "application/octet-stream" }),
+	);
+	link.download = id;
+	link.click();
+	window.setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
 export default function Beta({
@@ -175,6 +220,7 @@ export default function Beta({
 	const [tab, setTab] = useState("Membres");
 	const [syncError, setSyncError] = useState("");
 	const [error, setError] = useState("");
+	const [progress, setProgress] = useState("");
 	const [account, setAccount] = useState<AccountInfo | null>(null);
 	const header = document.getElementById("account");
 	useEffect(() => {
@@ -237,7 +283,7 @@ export default function Beta({
 			window.clearTimeout(timer);
 		};
 	}, [interval, busy, account]);
-	async function run(action: string, change?: Change) {
+	async function run(action: string, change?: Change, file?: string) {
 		setBusy(true);
 		setError("");
 		setSyncError("");
@@ -254,6 +300,11 @@ export default function Beta({
 					prompt: "select_account",
 				});
 				return false;
+			}
+			if (action === "download" && file) {
+				setProgress("Préparation du téléchargement…");
+				await download(file, setProgress);
+				return true;
 			}
 			setStatus(
 				await request(
@@ -272,6 +323,7 @@ export default function Beta({
 			);
 			return false;
 		} finally {
+			setProgress("");
 			setAccount(client.getActiveAccount());
 			setBusy(false);
 		}
@@ -328,14 +380,45 @@ export default function Beta({
 					),
 					header,
 				)}
-			<small>Pilote Sonceboz 1.0.0 · Microsoft Entra ID</small>
+			<small>Pilote Sonceboz 1.0.1 · Microsoft Entra ID</small>
+			<h2>Télécharger le client Windows x64</h2>
 			<p>
-				Kit volontaire : observatoire uniquement, partage désactivé par défaut.
-				Après approbation du PC, choisissez « Activer / réessayer » dans l’icône
-				OCN pour partager vos mesures matérielles. Vous pouvez retirer votre
-				accord à tout moment. Les calculs ci-dessous concernent le client
-				complet.
+				Deux formats complets, non signés : validation IT requise. Moteurs IA
+				CUDA et Vulkan sans modèle, agents CPU/GPU à démarrage manuel.
+				Choisissez le mode Communauté Azure. Après votre accord et l’approbation
+				du PC, les mesures matérielles sont partagées au lancement. Accord
+				révocable depuis l’icône OCN.
 			</p>
+			{account && status ? (
+				<section aria-label="Téléchargements privés">
+					{[
+						["OpenCompute-Offline-x64.exe", "Installateur Windows (.exe)"],
+						["OCN-Pilote-1.0.1-x64.zip", "Kit portable (.zip)"],
+						["SHA256SUMS", "Empreintes SHA-256"],
+						["OpenCompute-source.zip", "Code source"],
+					].map(([file, label]) => (
+						<button
+							type="button"
+							key={file}
+							disabled={busy}
+							onClick={() => void run("download", undefined, file)}
+						>
+							{label}
+						</button>
+					))}
+					{progress && (
+						<p role="status">{progress} · Gardez cette page ouverte.</p>
+					)}
+				</section>
+			) : (
+				<button
+					type="button"
+					disabled={busy}
+					onClick={() => void run("status")}
+				>
+					Accéder aux téléchargements avec Microsoft Entra
+				</button>
+			)}
 			{!account && (
 				<p>
 					À la connexion, votre nom, votre e-mail et vos rôles Entra sont

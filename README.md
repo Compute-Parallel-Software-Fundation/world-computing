@@ -143,13 +143,24 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
-### Version 1.0.0 : pilote Sonceboz
+### Version 1.0.1 : pilote Sonceboz
 
 Le [guide du pilote](docs/pilote.md) décrit le déploiement volontaire sur
 5 à 10 postes Windows x64, après validation IT. `scripts\windows\package.cmd`
-produit le client complet et, séparément, `dist\OCN-Pilote-1.0.0-x64.zip`
-avec son empreinte SHA-256. Seul le ZIP observatoire est destiné aux volontaires.
-Il reste hors du site public. Cette version non signée ne vaut pas certification.
+produit `dist\OpenCompute-Offline-x64.exe` et `dist\OCN-Pilote-1.0.1-x64.zip`.
+Les deux incluent les moteurs IA sans poids et les agents CPU/GPU manuels.
+Le partage matériel démarre avec OCN après accord du volontaire. Les deux
+variantes utilisent des identités distinctes. Distribution privée via Entra
+uniquement : ne pas lancer le workflow de publication publique pour ce pilote.
+Cette version non signée ne vaut pas certification.
+
+Pour la distribution privée, exécuter `scripts\portal.py` après le packaging
+et déposer les trois fichiers listés dans `dist\portal\SHA256SUMS` ainsi que
+ce manifeste dans le conteneur privé `ocn-pilot-101`. Ne publier sur la SWA
+que la vitrine `--showcase` et les fonctions. Configurer `OCN_PILOT_SAS`
+côté serveur uniquement (SAS du conteneur, lecture seule HTTPS, sans `?`,
+à renouveler avant expiration). L’API vérifie le rôle Entra et la suspension
+à chaque bloc de 4 Mio. Un téléchargement consomme la bande passante SWA.
 
 ### Version 0.18.0 : intelligence artificielle distribuée
 

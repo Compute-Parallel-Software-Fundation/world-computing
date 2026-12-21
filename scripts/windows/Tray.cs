@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.1.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -36,8 +36,9 @@ internal sealed class Tray : ApplicationContext
     private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     private static readonly bool Pilot = File.Exists(Path.Combine(Root, "pilote.flag")) ||
         File.Exists(Path.Combine(Root, "OpenCompute-Pilote.exe"));
-    private static readonly string Consent = Path.Combine(Pilot
-        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OCN-Pilote", "desktop")
+    private static readonly bool Portable = File.Exists(Path.Combine(Root, "portable.flag"));
+    private static readonly string Consent = Path.Combine(Pilot || Portable
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Pilot ? "OCN-Pilote" : "OCN-Portable", "desktop")
         : Root, "cloud-consent.txt");
     private volatile bool ready;
     private volatile bool contributor;
@@ -45,6 +46,7 @@ internal sealed class Tray : ApplicationContext
     private volatile bool stopping;
     private bool restarting;
     private bool dualNext;
+    private string pendingModel;
     private ToolStripItem dual;
     private string lastError;
 
@@ -98,6 +100,22 @@ internal sealed class Tray : ApplicationContext
             {
                 try
                 {
+                    if (observer)
+                    {
+                        using (var file = new OpenFileDialog { Filter = "Modèle GGUF de confiance|*.gguf", Title = "Activer l’IA locale au prochain démarrage" })
+                        {
+                            if (file.ShowDialog() != DialogResult.OK) return;
+                            if (gpuProbe != null || cpuWorker != null || gpuSession != null || stopping)
+                            {
+                                MessageBox.Show("Arrêtez les contributions et diagnostics avant de redémarrer.");
+                                return;
+                            }
+                            if (MessageBox.Show("Redémarrer OCN avec ce modèle local ?", "IA locale", MessageBoxButtons.YesNo) != DialogResult.Yes) return;
+                            pendingModel = file.FileName;
+                            Stop(true);
+                        }
+                        return;
+                    }
                     Process.Start(new ProcessStartInfo(Path.Combine(Root, "python", "python.exe"),
                         "-B -X utf8 -u scripts\\windows\\model_manager.py")
                         { WorkingDirectory = Root, UseShellExecute = true });
@@ -419,14 +437,17 @@ internal sealed class Tray : ApplicationContext
         catch (IOException error) { MessageBox.Show(error.Message, "Inscription OCN"); }
     }
 
-    private void SetSharing(bool enable)
+    private void SetSharing(bool enable, bool firstRun = false)
     {
         string mode = "off";
         if (enable)
         {
             if (MessageBox.Show("À chaque lancement d’OCN, publier sur Azure toutes les 20 s les charges CPU/GPU, RAM, VRAM, température et puissance ? Le dernier rapport est conservé. Les agrégats publics peuvent refléter votre seul PC. Aucun nom, pays, question ou réponse.",
-                "Consentement matériel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            mode = !Pilot && MessageBox.Show("Inclure aussi le total des tokens et le débit moyen des générations locales terminées sur 24 h ?",
+                "Consentement matériel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                if (!firstRun) return;
+            }
+            else mode = !firstRun && !Pilot && MessageBox.Show("Inclure aussi le total des tokens et le débit moyen des générations locales terminées sur 24 h ?",
                 "Statistiques facultatives", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes ? "tokens" : "hardware";
         }
         StopCloud();
@@ -586,7 +607,12 @@ internal sealed class Tray : ApplicationContext
             }
             else cpuStatus.Text = cpuMessage;
         }
-        if (cloudStatus != null && !cloudInitialized && (!Pilot || observer)) StartCloud();
+        if (cloudStatus != null && !cloudInitialized && (!Pilot || observer) && (!Portable || ready))
+        {
+            cloudInitialized = true;
+            if (Portable && !File.Exists(Consent)) SetSharing(true, true);
+            else StartCloud();
+        }
         if (cloud != null)
         {
             if (cloud.HasExited)
@@ -608,11 +634,26 @@ internal sealed class Tray : ApplicationContext
             if (launcher.ExitCode != 0) { Fail(lastError ?? "Le lanceur s’est arrêté."); return; }
             if (!restarting) { ExitThread(); return; }
             launcher.Dispose();
+            if (pendingModel != null)
+            {
+                var info = CloudCommand("--configure coordinator \"\" \"" + pendingModel + "\"", "launch.py");
+                pendingModel = null;
+                info.RedirectStandardOutput = info.RedirectStandardError = false;
+                try
+                {
+                    using (var setup = Process.Start(info))
+                    {
+                        setup.WaitForExit();
+                        if (setup.ExitCode != 0) MessageBox.Show("Configuration impossible. Vérifiez le modèle et le pilote GPU.", "IA locale");
+                    }
+                }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "IA locale"); }
+            }
             Start();
         }
         else if (stopping && quit.Enabled) SetStatus("Arrêt en cours…", false);
         else if (ready && !stopping && !restart.Enabled)
-            SetStatus(Pilot ? "Pilote 1.0.0 · Observatoire uniquement" : observer ? "Observatoire uniquement" : contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
+            SetStatus(Pilot ? "Observatoire uniquement" : observer ? "Communauté · calcul manuel" : contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
     }
 
     protected override void Dispose(bool disposing)

@@ -29,46 +29,61 @@ def pilot(runtime: Path) -> None:
     if not (python / "python.exe").is_file() or runtime.resolve().parent != DIST:
         raise ValueError("Runtime Windows de construction requis")
     output = DIST / f"OCN-Pilote-{client_version()}-x64.zip"
-    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-        archive.write(ROOT / "OpenCompute.exe", "OpenCompute-Pilote.exe")
+    windows = ROOT / "scripts/windows"
+    manifest = (windows / "installer.iss").read_text(encoding="utf-8")
+    pg = re.search(r'#define PG "([^"]+)"', manifest)
+    if not pg:
+        raise ValueError("Chemin PostgreSQL manquant")
+    with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=1) as archive:
         archive.write(ROOT / "docs/pilote.md", "LIRE-MOI.txt")
         archive.write(ROOT / "LICENSE", "LICENSE.txt")
-        archive.writestr("pilote.flag", client_version())
+        archive.writestr("portable.flag", client_version())
         archive.writestr(
             "station.json", json.dumps({"role": "observer", "host": "", "model": None})
         )
-        for name in (
-            "scripts/windows/launch.py",
-            "scripts/windows/station.py",
-            "scripts/windows/cloud_agent.py",
-            "apps/node-agent/agent.py",
-        ):
-            archive.write(ROOT / name, name)
-        for path in sorted(python.rglob("*")):
-            if path.is_symlink() or path.suffix.lower() in {
-                ".dpapi",
-                ".key",
-                ".gguf",
-                ".safetensors",
-                ".env",
-            }:
-                raise ValueError(f"Fichier interdit dans le pilote : {path}")
-            if (
-                not path.is_file()
-                or "__pycache__" in path.parts
-                or path.suffix == ".pyc"
-            ):
-                continue
-            relative = path.relative_to(runtime)
-            if (
-                len(relative.parts) > 3
-                and relative.parts[1:3] == ("Lib", "site-packages")
-                and relative.parts[3].startswith(
-                    ("numpy", "pyopencl", "pytools", "siphash24")
+        # Même liste blanche que l'installateur, sans copier un profil installé.
+        files = manifest.split("[Files]\n", 1)[1].split("\n[", 1)[0]
+        for line in files.strip().splitlines():
+            line = line.replace("{#PG}", pg[1]).replace("{#Runtime}", str(runtime))
+            entry = re.fullmatch(
+                r'Source: "([^"]+)"; DestDir: "\{app\}([^"]*)"(?:; DestName: "([^"]+)")?(.*)',
+                line,
+            )
+            if not entry:
+                raise ValueError(f"Entrée Inno non reconnue : {line}")
+            source = windows / entry[1]
+            folder = source.parent.resolve()
+            match = folder.rglob if "recursesubdirs" in entry[4] else folder.glob
+            count = 0
+            for path in sorted(match(source.name)):
+                relative = path.relative_to(folder)
+                if (
+                    path.is_symlink()
+                    or path.suffix.lower()
+                    in {
+                        ".dpapi",
+                        ".key",
+                        ".crt",
+                        ".gguf",
+                        ".safetensors",
+                        ".env",
+                    }
+                    or path.name in {"station.json", "cloud-consent.txt"}
+                ):
+                    raise ValueError(f"Fichier interdit dans le pilote : {path}")
+                if (
+                    not path.is_file()
+                    or "__pycache__" in relative.parts
+                    or path.suffix == ".pyc"
+                    or relative.parts[:3] == ("Lib", "site-packages", "bin")
+                ):
+                    continue
+                archive.write(
+                    path, Path(entry[2].lstrip("\\")) / (entry[3] or relative)
                 )
-            ):
-                continue
-            archive.write(path, relative)
+                count += 1
+            if not count:
+                raise ValueError(f"Source vide : {source}")
     with output.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     output.with_suffix(".zip.sha256").write_text(
@@ -171,8 +186,8 @@ def showcase() -> None:
         page[:start]
         + """<div class="package">
         <h3>Pilote Sonceboz · sur invitation</h3>
-        <p>Objectif : 5 à 10 postes volontaires. Le kit hors ligne est réservé à l’observatoire. Aucun calcul, aucun partage par défaut. Distribution interne après accord de l’IT, sans téléchargement public.</p>
-        <a class="button" href="#collectif">Découvrir le collectif ↓</a>
+        <p>Client complet Windows x64, en installateur ou ZIP portable. Partage matériel sur accord, calcul CPU/GPU manuel et IA locale sans modèle fourni. Validation IT requise avant utilisation.</p>
+        <a class="button" href="/membres/#beta">Télécharger avec Microsoft Entra ↗</a>
       """
         + page[end:]
     )
@@ -259,9 +274,12 @@ def build(release: bool, vercel: bool = False, coolify: bool = False) -> None:
     sources(archive)
     with archive.open("rb") as stream:
         source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    (assets / "SHA256SUMS").write_text(
-        f"{digest}  {CLIENT.name}\n{source_digest}  {archive.name}\n", encoding="ascii"
-    )
+    sums = f"{digest}  {CLIENT.name}\n{source_digest}  {archive.name}\n"
+    portable = DIST / f"OCN-Pilote-{version}-x64.zip"
+    if not (release or hosted) and portable.is_file():
+        with portable.open("rb") as stream:
+            sums += f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {portable.name}\n"
+    (assets / "SHA256SUMS").write_text(sums, encoding="ascii")
     for name in ("portal.css", "portal.js"):
         shutil.copyfile(SOURCE / name, site / name)
     for src, dst in (

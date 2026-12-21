@@ -19,7 +19,7 @@ void i18n.use(initReactI18next).init({
 			translation: {
 				...supervisionFr,
 				network: "Réseau privé",
-				inference: "IA privée · 1.0.0 pilote",
+				inference: "IA privée · 1.0.1 pilote",
 				dual: "Mode expérimental : icône OCN → IA privée · essayer deux GPU Vulkan. Les couches restent sur ce PC. Un redémarrage normal rétablit la sélection automatique.",
 				manager:
 					"Icône OCN → Gestionnaire de modèles IA : vérifier, télécharger ou choisir le modèle au prochain démarrage. Les autres PC restent en consultation uniquement.",

@@ -98,6 +98,43 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("Private downloads require Entra, active membership and an allowed file and range", async (t) => {
+	const table = memory();
+	const command = { action: "download", id: "SHA256SUMS", offset: 0 };
+	const context = {};
+	await beta(context, { method: "POST", headers: {}, body: command });
+	assert.equal(context.res.status, 401);
+	await table.upsertEntity({
+		partitionKey: "access",
+		rowKey: `user-${user.owner}`,
+		suspended: true,
+	});
+	assert.equal((await handle(table, user, command, {})).status, 403);
+	for (const invalid of [{ id: "../private" }, { offset: -1 }, { offset: 1 }])
+		assert.equal(
+			(await handle(table, admin, { ...command, ...invalid }, {})).status,
+			400,
+		);
+	const { download } = require("./beta/download");
+	t.mock.method(globalThis, "fetch", async (_, options) => {
+		assert.ok(
+			["bytes=0-4194303", "bytes=4194304-8388607"].includes(
+				options.headers.Range,
+			),
+		);
+		return new Response("abc", {
+			status: 206,
+			headers: { "Content-Range": "bytes 0-2/3", ETag: "v1" },
+		});
+	});
+	const result = await download(command, "fixture");
+	assert.equal(result.body.toString(), "abc");
+	assert.equal(result.headers["X-OCN-Size"], "3");
+	assert.equal(
+		(await download({ ...command, offset: 4194304 }, "fixture")).status,
+		502,
+	);
+});
 test("GPU grouped leases: two machines, atomic rejection and retry", async () => {
 	const table = memory();
 	const a = { id: "a", gpuEnabled: true },

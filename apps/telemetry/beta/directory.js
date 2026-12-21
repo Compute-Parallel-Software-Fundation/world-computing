@@ -1,5 +1,6 @@
 const { createHash } = require("node:crypto");
 const { read, currentJob, coordinate } = require("./coordinator");
+const { download } = require("./download");
 
 const machineId = (digest) => createHash("sha256").update(digest).digest("hex");
 const validId = (id) => typeof id === "string" && /^[a-f0-9]{64}$/.test(id);
@@ -396,6 +397,7 @@ async function handle(table, identity, command, network, now = Date.now()) {
 	const { owner, name, email, roles } = identity;
 	const policy = await read(table, "access", `user-${owner}`);
 	if (policy?.suspended) return { status: 403 };
+	if (command?.action === "download") return download(command);
 	if (command?.action === "admin") {
 		const result = await manage(table, identity, command, network, now);
 		if (result.status !== 200) return result;

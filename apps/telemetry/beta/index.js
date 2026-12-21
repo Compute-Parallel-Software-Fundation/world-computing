@@ -28,7 +28,7 @@ module.exports = async function beta(context, req) {
 		);
 		context.res = {
 			...result,
-			headers,
+			headers: { ...headers, ...result.headers },
 			body: result.body ?? { error: "Diagnostic refusé" },
 		};
 	} catch {
