@@ -1,6 +1,11 @@
 .env
+*.key
+*.crt
 .venv/
 __pycache__/
 .*_cache/
 node_modules/
 dist/
+/OpenCompute.exe
+*.gguf
+*.safetensors

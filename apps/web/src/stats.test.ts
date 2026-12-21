@@ -1,6 +1,44 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stats } from "./stats.ts";
+import { livePower, stats } from "./stats.ts";
+
+test("la puissance exclut les machines déconnectées et distingue zéro d'une mesure absente", () => {
+	const node = {
+		id: "a",
+		name: "A",
+		online: true,
+		last_seen: null,
+		gpu: "Test",
+		vram_free_mib: 0,
+		vram_total_mib: 1024,
+		telemetry: {
+			cpu: "Test",
+			cores: 4,
+			cpu_percent: 0,
+			available_mib: 100,
+			ram_mib: 200,
+			latency_ms: 10,
+			gpu_percent: 0,
+			temperature_c: 41,
+			disk_free_mib: 100,
+			power_w: 0,
+		},
+	};
+	assert.deepEqual(
+		livePower([
+			{ ...node, online: false },
+			{ ...node, telemetry: null },
+		]),
+		{ watts: null, count: 0 },
+	);
+	assert.deepEqual(
+		livePower([
+			node,
+			{ ...node, id: "b", telemetry: { ...node.telemetry, power_w: 21.5 } },
+		]),
+		{ watts: 21.5, count: 2 },
+	);
+});
 
 test("exclut la mémoire périmée et distingue les machines sans GPU", () => {
 	const node = {

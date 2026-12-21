@@ -1,0 +1,4 @@
+-r ../../apps/api/requirements.txt
+-r ../../apps/node-agent/requirements.txt
+pywin32
+cryptography

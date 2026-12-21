@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Construisons un réseau de calcul ouvert. Installez OpenCompute Network et partagez votre GPU avec des personnes de confiance.">
+  <meta name="theme-color" content="#071416">
+  <title>OpenCompute Network — Le calcul en commun</title>
+  <link rel="stylesheet" href="portal.css">
+  <script src="portal.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="#accueil"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 5 4 32h32ZM4 32l16-10 16 10M20 22V5"/><circle cx="20" cy="5" r="4"/><circle cx="4" cy="32" r="4"/><circle cx="36" cy="32" r="4"/><circle cx="20" cy="22" r="4"/></svg>OpenCompute <span>Network</span></a>
+  <nav aria-label="Navigation principale"><a href="#calcul">Fonctionnement</a><a href="#collectif">Le collectif</a><a href="#installer">Télécharger ↓</a></nav>
+</header>
+<main id="accueil">
+  <section class="hero">
+    <div>
+      <p class="tag"><i></i> Infrastructure communautaire · AGPL-3.0</p>
+      <h1>Le calcul,<br><em>en commun.</em></h1>
+      <p class="intro">Reliez vos ordinateurs à ceux de personnes de confiance. Partagez la puissance de vos GPU pour faire tourner des modèles d’IA, à vos conditions.</p>
+      <div class="actions"><a class="button" href="#installer">Obtenir le client <span>↓</span></a><a href="#calcul">Explorer le réseau ↘</a></div>
+    </div>
+    <figure><canvas width="1100" height="1100" aria-hidden="true"></canvas><figcaption>Fig. 01 &nbsp; / &nbsp; Illustration du réseau privé</figcaption></figure>
+  </section>
+  <blockquote>« La puissance de calcul de demain ne devrait pas appartenir uniquement à ceux qui possèdent les plus grands centres de données. <em>Elle devrait aussi pouvoir être construite et partagée par tous.</em> »</blockquote>
+  <section id="calcul">
+    <p class="tag">01 / Architecture</p>
+    <h2>Deux façons de calculer ensemble.</h2>
+    <div class="modes">
+      <article><small>Disponible dans le client</small><h3>Calcul parallèle</h3>
+        <div class="diagram" aria-label="Trois requêtes indépendantes vers trois copies du modèle"><span>A → GPU 1</span><span>B → GPU 2</span><span>C → GPU 3</span></div>
+        <p>Chaque ordinateur possède une copie du même modèle. Plusieurs questions peuvent être traitées en même temps. Si un poste se déconnecte, un autre peut reprendre sa tâche une seule fois.</p>
+      </article>
+      <article><small>Prototype séparé · CPU</small><h3>Modèle distribué</h3>
+        <div class="diagram" aria-label="Une requête traverse deux groupes de couches"><span>1–15</span>→<span>16–30</span>→<span>Texte</span></div>
+        <p>Une même requête traverse deux parties de SmolLM2-135M. Chaque poste ne charge que sa partie. Ce prototype teste le partage des couches, pas encore l’exécution de modèles géants.</p>
+        <a href="split.txt">Essayer le prototype ↗</a>
+      </article>
+    </div>
+    <details open><summary>Comment le réseau choisit-il une machine ?</summary>
+      <p>Seuls les agents approuvés, connectés, libres et compatibles avec le modèle sont éligibles. Le coordinateur compare leur fiabilité, leur débit de génération observé, leur mémoire vidéo libre, leur latence et leur charge GPU.</p>
+      <p>Vous pouvez limiter une question à une zone déclarée par les contributeurs. Aucun repérage par IP ou GPS. Ce filtre reste obligatoire en cas de réattribution ; il ne certifie pas la localisation physique.</p>
+    </details>
+    <details><summary>Qui peut lire ma question ?</summary><p>Par défaut, le calcul reste local. Si vous autorisez l’envoi d’une question, les agents choisis peuvent en lire le contenu. Le chiffrement protège le transport, pas d’un participant malveillant. Ne partagez jamais de données sensibles.</p></details>
+  </section>
+  <section id="installer">
+    <p class="tag">02 / Client Windows · v{{VERSION}}</p>
+    <h2>Votre machine a sa place.</h2>
+    <div class="install">
+      <div><h3>Installez. Choisissez. Partagez.</h3>
+        <p><b>Coordinateur</b> — pilotez votre groupe privé depuis le tableau de bord ou travaillez seul.</p>
+        <p><b>Contributeur</b> — partagez vos mesures matérielles. Le calcul reste désactivé tant que vous ne l’autorisez pas.</p>
+        <a href="guide.txt">Guide d’appairage des postes ↗</a>
+      </div>
+      <div class="package">
+        <a class="button" download href="{{DOWNLOAD}}">Télécharger pour Windows <span>↓</span></a>
+        <p>Windows 10/11 x64 · {{SIZE}} Mo · Installation hors ligne, sans administrateur. Exécutable non signé.</p>
+        <p>Pour calculer : pilote CUDA ou Vulkan et modèle GGUF à fournir. Pour relier les PC : Tailscale et certificats approuvés.</p>
+        <details><summary>Vérifier le téléchargement</summary><p>Comparez cette empreinte avec la sortie de <code>Get-FileHash .\OpenCompute-Offline-x64.exe</code> dans PowerShell.</p><code>{{SHA256}}</code></details>
+      </div>
+    </div>
+  </section>
+  <section id="collectif">
+    <p class="tag">03 / Le collectif</p>
+    <h2>Plus qu’un logiciel.<br><em>Un projet collectif.</em></h2>
+    <div class="values">
+      <div><h3>Code ouvert</h3><p>Le code original est sous AGPL-3.0. Vous pouvez l’étudier, le modifier et contribuer à son évolution.</p><a href="{{SOURCE}}">Sources de cette version ↓</a></div>
+      <div><h3>Décisions visibles</h3><p>Nous proposons de discuter les choix techniques publiquement, de déclarer les conflits d’intérêts et de consigner les arbitrages.</p><a href="contribuer.txt">Lire les règles proposées ↗</a></div>
+      <div><h3>But non lucratif</h3><p>Nous souhaitons créer une organisation à but non lucratif. Elle n’est pas encore constituée. Le projet accueille déjà les propositions techniques et les retours d’usage.</p><a href="https://github.com/OpenSource4Manufacturing/world-computing/issues">Participer sur GitHub ↗</a></div>
+    </div>
+  </section>
+</main>
+<footer><b>OpenCompute Network</b><a href="LICENSE.txt">Licence AGPL-3.0</a><a href="securite.txt">Sécurité</a><a href="#accueil">Retour en haut ↑</a></footer>
+</body>
+</html>

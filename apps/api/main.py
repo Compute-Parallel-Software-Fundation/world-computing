@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import logging
@@ -17,6 +18,10 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from database import Node, engine
+from distribution import Dispatcher, DistributedAnswer, Performance
+from inference import MODEL, Answer, Prompt, generate
+from monitoring import History, Snapshot, history, lifespan, snapshot, track
+from telemetry import Placement, ReplicaPlan, Sample, Zone
 
 admin = os.environ["OCN_ADMIN_TOKEN"]
 if len(admin) < 43 or not admin.isascii() or not admin.isprintable() or " " in admin:
@@ -24,7 +29,10 @@ if len(admin) < 43 or not admin.isascii() or not admin.isprintable() or " " in a
         "Jeton opérateur invalide : générer 32 octets aléatoires en hexadécimal."
     )
 
-app = FastAPI(title="OpenCompute Network — registre privé", version="1.0")
+app = FastAPI(
+    title="OpenCompute Network — registre privé", version="1.0", lifespan=lifespan
+)
+dispatcher: Dispatcher | None = None
 prefix = "/api/v1"
 auth = HTTPBearer(auto_error=False)
 Credential = Annotated[HTTPAuthorizationCredentials | None, Depends(auth)]
@@ -44,6 +52,97 @@ def deny() -> Never:
 def operator(key: Credential) -> None:
     if not key or not secrets.compare_digest(key.credentials.encode(), admin.encode()):
         deny()
+
+
+@app.get(
+    prefix + "/models",
+    dependencies=[Depends(operator)],
+    summary="Lister les modèles configurés",
+)
+def models(response: Response) -> list[str]:
+    response.headers["Cache-Control"] = "no-store"
+    return [os.getenv("OCN_MODEL_LABEL", MODEL)] if os.getenv("OCN_LLAMA_KEY") else []
+
+
+@app.post(
+    prefix + "/inference",
+    dependencies=[Depends(operator)],
+    summary="Générer une réponse sur le coordinateur local",
+)
+async def inference(body: Prompt, response: Response) -> Answer:
+    response.headers["Cache-Control"] = "no-store"
+    async with track(False) as task:
+        answer = await asyncio.to_thread(generate, body)
+        task.complete(answer)
+        return answer
+
+
+@app.get(
+    prefix + "/inference/agents",
+    dependencies=[Depends(operator)],
+    summary="Lister les agents de calcul libres pour ce modèle",
+)
+async def agents(response: Response) -> list[str]:
+    response.headers["Cache-Control"] = "no-store"
+    return dispatcher.available() if dispatcher else []
+
+
+class RemotePrompt(Prompt):
+    zone: Zone | None = None
+
+
+async def current_samples() -> dict[UUID, Sample]:
+    machines = await asyncio.to_thread(nodes, Response())
+    return {n.id: n.telemetry for n in machines if n.online and n.telemetry}
+
+
+@app.post(
+    prefix + "/inference/distributed",
+    dependencies=[Depends(operator)],
+    summary="Transmettre cette question aux agents approuvés, avec une seule réattribution",
+)
+async def distributed(body: RemotePrompt, response: Response) -> DistributedAnswer:
+    if dispatcher is None:
+        raise HTTPException(503, "Distribution désactivée")
+    response.headers["Cache-Control"] = "no-store"
+    async with track(True) as task:
+        answer = await dispatcher.dispatch(
+            Prompt(prompt=body.prompt, max_tokens=body.max_tokens),
+            task.assign,
+            zone=body.zone,
+            readings=current_samples,
+        )
+        task.complete(answer)
+        return answer
+
+
+@app.get(
+    prefix + "/monitoring",
+    dependencies=[Depends(operator)],
+    summary="Suivre les tâches et les agents de calcul",
+)
+async def monitoring(response: Response) -> Snapshot:
+    response.headers["Cache-Control"] = "no-store"
+    states: dict[str, str] = {}
+    if dispatcher:
+        free = dispatcher.available()
+        for name, peer in dispatcher.peers.items():
+            states[name] = (
+                "busy" if peer.pending else "free" if name in free else "stale"
+            )
+    return await asyncio.to_thread(snapshot, states)
+
+
+@app.get(
+    prefix + "/monitoring/history",
+    dependencies=[Depends(operator)],
+    summary="Consulter les mesures agrégées",
+)
+def performance(response: Response, minutes: int = 1440) -> History:
+    if minutes not in (15, 60, 1440):
+        raise HTTPException(422, "Durée attendue : 15, 60 ou 1440 minutes")
+    response.headers["Cache-Control"] = "no-store"
+    return history(minutes)
 
 
 @app.exception_handler(RequestValidationError)
@@ -88,6 +187,7 @@ class Status(Profile):
     last_seen: datetime | None
     vram_free_mib: int | None
     online: bool
+    telemetry: Sample | None = None
 
 
 @app.get(prefix + "/health", summary="Vérifier le registre")
@@ -174,9 +274,65 @@ def nodes(response: Response) -> list[Status]:
                 vram_total_mib=n.vram_total_mib,
                 last_seen=n.last_seen,
                 vram_free_mib=n.vram_free_mib,
+                telemetry=Sample.model_validate(n.telemetry)
+                if n.telemetry is not None
+                else None,
                 online=n.expires_at > now
                 and n.last_seen is not None
                 and now - n.last_seen < timedelta(seconds=60),
             )
             for n in rows
         ]
+
+
+def rank_nodes(
+    body: Placement, available: list[Status], model_sha256: str | None = None
+) -> list[Status]:
+    candidates: list[tuple[float, str, Status]] = []
+    for node in available:
+        sample = node.telemetry
+        if not node.online or not sample or sample.available_mib < body.ram_mib:
+            continue
+        if body.zone and sample.zone != body.zone:
+            continue
+        if model_sha256 is not None and sample.model_sha256 != model_sha256:
+            continue
+        if body.backend == "nvidia" and (
+            not sample.gpu or sample.vram_free_mib < body.vram_mib
+        ):
+            continue
+        metric = (
+            dispatcher.metrics.get(node.name, Performance())
+            if dispatcher
+            else Performance()
+        )
+        candidates.append(
+            (-metric.score(sample, body.backend == "cpu"), node.name, node)
+        )
+    return [item[2] for item in sorted(candidates, key=lambda item: item[:2])]
+
+
+@app.post(
+    prefix + "/scheduler/preview",
+    dependencies=[Depends(operator)],
+    summary="Proposer une machine sans réserver ni exécuter de tâche",
+)
+def preview(body: Placement, response: Response) -> Status:
+    ranked = rank_nodes(body, nodes(response))
+    if not ranked:
+        raise HTTPException(409, "Aucune machine compatible disponible")
+    return ranked[0]
+
+
+@app.post(
+    prefix + "/scheduler/replicas",
+    dependencies=[Depends(operator)],
+    summary="Planifier des requêtes indépendantes sur des copies identiques du GGUF",
+)
+def replicas(body: ReplicaPlan, response: Response) -> list[Status]:
+    ranked = rank_nodes(body, nodes(response), body.model_sha256)
+    if len(ranked) < body.replicas:
+        raise HTTPException(
+            409, f"Répliques compatibles : {len(ranked)} sur {body.replicas} demandées"
+        )
+    return ranked[: body.replicas]

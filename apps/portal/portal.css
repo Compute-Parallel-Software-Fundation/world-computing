@@ -1,0 +1,298 @@
+:root {
+	color-scheme: dark;
+	--ink: #f1f7ee;
+	--mint: #7ef5c0;
+	--line: #284244;
+	--muted: #b1c6c5;
+	background: #071416;
+	color: var(--ink);
+	font:
+		17px / 1.6 "Segoe UI",
+		sans-serif;
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: auto;
+	max-width: 1440px;
+	padding: 0 6%;
+	background: radial-gradient(ellipse 50% 25% at 83% 12%, #103837, transparent);
+}
+header,
+nav,
+.brand,
+.actions,
+footer,
+.button,
+.diagram {
+	display: flex;
+	align-items: center;
+	gap: 2rem;
+	flex-wrap: wrap;
+}
+header,
+footer {
+	justify-content: space-between;
+	padding: 1.6rem 0;
+	border-bottom: 1px solid var(--line);
+	font-size: 0.92rem;
+}
+.brand {
+	font-size: 1.15rem;
+	letter-spacing: -0.04em;
+	gap: 0.28em;
+	font-weight: 700;
+}
+.brand span,
+em,
+main a,
+nav a:last-child {
+	color: var(--mint);
+}
+.brand svg {
+	width: 34px;
+	margin-right: 0.4rem;
+	fill: var(--mint);
+	overflow: visible;
+}
+.brand path {
+	fill: none;
+	stroke: var(--mint);
+	stroke-width: 2;
+}
+a {
+	color: inherit;
+	text-decoration: none;
+}
+a:hover,
+summary:hover {
+	text-decoration: underline;
+	text-underline-offset: 0.35em;
+}
+:focus-visible {
+	outline: 3px solid #ffc674;
+	outline-offset: 5px;
+}
+.hero,
+.modes,
+.install,
+.values {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1.4rem;
+}
+.hero {
+	align-items: center;
+	gap: 0;
+	padding: 4.5rem 0;
+	min-height: 72vh;
+}
+.hero > div {
+	position: relative;
+	z-index: 1;
+}
+.tag,
+small,
+figcaption,
+.diagram {
+	font:
+		0.76rem / 1.6 Consolas,
+		monospace;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--mint);
+}
+i {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--mint);
+	box-shadow: 0 0 14px var(--mint);
+	margin-right: 0.5rem;
+}
+h1,
+h2,
+h3 {
+	line-height: 1.04;
+	margin: 0;
+	letter-spacing: -0.055em;
+	font-weight: 600;
+}
+h1 {
+	font-size: clamp(3.7rem, 7.5vw, 6.6rem);
+	margin: 1.5rem 0;
+}
+em {
+	font:
+		italic 1em Georgia,
+		serif;
+	letter-spacing: -0.055em;
+}
+p {
+	color: var(--muted);
+	max-width: 63ch;
+}
+b {
+	color: var(--ink);
+}
+.intro {
+	font-size: 1.18rem;
+	max-width: 44ch;
+}
+.actions {
+	margin-top: 2rem;
+	font-weight: 600;
+	font-size: 0.95rem;
+}
+.button {
+	background: var(--mint);
+	color: #072521;
+	border-radius: 6px;
+	padding: 0.9rem 1.25rem;
+	justify-content: space-between;
+	font-weight: 700;
+	gap: 0.75rem;
+}
+.button span {
+	font: 1.55rem / 1 monospace;
+}
+.button:hover {
+	background: #beffdd;
+	text-decoration: none;
+}
+figure {
+	margin: 0;
+	position: relative;
+	text-align: center;
+}
+canvas {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+figcaption {
+	color: #93b8b6;
+	font-size: 0.67rem;
+}
+blockquote {
+	font:
+		clamp(1.65rem, 3vw, 2.7rem) / 1.3 Georgia,
+		serif;
+	letter-spacing: -0.02em;
+	margin: 0;
+	padding: 5rem 6%;
+	border-left: 2px solid var(--mint);
+	background: linear-gradient(100deg, #102e2e, transparent);
+}
+blockquote em {
+	letter-spacing: inherit;
+}
+section:not(.hero) {
+	padding: 5rem 0;
+	border-bottom: 1px solid var(--line);
+}
+h2 {
+	font-size: clamp(2.6rem, 5vw, 4.7rem);
+	margin: 1.3rem 0 3rem;
+	max-width: 21ch;
+}
+h3 {
+	font-size: 1.55rem;
+	letter-spacing: -0.035em;
+	margin: 0.8rem 0;
+}
+article,
+.package {
+	padding: clamp(1.2rem, 3vw, 2.3rem);
+	border-radius: 12px;
+	border: 1px solid var(--line);
+	background: #0c2022;
+	min-width: 0;
+}
+article:nth-child(2) small,
+article:nth-child(2) .diagram {
+	color: #ffd292;
+}
+.diagram {
+	justify-content: center;
+	gap: 0.6rem;
+	margin: 1.7rem 0;
+	padding: 1.3rem 0.5rem;
+	background: radial-gradient(#213b3c 1px, transparent 1px) 0 0 / 10px 10px;
+	font-size: 0.84rem;
+}
+.diagram span {
+	border: 1px solid;
+	border-radius: 4px;
+	padding: 0.45em;
+	background: #071416;
+}
+details {
+	border-top: 1px solid var(--line);
+	padding: 1.1rem 0;
+}
+.modes {
+	margin-bottom: 2rem;
+}
+summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.install {
+	align-items: start;
+	gap: 5%;
+}
+.package {
+	font-size: 0.93rem;
+}
+.package details {
+	padding-bottom: 0;
+}
+code {
+	overflow-wrap: anywhere;
+	color: var(--mint);
+}
+.values {
+	grid-template-columns: repeat(3, 1fr);
+	gap: 3rem;
+}
+footer {
+	border: none;
+	color: var(--muted);
+	padding: 2.5rem 0;
+}
+@media (max-width: 850px) {
+	.hero,
+	.modes,
+	.install,
+	.values {
+		grid-template-columns: 1fr;
+		gap: 1.5rem;
+	}
+	.hero,
+	section:not(.hero),
+	blockquote {
+		padding-block: 3rem;
+	}
+	header,
+	nav,
+	.actions,
+	footer {
+		gap: 1rem;
+	}
+	nav {
+		font-size: 0.84rem;
+	}
+	figure {
+		max-width: 480px;
+		margin: auto;
+	}
+	h1 {
+		font-size: clamp(3rem, 13.5vw, 5.5rem);
+	}
+	.diagram {
+		font-size: 0.7rem;
+	}
+}

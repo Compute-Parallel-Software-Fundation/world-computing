@@ -1,0 +1,79 @@
+name: Publier le portail et le client OCN
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed:
+        description: Licences, droits de diffusion et version vérifiés
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocn-publication
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: inputs.reviewed && github.ref_name == github.event.repository.default_branch && github.repository == 'OpenSource4Manufacturing/world-computing'
+    runs-on: windows-2025
+    outputs:
+      tag: ${{ steps.site.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install uv
+      - run: choco install innosetup -y --no-progress
+      - run: npm.cmd ci --prefix apps\web
+      - run: npm.cmd --prefix apps\web test
+      - run: .\scripts\windows\package.cmd
+      - id: site
+        run: |
+          $tag = python scripts\portal.py --release
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - uses: actions/upload-artifact@v4
+        with:
+          name: client
+          compression-level: 0
+          path: |
+            dist/OpenCompute-Offline-x64.exe
+            dist/OpenCompute-source.zip
+            dist/SHA256SUMS
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/portal
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: client
+      - name: Publier les fichiers et le code correspondant
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" OpenCompute-Offline-x64.exe OpenCompute-source.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OpenCompute Network $TAG" \
+            --notes "Client Windows x64 non signé. Modèle GGUF non inclus. Prototype de partage des couches dans les sources."
+      - id: pages
+        uses: actions/deploy-pages@v4

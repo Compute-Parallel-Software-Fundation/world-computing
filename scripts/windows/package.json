@@ -1,0 +1,7 @@
+{
+  "name": "ocn-windows",
+  "private": true,
+  "dependencies": {
+    "@embedded-postgres/windows-x64": "17.12.0-beta.19"
+  }
+}
