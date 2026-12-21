@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(ellipse at top left, #10303b, transparent 55%);
+}
+button {
+  @apply cursor-pointer rounded-lg bg-teal-300 px-4 py-2 font-semibold text-slate-950 hover:bg-teal-200;
+}
+article, form {
+  @apply rounded-2xl border border-slate-700 bg-slate-900/80 p-5;
+}

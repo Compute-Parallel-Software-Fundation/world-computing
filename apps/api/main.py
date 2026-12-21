@@ -1,0 +1,182 @@
+import hashlib
+import json
+import logging
+import os
+import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Never, Self
+from uuid import UUID, uuid4
+
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
+
+from database import Node, engine
+
+admin = os.environ["OCN_ADMIN_TOKEN"]
+if len(admin) < 43 or not admin.isascii() or not admin.isprintable() or " " in admin:
+    raise RuntimeError(
+        "Jeton opérateur invalide : générer 32 octets aléatoires en hexadécimal."
+    )
+
+app = FastAPI(title="OpenCompute Network — registre privé", version="1.0")
+prefix = "/api/v1"
+auth = HTTPBearer(auto_error=False)
+Credential = Annotated[HTTPAuthorizationCredentials | None, Depends(auth)]
+
+
+def audit(event: str, node: UUID | None = None) -> None:
+    logging.getLogger("uvicorn.error").info(
+        json.dumps({"event": event, "node": str(node)})
+    )
+
+
+def deny() -> Never:
+    audit("access_denied")
+    raise HTTPException(401, "Accès refusé", headers={"WWW-Authenticate": "Bearer"})
+
+
+def operator(key: Credential) -> None:
+    if not key or not secrets.compare_digest(key.credentials.encode(), admin.encode()):
+        deny()
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid(_: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"detail": "Données invalides"})
+
+
+@app.exception_handler(OperationalError)
+async def unavailable(_: Request, exc: OperationalError) -> JSONResponse:
+    audit("database_unavailable")
+    return JSONResponse(status_code=503, content={"detail": "Base indisponible"})
+
+
+class Profile(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    name: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$")
+    gpu: str | None = Field(
+        default=None, min_length=1, max_length=80, pattern=r"^[^\p{C}]+$"
+    )
+    vram_total_mib: int = Field(ge=0, le=1048576)
+
+    @model_validator(mode="after")
+    def check_gpu(self) -> Self:
+        if self.vram_total_mib and not self.gpu:
+            raise ValueError("GPU manquant")
+        return self
+
+
+class Registration(BaseModel):
+    id: UUID
+    token: str
+    expires_at: datetime
+
+
+class Heartbeat(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    vram_free_mib: int = Field(ge=0, le=1048576)
+
+
+class Status(Profile):
+    id: UUID
+    last_seen: datetime | None
+    vram_free_mib: int | None
+    online: bool
+
+
+@app.get(prefix + "/health", summary="Vérifier le registre")
+def health() -> dict[str, str]:
+    with Session(engine) as db:
+        if db.scalar(text("SELECT to_regclass('nodes')")) is None:
+            raise HTTPException(503, "Migration requise")
+    return {"status": "ok"}
+
+
+@app.post(
+    prefix + "/nodes/register",
+    status_code=201,
+    dependencies=[Depends(operator)],
+    summary="Inscrire un nœud de confiance",
+)
+def register(profile: Profile, response: Response) -> Registration:
+    response.headers["Cache-Control"] = "no-store"
+    with Session(engine) as db, db.begin():
+        # Sérialiser la vérification du plafond et l'insertion.
+        db.execute(text("LOCK TABLE nodes IN SHARE ROW EXCLUSIVE MODE"))
+        db.execute(delete(Node).where(Node.expires_at <= datetime.now(UTC)))
+        if db.scalar(select(Node.id).where(Node.name == profile.name)):
+            raise HTTPException(409, "Alias déjà inscrit")
+        if (db.scalar(select(func.count()).select_from(Node)) or 0) >= 3:
+            raise HTTPException(409, "Trois nœuds déjà inscrits")
+        result = Registration(
+            id=uuid4(),
+            token=secrets.token_urlsafe(32),
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+        db.add(
+            Node(
+                **profile.model_dump(),
+                id=result.id,
+                expires_at=result.expires_at,
+                token_hash=hashlib.sha256(result.token.encode()).digest(),
+            )
+        )
+    audit("registered", result.id)
+    return result
+
+
+@app.post(
+    prefix + "/nodes/{node_id}/heartbeat",
+    status_code=204,
+    summary="Signaler la présence et la mémoire libre",
+)
+def heartbeat(node_id: UUID, body: Heartbeat, key: Credential) -> Response:
+    if not key:
+        deny()
+    digest = hashlib.sha256(key.credentials.encode()).digest()
+    with Session(engine) as db, db.begin():
+        node = db.get(Node, node_id, with_for_update=True)
+        now = datetime.now(UTC)
+        if (
+            not node
+            or node.expires_at <= now
+            or not secrets.compare_digest(digest, node.token_hash)
+        ):
+            deny()
+        if body.vram_free_mib > node.vram_total_mib:
+            raise HTTPException(422, "Mémoire libre supérieure à la capacité")
+        if node.last_seen and now - node.last_seen < timedelta(seconds=2):
+            raise HTTPException(429, "Signal trop fréquent")
+        node.last_seen = now
+        node.vram_free_mib = body.vram_free_mib
+    return Response(status_code=204)
+
+
+@app.get(
+    prefix + "/nodes", dependencies=[Depends(operator)], summary="Consulter les nœuds"
+)
+def nodes(response: Response) -> list[Status]:
+    response.headers["Cache-Control"] = "no-store"
+    with Session(engine) as db:
+        rows = db.scalars(select(Node).order_by(Node.name)).all()
+        now = datetime.now(UTC)
+        return [
+            Status(
+                id=n.id,
+                name=n.name,
+                gpu=n.gpu,
+                vram_total_mib=n.vram_total_mib,
+                last_seen=n.last_seen,
+                vram_free_mib=n.vram_free_mib,
+                online=n.expires_at > now
+                and n.last_seen is not None
+                and now - n.last_seen < timedelta(seconds=60),
+            )
+            for n in rows
+        ]
