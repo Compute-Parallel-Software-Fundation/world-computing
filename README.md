@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.2.0 — édition publique
+### World Computing Network 2.3.0 — édition publique
 
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
@@ -29,7 +29,7 @@ Ce n’est ni une preuve de possession du matériel ni un identifiant d’agent.
 Le propriétaire peut renommer ou révoquer ses associations. La révocation
 est définitive pour cette ligne ; une nouvelle inscription crée un nouvel UUID.
 Après effacement du stockage local, révoquer l’ancienne association manuellement.
-Cette version n’envoie aucune télémétrie et n’autorise aucun calcul.
+L’association du navigateur n’envoie aucune télémétrie et n’autorise aucun calcul.
 
 Après les deux migrations précédentes, exécuter une seule fois la
 [migration de l’observatoire](supabase/migrations/20261221233000_observatory.sql).
@@ -41,7 +41,39 @@ déductibles). La carte publie uniquement le nombre d’appareils par pays
 compte les déclarations encore actives par date de premier partage, sans
 recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
-l’onglet visible, sans Edge Function, géolocalisation ni mesure de présence.
+l’onglet visible, sans Edge Function ni géolocalisation.
+
+#### Client Windows public 2.3.0
+
+La [migration Windows](supabase/migrations/20261221234000_windows.sql) est
+appliquée après celle de l’observatoire sur le projet public. Ne pas les rejouer.
+[Télécharger et vérifier le SHA-256](https://opensource4manufacturing.github.io/world-computing/#windows)
+avec `Get-FileHash .\WCN-2.3.0-x64.exe`. Installateur **non signé** par
+utilisateur, indépendant du pilote. Aucun lancement automatique.
+
+Depuis un profil enregistré, créer un code Windows dans « Mes ordinateurs ».
+Coller ce code privé (10 minutes, un seul usage) dans le client du menu
+Démarrer puis activer le partage pour la session. Au premier envoi, une clé
+par appareil remplace le code. Elle est protégée par DPAPI dans
+`%LOCALAPPDATA%\WorldComputingNetwork\device.bin` ; la base ne conserve que
+les empreintes. Ne jamais transmettre le code à un tiers. Révoquer les
+associations inutilisées ou perdues avant de créer un nouveau code.
+
+Toutes les cinq minutes : cœurs physiques, nombre de contrôleurs vidéo PCI
+actifs, RAM et VRAM dédiée détectée en Gio arrondis (la VRAM sans valeur
+64 bits connue n’est pas comptée). Présence pendant moins de 12 minutes
+après le dernier signal. Fermer suspend les envois, sans retirer les
+capacités. Arrêter dans le client pour les retirer ou révoquer sur le
+portail avant désinstallation. Ne pas aussi déclarer le PC par navigateur.
+Ni moteur de calcul ni données du pilote. `WCN.exe --diagnostic` effectue
+la détection seule, sans appel réseau ni création d’identité.
+
+Pour reconstruire : .NET Framework 4.8 x64, Inno Setup 6 par utilisateur,
+clé publique configurée comme ci-dessous, puis `.\scripts\wcn\build.ps1`.
+Le résultat est dans `dist\wcn`. Une reconstruction peut modifier l’empreinte :
+mettre à jour le lien versionné et le SHA-256 du portail avant publication.
+
+#### Construction du portail
 
 1. Dans `apps\web\network\.env.local` (ignoré par Git), définir
    `VITE_SUPABASE_PUBLISHABLE_KEY` avec la clé **publishable** du projet.
@@ -65,14 +97,16 @@ l’onglet visible, sans Edge Function, géolocalisation ni mesure de présence.
    du pseudonyme et l’isolation entre deux comptes distincts.
 5. Pour publier le build statique, utiliser la racine de `gh-pages` comme
    source de GitHub Pages, avec uniquement le contenu de `apps\web\dist\network`
-   et `.nojekyll`. Ne pas y mettre les sources ni les fichiers `.env`.
+   avec `.nojekyll` et l’installateur vérifié `WCN-2.3.0-x64.exe` à la racine.
+   Ne pas y mettre les sources ni les fichiers `.env`.
    En alternative, pour le [workflow Actions](.github/workflows/network-pages.yml), déclarer la même
    clé publique comme variable Actions du dépôt. Le workflow manuel doit
    exister sur la branche par défaut pour apparaître dans Actions. Choisir
    `suprabase` et laisser `publish` décoché pour tester le build uniquement.
    Pour publier ultérieurement, choisir GitHub Actions comme source Pages,
    autoriser la branche dans l’environnement `github-pages` et valider le
-   remplacement du site existant. Ce workflow ne publie aucun client Windows.
+   remplacement du site existant. Le workflow réutilise l’installateur de `gh-pages`
+   uniquement après vérification de son empreinte.
    Utiliser un domaine dédié avant ouverture si d’autres sites partagent
    l’origine GitHub Pages et son stockage navigateur.
 

@@ -20,6 +20,8 @@ const roles = {
 };
 type Profile = { nickname: string; role: keyof typeof roles };
 type Device = Capacities & {
+	windows: boolean;
+	last_seen: string | null;
 	id: string;
 	label: string;
 	revoked: boolean;
@@ -46,6 +48,10 @@ const client =
 					};
 					Views: Record<never, never>;
 					Functions: {
+						register_windows: {
+							Args: { device_name: string; fingerprint: string };
+							Returns: string;
+						};
 						observatory: { Args: Record<never, never>; Returns: Snapshot };
 					};
 				};
@@ -61,7 +67,60 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [editing, setEditing] = useState<string>();
-	const fields = "id,label,revoked,created_at,country,cpu,gpu,ram,vram";
+	const [pairing, setPairing] = useState<{ id: string; code: string }>();
+	const fields =
+		"id,label,revoked,created_at,country,cpu,gpu,ram,vram,windows,last_seen";
+	useEffect(() => {
+		if (!pairing) return;
+		const expiry = window.setTimeout(() => setPairing(undefined), 600000);
+		return () => window.clearTimeout(expiry);
+	}, [pairing]);
+
+	async function registerWindows(label: string) {
+		if (!devices || busy) return;
+		if (label.length < 2 || !crypto.subtle) {
+			setError(
+				"Utilisez une connexion sécurisée et un nom d’au moins deux caractères.",
+			);
+			return;
+		}
+		setBusy(true);
+		setError("");
+		try {
+			const hex = (bytes: Uint8Array) =>
+				Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+			const code = hex(crypto.getRandomValues(new Uint8Array(32)));
+			const fingerprint = hex(
+				new Uint8Array(
+					await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code)),
+				),
+			);
+			const result = await db.rpc("register_windows", {
+				device_name: label,
+				fingerprint,
+			});
+			if (result.error) {
+				setError(
+					"Création du code Windows non confirmée. Vérifiez la liste après rechargement.",
+				);
+				return;
+			}
+			setPairing({ id: result.data, code });
+			const { data, error } = await db
+				.from("devices")
+				.select(fields)
+				.eq("owner_id", user)
+				.eq("id", result.data)
+				.single();
+			if (error)
+				setError(
+					"Code créé. Après association, rechargez la liste des appareils.",
+				);
+			else setDevices([data, ...devices]);
+		} finally {
+			setBusy(false);
+		}
+	}
 	useEffect(() => {
 		let active = true;
 		try {
@@ -151,6 +210,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 			return;
 		}
 		setEditing(undefined);
+		if (data.revoked && pairing?.id === data.id) setPairing(undefined);
 		if (device && label === undefined) refreshStats();
 		setDevices(
 			device
@@ -206,6 +266,54 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 			</p>
 			{error && <p role="alert">{error}</p>}
 			{devices && !associated && nameForm()}
+			{devices && (
+				<div className="device">
+					<h3>Client Windows</h3>
+					<p>
+						<a href="#windows">Télécharger le client x64</a>. Évitez de déclarer
+						aussi le même ordinateur par navigateur : les capacités seraient
+						comptées deux fois.
+					</p>
+					{pairing ? (
+						<>
+							<label>
+								Code privé à usage unique · valable 10 minutes
+								<input
+									readOnly
+									autoComplete="off"
+									value={pairing.code}
+									onFocus={(e) => e.target.select()}
+								/>
+							</label>
+							<p>
+								Copiez ce code dans le client de ce PC uniquement, puis activez
+								le partage dans Windows. Ne transmettez ce code à personne. Si
+								le code expire, révoquez l’association inutilisée.
+							</p>
+							<button type="button" onClick={() => setPairing(undefined)}>
+								Masquer définitivement le code
+							</button>
+						</>
+					) : (
+						<form
+							onSubmit={(e) => {
+								e.preventDefault();
+								void registerWindows(
+									String(new FormData(e.currentTarget).get("windows")).trim(),
+								);
+							}}
+						>
+							<label>
+								Nom privé du PC Windows
+								<input name="windows" required minLength={2} maxLength={40} />
+							</label>
+							<button type="submit" disabled={busy}>
+								Créer un code Windows
+							</button>
+						</form>
+					)}
+				</div>
+			)}
 			{devices?.map((device) => (
 				<div className="device" key={device.id}>
 					<strong>{device.label}</strong>
@@ -213,9 +321,13 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 						{new Date(device.created_at).toLocaleDateString("fr-FR")} ·{" "}
 						{device.revoked
 							? "Association révoquée"
-							: device.id === current
-								? "Ce navigateur"
-								: "Associé"}
+							: device.windows
+								? device.last_seen
+									? `Windows · dernier signal au chargement : ${new Date(device.last_seen).toLocaleString("fr-FR")}`
+									: "Windows · sans signal"
+								: device.id === current
+									? "Ce navigateur"
+									: "Associé"}
 					</p>
 					{!device.revoked &&
 						(editing === device.id ? (
@@ -236,11 +348,13 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 								>
 									Révoquer
 								</button>
-								<Declaration
-									value={device}
-									busy={busy}
-									save={(values) => change(device, undefined, values)}
-								/>
+								{!device.windows && (
+									<Declaration
+										value={device}
+										busy={busy}
+										save={(values) => change(device, undefined, values)}
+									/>
+								)}
 							</>
 						))}
 				</div>

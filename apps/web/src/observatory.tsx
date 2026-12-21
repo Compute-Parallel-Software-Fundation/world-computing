@@ -19,7 +19,7 @@ export type Capacities = { [K in keyof typeof labels]: number | null } & {
 	country: string | null;
 };
 export type Snapshot = Record<
-	keyof typeof labels | "members" | "devices",
+	keyof typeof labels | "members" | "devices" | "online",
 	number
 > & {
 	countries: Record<string, number>;
@@ -168,6 +168,7 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 	const totals = {
 		members: "Membres participants",
 		devices: "Appareils déclarés",
+		online: "Clients Windows en ligne",
 		...labels,
 	};
 	const count = data.countries[selected];
