@@ -13,6 +13,57 @@ from station import Station, detect, identity
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_auto_gpu_balances_only_the_requested_job() -> None:
+    from uuid import uuid4
+
+    import gpu_worker
+
+    job = uuid4()
+    blocks = []
+
+    def exchange(token, command, *, gpu):
+        assert gpu and command["job"] == str(job)
+        if command["action"] == "next":
+            assert len(blocks) < 8
+            return {"state": "work", "index": len(blocks), "lease": str(uuid4())}
+        blocks.append(command["accelerator"])
+        return {"state": "accepted", "completed": len(blocks) == 8}
+
+    with (
+        patch("gpu_worker.compatible", return_value=[object()]),
+        patch("gpu_worker.gpu_inventory", return_value=[]),
+        patch("gpu_worker.check_card", return_value=10),
+        patch(
+            "gpu_worker.engine",
+            side_effect=lambda name, rows: (
+                lambda i: (bytes(rows * 512 * 4), 10 if name == "nvidia" else 30)
+            ),
+        ),
+        patch("gpu_worker.exchange", side_effect=exchange),
+    ):
+        gpu_worker.contribute("fixture", job, "auto")
+    assert blocks.count("nvidia") == 6 and blocks.count("intel") == 2
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_auto_gpu_stops_at_deadline_without_claiming_again() -> None:
+    from uuid import uuid4
+
+    import gpu_worker
+
+    with (
+        patch("gpu_worker.compatible", return_value=[object()]),
+        patch("gpu_worker.engine"),
+        patch("gpu_worker.time.monotonic", side_effect=[0, 119, 120]),
+        patch("gpu_worker.time.sleep"),
+        patch("gpu_worker.exchange", return_value={"state": "waiting"}) as exchange,
+        pytest.raises(TimeoutError),
+    ):
+        gpu_worker.contribute("fixture", uuid4(), "auto")
+    exchange.assert_called_once()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
 def test_gpu_worker_one_explicit_half() -> None:
     import base64
     import zlib

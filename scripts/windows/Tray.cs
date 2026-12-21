@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.13.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.14.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -25,7 +25,7 @@ internal sealed class Tray : ApplicationContext
     private ToolStripItem gpuToggle, gpuStatus;
     private volatile string gpuMessage;
     private bool gpuSharing;
-    private ToolStripItem gpuTest, gpuWork;
+    private ToolStripItem gpuTest, gpuWork, gpuStop;
     private readonly StringBuilder gpuOutput = new StringBuilder();
     private ToolStripItem cpuStatus, cpuToggle;
     private volatile string cpuMessage;
@@ -108,6 +108,8 @@ internal sealed class Tray : ApplicationContext
             var distributed = new ToolStripMenuItem("Calcul GPU distribué");
             menu.Items.Add(distributed);
             gpuWork = distributed.DropDownItems.Add("HTTPS sans VPN (par défaut)…", null, delegate { ContributeGpu(); });
+            gpuStop = distributed.DropDownItems.Add("Arrêter le calcul local", null, delegate { StopGpu(); });
+            gpuStop.Enabled = false;
             distributed.DropDownItems.Add("VPN privé + mTLS · instructions…", null, delegate
             {
                 try { Process.Start(Path.Combine(Root, "GPU-Pair.txt")); }
@@ -261,19 +263,22 @@ internal sealed class Tray : ApplicationContext
         {
             var job = new TextBox { Left = 12, Top = 40, Width = 430 };
             var vendor = new ComboBox { Left = 12, Top = 73, DropDownStyle = ComboBoxStyle.DropDownList };
-            vendor.Items.AddRange(new object[] { "NVIDIA", "Intel" });
+            vendor.Width = 420;
+            vendor.Items.AddRange(new object[] { "Automatique · NVIDIA et Intel disponibles · 8 lots", "NVIDIA · une moitié", "Intel · une moitié" });
             vendor.SelectedIndex = 0;
             var cancel = new Button { Text = "Annuler", Left = 350, Top = 160, Width = 90, DialogResult = DialogResult.Cancel };
             dialog.Controls.AddRange(new Control[] {
                 new Label { Text = "Identifiant de la tâche GPU du portail OCN :", Left = 12, Top = 12, Width = 430 },
                 job, vendor,
-                new Label { Text = "Après accord de votre organisation : calculer une demi-matrice fixe et envoyer le résultat et l’identité du PC à Azure. Pas de contrôle thermique Intel.", Left = 12, Top = 105, Width = 435, Height = 52 },
+                new Label { Text = "Une tâche fixe, 120 s maximum. Azure reçoit l’identité du PC, les résultats et, en automatique, le fabricant et les durées des noyaux. Pas de contrôle thermique Intel. Accord de votre organisation requis.", Left = 12, Top = 105, Width = 435, Height = 52 },
                 new Button { Text = "Autoriser une fois", Left = 185, Top = 160, Width = 150, DialogResult = DialogResult.OK }, cancel });
             dialog.CancelButton = cancel;
             if (dialog.ShowDialog() != DialogResult.OK) return;
             Guid id;
             if (!Guid.TryParseExact(job.Text.Trim(), "D", out id)) { MessageBox.Show("Identifiant de tâche invalide."); return; }
-            RunGpu(CloudCommand("--confirm --job " + id + " --vendor " + (vendor.SelectedIndex == 0 ? "nvidia" : "intel"), "gpu_worker.py"));
+            string choice = new string[] { "auto", "nvidia", "intel" }[vendor.SelectedIndex];
+            RunGpu(CloudCommand("--confirm --job " + id + " --vendor " + choice, "gpu_worker.py"));
+            gpuStop.Enabled = gpuProbe != null;
         }
     }
 
@@ -302,6 +307,7 @@ internal sealed class Tray : ApplicationContext
         gpuProbe.WaitForExit();
         gpuProbe.Dispose();
         gpuProbe = null;
+        gpuStop.Enabled = false;
         gpuWork.Enabled = gpuTest.Enabled = true;
     }
 
@@ -508,7 +514,7 @@ internal sealed class Tray : ApplicationContext
             }
             else gpuStatus.Text = gpuMessage;
         }
-        if (gpuProbe != null && (gpuProbe.HasExited || DateTime.Now - gpuProbe.StartTime > TimeSpan.FromSeconds(75)))
+        if (gpuProbe != null && (gpuProbe.HasExited || DateTime.Now - gpuProbe.StartTime > TimeSpan.FromSeconds(gpuStop.Enabled ? 120 : 75)))
         {
             bool timedOut = !gpuProbe.HasExited;
             bool ok = !timedOut && gpuProbe.ExitCode == 0;

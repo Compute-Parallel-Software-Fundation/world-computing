@@ -40,7 +40,12 @@ function currentJob(previous, now, includeParts = false) {
 		expires,
 		...(parts && {
 			...(previous.gpu
-				? { gpu: true, digest: previous.digest ?? null }
+				? {
+						gpu: true,
+						lots: parts.length,
+						digest: previous.digest ?? null,
+						baselineMs: previous.baselineMs ?? null,
+					}
 				: { cpu: true }),
 			completed: done.length,
 			elapsedMs:
@@ -65,6 +70,10 @@ function currentJob(previous, now, includeParts = false) {
 							? Math.max(0, p.finished - p.started)
 							: null,
 					count: p?.count ?? null,
+					...(p?.kernelUs && {
+						kernelUs: p.kernelUs,
+						accelerator: p.accelerator,
+					}),
 				})),
 			}),
 			workers: new Set(done.map((part) => part.device)).size,
@@ -89,7 +98,10 @@ async function coordinate(
 	const { action, id } = command ?? {};
 	const transition = action === "simulate" || action === "cancel";
 	const submit =
-		action === "enqueue" || action === "primes" || action === "matrix";
+		action === "enqueue" ||
+		action === "primes" ||
+		action === "matrix" ||
+		action === "adaptive";
 	if (
 		!action ||
 		Object.keys(command).length !== (transition ? 2 : 1) ||
@@ -140,9 +152,19 @@ async function coordinate(
 			state: job.state,
 			expires: job.expires,
 		};
-		if (action === "matrix") {
+		if (action === "matrix" || action === "adaptive") {
 			row.gpu = true;
-			row.parts = JSON.stringify([null, null]);
+			row.parts = JSON.stringify(
+				Array(action === "adaptive" ? 8 : 2).fill(null),
+			);
+			const prior = currentJob(previous, now);
+			if (
+				action === "adaptive" &&
+				prior?.gpu &&
+				prior.lots === 2 &&
+				prior.elapsedMs > 0
+			)
+				row.baselineMs = prior.elapsedMs;
 		} else if (action === "primes")
 			row.parts = JSON.stringify([null, null, null, null]);
 		else if (transition && previous.parts) {

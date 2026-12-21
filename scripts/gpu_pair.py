@@ -32,17 +32,16 @@ __kernel void multiply(__global const float *a, __global const float *b,
     int row = get_global_id(0), col = get_global_id(1);
     float total = 0;
     for (int k = 0; k < 512; k++)
-        total += a[k * 256 + row] * b[col * 512 + k];
-    out[col * 256 + row] = total;
+        total += a[k * get_global_size(0) + row] * b[col * 512 + k];
+    out[col * get_global_size(0) + row] = total;
 }
 """
 
 
-def prepare(vendor: str, half: int) -> Callable[[], bytes]:
-    import numpy as np
+def compatible(vendor: str) -> list:
     import pyopencl as cl
 
-    devices = [
+    return [
         d
         for platform in cl.get_platforms()
         for d in platform.get_devices(cl.device_type.GPU)
@@ -51,10 +50,17 @@ def prepare(vendor: str, half: int) -> Callable[[], bytes]:
         and d.compiler_available
         and d.endian_little
     ]
+
+
+def engine(vendor: str, rows: int) -> Callable[[int], tuple[bytes, int]]:
+    import numpy as np
+    import pyopencl as cl
+
+    devices = compatible(vendor)
     if len(devices) != 1:
         raise RuntimeError(f"{vendor} : une seule carte OpenCL compatible requise")
     device = devices[0]
-    print(f"Agent {half} : {device.name} · {device.version}", flush=True)
+    print(f"GPU : {device.name} · {device.version}", flush=True)
     if vendor == "nvidia":
         from gpu_probe import check_card, gpu_inventory
 
@@ -64,24 +70,29 @@ def prepare(vendor: str, half: int) -> Callable[[], bytes]:
         context, properties=cl.command_queue_properties.PROFILING_ENABLE
     )
     kernel = cl.Program(context, KERNEL).build().multiply
-    left = np.tile(1 + (np.arange(HALF) + half * HALF) % 7, N).astype("<f4")
     right = np.repeat(1 + np.arange(N) % 5, N).astype("<f4")
     flags = cl.mem_flags
-    a = cl.Buffer(context, flags.READ_ONLY | flags.COPY_HOST_PTR, hostbuf=left)
     b = cl.Buffer(context, flags.READ_ONLY | flags.COPY_HOST_PTR, hostbuf=right)
-    out = cl.Buffer(context, flags.WRITE_ONLY, SIZE)
+    out = cl.Buffer(context, flags.WRITE_ONLY, rows * N * 4)
 
-    def run() -> bytes:
-        result = np.empty(HALF * N, dtype="<f4")
-        event = kernel(queue, (HALF, N), None, a, b, out)
+    def run(index: int) -> tuple[bytes, int]:
+        left = np.tile(1 + (np.arange(rows) + index * rows) % 7, N).astype("<f4")
+        a = cl.Buffer(context, flags.READ_ONLY | flags.COPY_HOST_PTR, hostbuf=left)
+        result = np.empty(rows * N, dtype="<f4")
+        event = kernel(queue, (rows, N), None, a, b, out)
         cl.enqueue_copy(queue, result, out, wait_for=[event], is_blocking=True)
+        micros = max(1, round((event.profile.end - event.profile.start) / 1000))
         print(
-            f"Agent {half} · noyau : {(event.profile.end - event.profile.start) / 1e6:.3f} ms",
-            flush=True,
+            f"{vendor} · lot {index + 1} · noyau : {micros / 1000:.3f} ms", flush=True
         )
-        return result.tobytes()
+        return result.tobytes(), micros
 
     return run
+
+
+def prepare(vendor: str, half: int) -> Callable[[], bytes]:
+    run = engine(vendor, HALF)
+    return lambda: run(half)[0]
 
 
 def assemble(first: bytes, second: bytes) -> bytes:

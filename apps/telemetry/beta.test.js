@@ -61,7 +61,11 @@ function memory() {
 		async *listEntities({ queryOptions: { filter } }) {
 			for (const row of rows.values()) {
 				const key = `PartitionKey eq '${row.partitionKey}'`;
-				if (filter === key || filter === `${key} and state eq '${row.state}'`)
+				if (
+					filter === key ||
+					filter === `${key} and state eq '${row.state}'` ||
+					filter === `${key} and id eq '${row.id}'`
+				)
 					yield row;
 			}
 		},
@@ -94,6 +98,65 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("GPU adaptive: expired lease, two PCs, eight validated blocks and no manual mixing", async () => {
+	const table = memory();
+	const a = { id: "A", gpuEnabled: true };
+	const b = { id: "B", gpuEnabled: true };
+	const { job } = (await coordinate(table, user, { action: "adaptive" }, 0))
+		.body;
+	const next = { action: "next", job: job.id };
+	assert.equal(
+		(await gpu(table, a, { ...next, action: "claim" }, 1)).status,
+		409,
+	);
+	const expired = (await gpu(table, a, next, 2)).body;
+	assert.equal((await gpu(table, a, next, 3)).body.state, "waiting");
+	for (let i = 0; i < 8; i++) {
+		const pc = i % 2 ? a : b;
+		const now = 31000 + i * 100;
+		const { lease, index } = (await gpu(table, pc, next, now)).body;
+		assert.equal(index, i);
+		const block = Buffer.alloc(64 * 512 * 4);
+		for (let j = 0; j < 64 * 512; j++)
+			block.writeFloatLE(
+				512 * (1 + ((64 * i + (j % 64)) % 7)) * (1 + (Math.floor(j / 64) % 5)),
+				4 * j,
+			);
+		const result = {
+			job: job.id,
+			action: "block",
+			lease,
+			accelerator: i % 2 ? "intel" : "nvidia",
+			kernelUs: 42,
+			data: deflateSync(block).toString("base64"),
+		};
+		if (!i) {
+			assert.equal(
+				(await gpu(table, a, { ...result, lease: expired.lease }, now + 1))
+					.status,
+				409,
+			);
+			assert.equal(
+				(await gpu(table, pc, { ...result, kernelUs: -1 }, now + 1)).status,
+				400,
+			);
+		}
+		assert.equal(
+			(await gpu(table, pc, result, now + 2)).body.completed,
+			i === 7,
+		);
+	}
+	assert.equal((await gpu(table, a, next, 32000)).body.state, "completed");
+	const status = (await coordinate(table, user, { action: "status" }, 32000))
+		.body.job;
+	assert.equal(status.workers, 2);
+	assert.equal(status.total, 262144);
+	assert.equal(status.completed, 8);
+	assert.equal(
+		status.digest,
+		"b1facd1e0de99fda6a6375283b7f529737f8ad7d8ff3a58dc15020accc0dc3b2",
+	);
+});
 test("GPU: independent permission, fixed halves, verified assembly and CPU separation", async () => {
 	const table = memory();
 	const network = { agents: [], readings: async () => [] };

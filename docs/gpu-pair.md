@@ -1,32 +1,48 @@
-# OCN 0.13.0 — calcul GPU Windows
+# OCN 0.14.0 — calcul GPU Windows
 
 ## Par défaut : HTTPS sortant, sans VPN
 
 Attendre l’accord de l’organisation pour le calcul et les communications
-avec Azure. Le client Windows 0.13.0 et les fonctions correspondantes doivent
+avec Azure. Le client Windows 0.14.0 et les fonctions correspondantes doivent
 être déployés. Le kit ZIP autonome antérieur ne propose que le mode privé.
 
 1. Sur chaque PC, vérifier le pilote OpenCL Intel ou NVIDIA. Inscrire le PC
    dans l’observatoire. L’administrateur choisit **Ordinateurs → Autoriser
    le GPU** pour chaque PC approuvé. Ni la télémétrie, ni le CPU, ni la
    simulation de disponibilité ne donnent cette autorisation.
-2. Dans le portail membre Entra, choisir **Créer une tâche GPU · HTTPS**.
+2. Dans le portail membre Entra, choisir **Créer une tâche GPU automatique · HTTPS**.
    Communiquer l’identifiant de tâche aux deux participants. Le quota est
    partagé avec le CPU et la simulation ; expiration après 120 secondes.
 3. Dans la barre des tâches, choisir **Calcul GPU distribué → HTTPS sans
-   VPN**, saisir l’identifiant, sélectionner la carte et autoriser une fois.
-   Chaque démarrage traite une moitié, dans l’ordre des réservations.
-   Répéter sur le second PC ou avec l’autre GPU du même PC. Un lot non
-   rendu sous 30 secondes peut être repris par un nouveau démarrage.
-4. Attendre **2/2**, 262 144 valeurs FP32 et l’empreinte indiquée en fin de
+   VPN**, saisir l’identifiant, sélectionner **Automatique** et autoriser
+   une fois par PC. Démarrer les PC au même moment pour partager la tâche.
+   Chaque PC réserve un lot à la fois. Un lot non rendu sous 30 s redevient
+   disponible. Le client attend si les lots restants sont réservés.
+   Le menu **Arrêter le calcul local** arrête ce PC, pas les autres.
+4. Attendre **8/8**, 262 144 valeurs FP32 et l’empreinte indiquée en fin de
    guide. Le nombre de PC compte les identités distinctes, pas les GPU.
    En cas de perte de réponse, vérifier l’état avant de redémarrer.
    Annuler dans le portail bloque les prochains échanges, sans interrompre
-   un noyau déjà lancé.
+   un noyau déjà lancé. Aucun passage automatique à une autre tâche.
+
+Chaque bloc contient 64 lignes. Le client retient au plus une carte OpenCL
+compatible par fabricant (Intel, NVIDIA), hors sélection ambiguë. Il donne
+un premier lot à chacune puis choisit la plus petite durée cumulée de noyau.
+Ces calculs sont successifs sur un PC ; entre PC, les agents les plus rapides
+peuvent réclamer un nouveau lot plus tôt. Aucun parallélisme local garanti.
+L’administration affiche le fabricant et les microsecondes déclarés par lot.
+Le coût indicatif à 0,25 €/kWh reste local : intégration des mesures de la carte
+NVIDIA entière, attentes comprises, sans Intel ni consommation du reste du PC.
+Si la tâche précédente était une matrice manuelle terminée, la variation de
+durée inclut les délais humains et le réseau : ce n’est pas un gain GPU isolé.
+
+**Mode manuel** : créer une tâche GPU manuelle et choisir NVIDIA ou Intel
+pour chaque lancement. Deux contributions sont nécessaires (2/2).
 
 Le client contacte uniquement `https://icy-mud-0a447fc03.3.azurestaticapps.net/api/gpu`
 pour ce calcul (TCP 443, TLS 1.3), sans port entrant. Azure reçoit l’identité
-du PC, le numéro de tâche, le bail et les valeurs synthétiques compressées.
+du PC, le numéro de tâche, le bail et les valeurs synthétiques compressées,
+ainsi que le fabricant et la durée du noyau en mode automatique.
 Ni modèle ni document. Le contrôle NVIDIA est ponctuel et il n’y a pas de
 contrôle thermique Intel. Les horaires de simulation ne limitent pas ce test.
 
@@ -34,7 +50,7 @@ contrôle thermique Intel. Les horaires de simulation ne limitent pas ce test.
 
 Ne pas créer de tâche Azure. Le mode direct nécessite un VPN Tailscale
 autorisé pour deux PC ; aucun VPN n’est installé automatiquement.
-Avec le client Windows 0.13.0, ouvrir PowerShell dans le répertoire
+Avec le client Windows 0.14.0, ouvrir PowerShell dans le répertoire
 d’installation, utiliser `$python = '.\python\python.exe'` à la place du
 Python du kit et passer directement à « Deux PC de confiance ».
 

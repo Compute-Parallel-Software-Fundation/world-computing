@@ -89,6 +89,8 @@ export type Job = {
 	expires: number;
 	cpu?: boolean;
 	gpu?: boolean;
+	lots?: number;
+	baselineMs?: number | null;
 	digest?: string | null;
 	completed?: number;
 	workers?: number;
@@ -97,7 +99,7 @@ export type Job = {
 };
 export function jobLabel(job: Job) {
 	if (job.gpu)
-		return `GPU · ${states[job.state]} · ${job.completed}/2 moitiés · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} valeurs FP32` : ""}`;
+		return `GPU · ${states[job.state]} · ${job.completed}/${job.lots ?? 2} ${job.lots === 8 ? "lots" : "moitiés"} · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} valeurs FP32` : ""}`;
 	return job.cpu
 		? `CPU · ${states[job.state]} · ${job.completed}/4 lots · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} nombres premiers` : ""}`
 		: states[job.state];
@@ -115,6 +117,8 @@ export type Directory = {
 			device: string | null;
 			state: keyof typeof stages;
 			durationMs: number | null;
+			accelerator?: string;
+			kernelUs?: number;
 			count: number | null;
 		}[];
 	})[];
@@ -592,6 +596,7 @@ export function Admin({
 													<th>PC</th>
 													<th>État</th>
 													<th>Durée</th>
+													{job.lots === 8 && <th>GPU · noyau déclaré</th>}
 													<th>
 														{job.gpu ? "Valeurs FP32" : "Nombres premiers"}
 													</th>
@@ -601,7 +606,7 @@ export function Admin({
 												{job.parts.map((p) => (
 													<tr key={p.number}>
 														<th scope="row">
-															{p.number}/{job.gpu ? 2 : 4}
+															{p.number}/{job.lots ?? (job.gpu ? 2 : 4)}
 														</th>
 														<td>{p.device?.slice(0, 12) ?? "—"}</td>
 														<td>
@@ -612,6 +617,13 @@ export function Admin({
 															</span>
 														</td>
 														<td>{duration(p.durationMs)}</td>
+														{job.lots === 8 && (
+															<td>
+																{p.kernelUs
+																	? `${p.accelerator} · ${p.kernelUs} µs`
+																	: "—"}
+															</td>
+														)}
 														<td>{p.count?.toLocaleString("fr-FR") ?? "—"}</td>
 													</tr>
 												))}

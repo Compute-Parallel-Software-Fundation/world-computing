@@ -31,7 +31,13 @@ par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
 watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
 une prévisualisation administrative sans bail, autorisation ou exécution distante.
 
-En 0.13.0, `POST /api/gpu` reçoit par HTTPS l’identité de la sonde, l’UUID
+En 0.14.0, l’option automatique limite le consentement à un UUID et 120 s,
+avec huit blocs fixes. Elle transmet en plus le fabricant (Intel ou NVIDIA)
+et la durée du noyau en microsecondes à l’administration. Ces mesures sont
+déclaratives, sans valeur d’attestation. Le coût et l’énergie du test restent
+locaux. Un arrêt local laisse expirer le bail de 30 s pour une éventuelle reprise.
+
+En mode manuel, `POST /api/gpu` reçoit par HTTPS l’identité de la sonde, l’UUID
 de tâche puis le bail et une demi-matrice FP32 synthétique compressée.
 L’UUID ne suffit pas : autorisation GPU distincte par PC, consentement local
 par lot, pause, révocation, suspension et expiration s’appliquent. Le serveur

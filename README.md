@@ -143,6 +143,15 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
+### Version 0.14.0 : répartition automatique des lots GPU
+
+La bêta HTTPS propose une tâche automatique de huit blocs de 64 lignes.
+Chaque PC autorisé rejoint explicitement un seul UUID pour au plus 120 s.
+Le client répartit les blocs successifs selon les durées de noyau mesurées
+sur les GPU Intel et NVIDIA disponibles. L’administration suit les réservations,
+reprises et résultats. Le mode manuel à deux moitiés et le VPN privé restent
+disponibles. [Procédure et limites des mesures](docs/gpu-pair.md).
+
 ### Version 0.13.0 : calcul GPU sans VPN par défaut
 
 Après accord de l’organisation, déployer `apps/telemetry/gpu` avec `cpu`,

@@ -19,7 +19,7 @@ void i18n.use(initReactI18next).init({
 			translation: {
 				...supervisionFr,
 				network: "Réseau privé",
-				inference: "IA privée · 0.13.0",
+				inference: "IA privée · 0.14.0",
 				catalog: "Catalogue GGUF · modèles actifs et déclarés",
 				replicas: "déclarations en ligne",
 				unloaded: "Non chargé sur ce PC · consultation uniquement",

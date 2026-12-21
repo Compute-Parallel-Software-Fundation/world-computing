@@ -3,9 +3,9 @@ const { deflateSync, inflateSync } = require("node:zlib");
 const { read } = require("../beta/coordinator");
 const { agentRequest } = require("../cpu");
 
-const size = 256 * 512 * 4;
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-function verify(data, index) {
+function verify(data, index, rows) {
+	const size = rows * 512 * 4;
 	let half;
 	try {
 		half = inflateSync(Buffer.from(data, "base64"), { maxOutputLength: size });
@@ -20,10 +20,10 @@ function verify(data, index) {
 	}
 	if (half.length !== size) return null;
 	for (let col = 0; col < 512; col++)
-		for (let row = 0; row < 256; row++)
+		for (let row = 0; row < rows; row++)
 			if (
-				half.readFloatLE((col * 256 + row) * 4) !==
-				512 * (1 + ((row + index * 256) % 7)) * (1 + (col % 5))
+				half.readFloatLE((col * rows + row) * 4) !==
+				512 * (1 + ((row + index * rows) % 7)) * (1 + (col % 5))
 			)
 				return null;
 	return half;
@@ -32,13 +32,20 @@ function verify(data, index) {
 async function work(table, device, command, now = Date.now()) {
 	if (!device?.gpuEnabled || device.revoked || device.suspended)
 		return { status: 403 };
-	const claim = command?.action === "claim";
+	const adaptive = command?.action === "next" || command?.action === "block";
+	const claim = command?.action === "claim" || command?.action === "next";
 	if (
 		typeof command?.job !== "string" ||
 		!uuid.test(command.job) ||
-		Object.keys(command).length !== (claim ? 2 : 4) ||
+		Object.keys(command).length !== (claim ? 2 : adaptive ? 6 : 4) ||
+		(adaptive &&
+			!claim &&
+			(!["intel", "nvidia"].includes(command.accelerator) ||
+				!Number.isSafeInteger(command.kernelUs) ||
+				command.kernelUs < 1 ||
+				command.kernelUs > 30000000)) ||
 		(!claim &&
-			(command.action !== "result" ||
+			((!adaptive && command.action !== "result") ||
 				typeof command.lease !== "string" ||
 				!uuid.test(command.lease) ||
 				typeof command.data !== "string" ||
@@ -49,25 +56,34 @@ async function work(table, device, command, now = Date.now()) {
 	if (policy && policy.paused !== false) return { status: 503 };
 	for await (const row of table.listEntities({
 		queryOptions: {
-			filter: "PartitionKey eq 'diagnostic' and state eq 'queued'",
+			filter: adaptive
+				? `PartitionKey eq 'diagnostic' and id eq '${command.job}'`
+				: "PartitionKey eq 'diagnostic' and state eq 'queued'",
 		},
 	})) {
-		if (
-			!row.gpu ||
-			row.id !== command.job ||
-			row.state !== "queued" ||
-			row.expires <= now
-		)
-			continue;
+		if (!row.gpu || row.id !== command.job || !row.parts) continue;
 		if ((await read(table, "access", `user-${row.rowKey}`))?.suspended)
 			return { status: 403 };
 		const parts = JSON.parse(row.parts);
+		if (parts.length !== (adaptive ? 8 : 2)) return { status: 409 };
+		if (adaptive && claim && row.state === "completed")
+			return { status: 200, body: { state: "completed" } };
+		if (row.state !== "queued" || row.expires <= now) return { status: 409 };
+		const rows = 512 / parts.length;
+		const size = rows * 512 * 4;
+		const wait = { status: 200, body: { state: "waiting" } };
+		if (
+			adaptive &&
+			claim &&
+			parts.some((p) => p?.device === device.id && p.until > now)
+		)
+			return wait;
 		const index = parts.findIndex((p) =>
 			claim
 				? !p || p.until <= now
 				: p?.device === device.id && p.lease === command.lease && p.until > now,
 		);
-		if (index < 0) return { status: 409 };
+		if (index < 0) return adaptive && claim ? wait : { status: 409 };
 		const previous = parts[index];
 		const updated = {
 			partitionKey: "diagnostic",
@@ -78,6 +94,7 @@ async function work(table, device, command, now = Date.now()) {
 			used: row.used,
 			expires: row.expires,
 			state: "queued",
+			...(row.baselineMs && { baselineMs: row.baselineMs }),
 		};
 		let body;
 		if (claim) {
@@ -91,7 +108,7 @@ async function work(table, device, command, now = Date.now()) {
 			};
 			body = { state: "work", index, lease };
 		} else {
-			const half = verify(command.data, index);
+			const half = verify(command.data, index, rows);
 			if (!half) return { status: 422 };
 			parts[index] = {
 				device: device.id,
@@ -99,20 +116,25 @@ async function work(table, device, command, now = Date.now()) {
 				finished: now,
 				missed: previous.missed,
 				count: size / 4,
+				...(adaptive && {
+					accelerator: command.accelerator,
+					kernelUs: command.kernelUs,
+				}),
 				data: deflateSync(half).toString("base64"),
 			};
 			if (parts.every((p) => p?.data)) {
 				const halves = parts.map((p) =>
 					inflateSync(Buffer.from(p.data, "base64"), { maxOutputLength: size }),
 				);
-				const matrix = Buffer.alloc(2 * size);
+				const matrix = Buffer.alloc(parts.length * size);
+				const stride = rows * 4;
 				for (let col = 0; col < 512; col++)
 					for (const [i, block] of halves.entries())
 						block.copy(
 							matrix,
-							(2 * col + i) * 1024,
-							col * 1024,
-							(col + 1) * 1024,
+							(parts.length * col + i) * stride,
+							col * stride,
+							(col + 1) * stride,
 						);
 				updated.digest = createHash("sha256").update(matrix).digest("hex");
 				if (

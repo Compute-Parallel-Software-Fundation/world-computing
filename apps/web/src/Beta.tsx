@@ -379,7 +379,7 @@ export default function Beta({
 				/>
 			)}
 			<p>
-				Bêta 0.13.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
+				Bêta 0.14.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
 				GPU. Aucun texte ni document. Le calcul et la simulation partagent le
 				quota. Sans PC actif, la tâche expire après 120 s.
 			</p>
@@ -406,14 +406,37 @@ export default function Beta({
 				<p>
 					GPU : HTTPS sortant sans VPN par défaut. Après accord de votre
 					organisation, créez une tâche puis saisissez son identifiant dans «
-					Calcul GPU » sur deux PC autorisés, ou deux fois sur un PC avec deux
-					GPU. Pour le VPN privé + mTLS, utilisez GPU Pair sans créer de tâche
-					Azure.
+					Calcul GPU distribué » sur chaque PC autorisé. Automatique : un accord
+					par tâche et par PC, huit lots répartis selon les temps de calcul.
+					Manuel : deux contributions distinctes. Pour le VPN privé + mTLS,
+					utilisez GPU Pair sans créer de tâche Azure.
 				</p>
 			)}
 			{status?.job?.gpu && (
 				<p style={{ overflowWrap: "anywhere" }}>
 					Tâche GPU : <code>{status.job.id}</code>
+					{status.job.lots === 8 && (
+						<>
+							{" "}
+							<progress
+								aria-label="Lots GPU vérifiés"
+								max={8}
+								value={status.job.completed}
+							/>
+							{status.job.baselineMs && status.job.elapsedMs != null && (
+								<span>
+									{" "}
+									Durée totale : {(status.job.elapsedMs / 1000).toFixed(3)} s ·
+									variation par rapport à la tâche manuelle précédente :{" "}
+									{(
+										(status.job.elapsedMs / status.job.baselineMs - 1) *
+										100
+									).toFixed(1)}{" "}
+									% (attente et réseau inclus).
+								</span>
+							)}
+						</>
+					)}
 					{status.job.digest && (
 						<>
 							{" "}
@@ -467,9 +490,16 @@ export default function Beta({
 							<button
 								type="button"
 								disabled={busy || status.paused || !status.remaining}
+								onClick={() => run("adaptive")}
+							>
+								Créer une tâche GPU automatique · HTTPS
+							</button>
+							<button
+								type="button"
+								disabled={busy || status.paused || !status.remaining}
 								onClick={() => run("matrix")}
 							>
-								Créer une tâche GPU · HTTPS
+								Créer une tâche GPU manuelle
 							</button>
 							<button
 								type="button"
