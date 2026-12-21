@@ -328,7 +328,14 @@ export default function Beta({
 					),
 					header,
 				)}
-			<small>Bêta fermée · Microsoft Entra ID</small>
+			<small>Pilote Sonceboz 1.0.0 · Microsoft Entra ID</small>
+			<p>
+				Kit volontaire : observatoire uniquement, partage désactivé par défaut.
+				Après approbation du PC, choisissez « Activer / réessayer » dans l’icône
+				OCN pour partager vos mesures matérielles. Vous pouvez retirer votre
+				accord à tout moment. Les calculs ci-dessous concernent le client
+				complet.
+			</p>
 			{!account && (
 				<p>
 					À la connexion, votre nom, votre e-mail et vos rôles Entra sont
@@ -379,7 +386,7 @@ export default function Beta({
 				/>
 			)}
 			<p>
-				Bêta 0.17.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
+				Bêta calcul · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
 				GPU. Aucun texte ni document. Le calcul et la simulation partagent le
 				quota. Sans PC actif, la tâche expire après 120 s.
 			</p>

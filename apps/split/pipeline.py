@@ -1,4 +1,4 @@
-"""Prototype CPU SmolLM2-135M : deux partitions, un seul flux mTLS borné."""
+"""SmolLM2-135M : deux partitions, caches locaux et un flux mTLS borné."""
 
 import argparse
 import hashlib
@@ -7,6 +7,7 @@ import socket
 import ssl
 import struct
 import sys
+import time
 from pathlib import Path
 
 import torch
@@ -28,7 +29,7 @@ PORT = 9445
 WIDTH = 576
 LIMIT = 128
 STEPS = 32
-HELLO = b"OCN-SMOL-15/30-v1\n"
+HELLO = b"OCN-SMOL-15/30-kv-v2\n"
 
 
 def verified(folder: Path, name: str) -> Path:
@@ -98,8 +99,8 @@ def tensor(conn: ssl.SSLSocket, length: int) -> torch.Tensor:
     return values.view(1, length, WIDTH)
 
 
-def worker(folder: Path, certs: Path, host: str) -> None:
-    module = model(folder, "back")
+def worker(folder: Path, certs: Path, host: str, device: str = "cpu") -> None:
+    module = model(folder, "back").to(device)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
@@ -110,23 +111,40 @@ def worker(folder: Path, certs: Path, host: str) -> None:
         ctx.wrap_socket(raw, server_hostname=host) as conn,
     ):
         conn.sendall(HELLO)
-        for _ in range(STEPS + 1):
+        cache = None
+        positions = 0
+        for step in range(STEPS + 1):
             length = struct.unpack("!H", receive(conn, 2))[0]
             if length == 0:
                 return
-            if length > LIMIT or _ == STEPS:
+            positions += length
+            if positions > LIMIT or step == STEPS or (step and length != 1):
                 raise ValueError("Limite de génération dépassée")
-            hidden = module(inputs_embeds=tensor(conn, length)).last_hidden_state
-            conn.sendall(hidden[0, -1].contiguous().numpy().tobytes())
+            inputs = tensor(conn, length)
+            started = time.perf_counter_ns()
+            output = module(
+                inputs_embeds=inputs.to(device), use_cache=True, past_key_values=cache
+            )
+            cache = output.past_key_values
+            hidden = (
+                output.last_hidden_state[0, -1].cpu().contiguous().numpy().tobytes()
+            )
+            conn.sendall(struct.pack("!Q", time.perf_counter_ns() - started) + hidden)
 
 
 def coordinator(
-    folder: Path, certs: Path, host: str, alias: str, prompt: str, steps: int
-) -> None:
-    module = model(folder, "front")
+    folder: Path,
+    certs: Path,
+    host: str,
+    alias: str,
+    prompt: str,
+    steps: int,
+    device: str = "cpu",
+) -> list[int]:
+    module = model(folder, "front").to(device)
     tokenizer = Tokenizer.from_file(str(verified(folder, "tokenizer.json")))
     tokens = tokenizer.encode(prompt).ids
-    if not tokens or len(tokens) + steps > LIMIT:
+    if not 1 <= steps <= STEPS or not tokens or len(tokens) + steps > LIMIT:
         raise ValueError("Question vide ou contexte de 128 jetons dépassé")
     result = []
     ctx, approved = server_credentials(certs, [alias])
@@ -142,14 +160,28 @@ def coordinator(
                     or receive(conn, len(HELLO)) != HELLO
                 ):
                     raise ValueError("Segment non approuvé")
-                for _ in range(steps):
-                    hidden = module(input_ids=torch.tensor([tokens])).last_hidden_state
-                    conn.sendall(
-                        struct.pack("!H", len(tokens))
-                        + hidden.contiguous().numpy().tobytes()
+                cache = None
+                exchanges = remote = transferred = 0
+                started = time.perf_counter_ns()
+                for step in range(steps):
+                    current = tokens if step == 0 else tokens[-1:]
+                    output = module(
+                        input_ids=torch.tensor([current], device=device),
+                        use_cache=True,
+                        past_key_values=cache,
                     )
+                    cache = output.past_key_values
+                    payload = (
+                        output.last_hidden_state.cpu().contiguous().numpy().tobytes()
+                    )
+                    transferred += len(payload) + WIDTH * 4
+                    before = time.perf_counter_ns()
+                    conn.sendall(struct.pack("!H", len(current)) + payload)
+                    remote += struct.unpack("!Q", receive(conn, 8))[0]
+                    returned = tensor(conn, 1)
+                    exchanges += time.perf_counter_ns() - before
                     logits = torch.nn.functional.linear(
-                        tensor(conn, 1), module.embed_tokens.weight
+                        returned.to(device), module.embed_tokens.weight
                     )
                     token = int(logits.argmax())
                     if token == 0:
@@ -157,7 +189,15 @@ def coordinator(
                     tokens.append(token)
                     result.append(token)
                 conn.sendall(b"\x00\x00")
+                elapsed = (time.perf_counter_ns() - started) / 1e9
+                print(
+                    f"{conn.version()} · {len(result)} jetons · {elapsed:.3f} s · {len(result) / elapsed:.2f} jetons/s · {transferred} octets de tenseurs"
+                )
+                print(
+                    f"Allers-retours cumulés : {exchanges / 1e6:.2f} ms · calcul B déclaré : {remote / 1e6:.2f} ms"
+                )
     print(tokenizer.decode(result))
+    return result
 
 
 @torch.inference_mode()
@@ -195,6 +235,7 @@ def main() -> None:
         command.add_argument("folder", type=Path)
         command.add_argument("certs", type=Path)
         command.add_argument("host")
+        command.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
         if name == "coordinate":
             command.add_argument("alias")
             command.add_argument(
@@ -206,11 +247,21 @@ def main() -> None:
         verify(args.source, args.output)
         return
     check_address(args.host)
+    if args.device == "cuda" and not torch.cuda.is_available():
+        parser.error("CUDA indisponible dans cet environnement PyTorch")
     if args.command == "join":
-        worker(args.folder, args.certs, args.host)
+        worker(args.folder, args.certs, args.host, args.device)
     else:
         prompt = input("Texte non sensible à compléter sur les deux PC approuvés : ")
-        coordinator(args.folder, args.certs, args.host, args.alias, prompt, args.tokens)
+        coordinator(
+            args.folder,
+            args.certs,
+            args.host,
+            args.alias,
+            prompt,
+            args.tokens,
+            args.device,
+        )
 
 
 if __name__ == "__main__":

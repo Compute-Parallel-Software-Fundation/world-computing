@@ -26,14 +26,15 @@ import win32crypt
 import win32job
 import win32security
 from psycopg import sql
-from station import Station, detect, identity
+from station import Station, detect, identity, vulkan_pair
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 API = ROOT / "apps" / "api"
 WEB = ROOT / "apps" / "web"
 PG = HERE / "node_modules" / "@embedded-postgres" / "windows-x64" / "native" / "bin"
-HOME = Path(os.environ["LOCALAPPDATA"]) / "OCN"
+PILOT = (ROOT / "pilote.flag").is_file() or (ROOT / "OpenCompute-Pilote.exe").is_file()
+HOME = Path(os.environ["LOCALAPPDATA"]) / ("OCN-Pilote" if PILOT else "OCN")
 STATE = HOME / "desktop"
 DATA = STATE / "postgres"
 SERVER = HOME / "llama-b13562-cuda13" / "llama-server.exe"
@@ -140,6 +141,8 @@ def prepare() -> None:
 
 
 def configure(role: str, host: str, model: str, zone: str = "") -> None:
+    if PILOT and role != "observer":
+        raise ValueError("Pilote limité à l’observatoire")
     profile = Station.model_validate(
         {"role": role, "host": host, "model": model or None, "zone": zone or None}
     )
@@ -269,7 +272,7 @@ def tray_commands(quit_requested: threading.Event, reopen: threading.Event) -> N
         quit_requested.set()
 
 
-def run(tray: bool) -> None:
+def run(tray: bool, dual: bool = False) -> None:
     stop = STATE / "stop"
     stop.unlink(missing_ok=True)
     quit_requested = threading.Event()
@@ -283,9 +286,23 @@ def run(tray: bool) -> None:
         return quit_requested.is_set() or stop.exists()
 
     print("1/4  Vérification des composants du poste...")
+    engine: tuple[Path, str] | None
+    split = None
+    if PILOT and (not (ROOT / "python").is_dir() or dual):
+        raise ValueError("Configuration incompatible avec le pilote")
     if (ROOT / "python").is_dir():
         profile = Station.model_validate_json(PROFILE.read_bytes())
-        engine = detect(ROOT, profile.model) if profile.model else None
+        if PILOT and profile.role != "observer":
+            raise ValueError("Pilote limité à l’observatoire")
+        if dual:
+            if profile.role != "coordinator" or not profile.model:
+                raise ValueError(
+                    "Le partage Vulkan requiert un coordinateur avec modèle"
+                )
+            server, devices, split = vulkan_pair(ROOT, profile.model)
+            engine = (server, devices)
+        else:
+            engine = detect(ROOT, profile.model) if profile.model else None
     else:
         profile = Station(role="coordinator", host="", model=MODEL)
         engine = (SERVER, "CUDA0")
@@ -322,6 +339,8 @@ def run(tray: bool) -> None:
         llama.extend(
             ["--server", engine[0], "--device", engine[1], "--model", profile.model]
         )
+        if split:
+            llama.extend(["--layer-split", split])
     if stopping():
         return
     # Les stubs pywin32 312 indiquent None au lieu du PyHANDLE Windows.
@@ -552,7 +571,7 @@ def main() -> None:
                     print(error)
                     raise
         else:
-            run("--tray" in sys.argv[1:])
+            run("--tray" in sys.argv[1:], "--dual" in sys.argv[1:])
 
 
 if __name__ == "__main__":

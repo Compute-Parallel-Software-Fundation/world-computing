@@ -13,6 +13,36 @@ from station import Station, detect, identity
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_pilot_rejects_compute_and_unapproved_telemetry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import cloud_agent
+    import launch
+
+    monkeypatch.setattr(launch, "PILOT", True)
+    with pytest.raises(ValueError, match="observatoire"):
+        launch.configure("coordinator", "", str(tmp_path / "model.gguf"))
+    monkeypatch.setattr(cloud_agent, "PILOT", True)
+    monkeypatch.setattr(cloud_agent, "STATE", tmp_path)
+    with (
+        patch.object(cloud_agent, "device") as device,
+        patch.object(cloud_agent, "send") as send,
+    ):
+        for mode in (None, "off", "tokens", "unexpected"):
+            if mode:
+                (tmp_path / "cloud-consent.txt").write_text(mode)
+            monkeypatch.setattr(sys, "argv", ["cloud_agent.py", "tray"])
+            with pytest.raises(SystemExit, match="2"):
+                cloud_agent.main()
+        (tmp_path / "cloud-consent.txt").write_text("hardware")
+        monkeypatch.setattr(sys, "argv", ["cloud_agent.py", "once", "--tokens"])
+        with pytest.raises(SystemExit, match="2"):
+            cloud_agent.main()
+        device.assert_not_called()
+        send.assert_not_called()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
 def test_idle_gpu_no_reservation_until_idle() -> None:
     from uuid import uuid4
 
@@ -387,6 +417,31 @@ def test_model_consent_and_selection(
     )
     assert manager.recommend([model], 5 * manager.GIB, 2 * manager.GIB) is None
     assert manager.recommend([model], 5 * manager.GIB, 3 * manager.GIB) == model
+
+
+def test_vulkan_pair_budgets_shared_memory(tmp_path: Path) -> None:
+    from station import vulkan_pair
+
+    model = tmp_path / "weights.gguf"
+    model.write_bytes(b"GGUF")
+    server = tmp_path / "llama-server.exe"
+    devices = [
+        ("CUDA0", "NVIDIA", 14000, server),
+        ("Vulkan1", "NVIDIA", 14000, server),
+        ("Vulkan0", "Intel Graphics", 17000, server),
+    ]
+    with (
+        patch("station.accelerators", return_value=devices),
+        patch("station.psutil.virtual_memory") as memory,
+    ):
+        memory.return_value.available = 2048 * 2**20
+        assert vulkan_pair(tmp_path, model) == (server, "Vulkan0,Vulkan1", "512,12464")
+        memory.return_value.available -= 1
+        with pytest.raises(RuntimeError, match="Mémoire"):
+            vulkan_pair(tmp_path, model)
+        devices.pop()
+        with pytest.raises(RuntimeError, match="Deux périphériques"):
+            vulkan_pair(tmp_path, model)
 
 
 def test_telemetry_does_not_require_gpu_or_accept_a_model(tmp_path: Path) -> None:

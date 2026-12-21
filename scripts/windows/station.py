@@ -134,6 +134,22 @@ def accelerators(root: Path) -> list[tuple[str, str, int, Path]]:
     return devices
 
 
+def vulkan_pair(root: Path, model: Path) -> tuple[Path, str, str]:
+    devices = [d for d in accelerators(root) if d[0].startswith("Vulkan")]
+    if len(devices) != 2 or len({d[0] for d in devices}) != 2:
+        raise RuntimeError("Deux périphériques Vulkan distincts sont requis")
+    # Place the output layer on the dedicated GPU and budget shared RAM separately.
+    devices.sort(key=lambda d: "intel" not in d[1].lower())
+    ram = psutil.virtual_memory().available // 2**20
+    size = (model.stat().st_size + 2**20 - 1) // 2**20
+    budgets = [free - 1536 for _, _, free, _ in devices]
+    if "intel" in devices[0][1].lower():
+        budgets[0] = min(budgets[0], ram - 1536, max(512, size // 8))
+    if ram < 1536 or min(budgets) < 512 or sum(budgets) < size:
+        raise RuntimeError("Mémoire libre insuffisante pour deux GPU Vulkan")
+    return devices[0][3], ",".join(d[0] for d in devices), ",".join(map(str, budgets))
+
+
 def detect(root: Path, model: Path | None) -> tuple[Path, str] | None:
     print(
         f"{psutil.cpu_count()} processeurs logiques, {psutil.virtual_memory().total // 2**20} Mio RAM"

@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.17.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -34,12 +34,18 @@ internal sealed class Tray : ApplicationContext
     private volatile bool observer;
     private bool cloudInitialized;
     private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
-    private static readonly string Consent = Path.Combine(Root, "cloud-consent.txt");
+    private static readonly bool Pilot = File.Exists(Path.Combine(Root, "pilote.flag")) ||
+        File.Exists(Path.Combine(Root, "OpenCompute-Pilote.exe"));
+    private static readonly string Consent = Path.Combine(Pilot
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OCN-Pilote", "desktop")
+        : Root, "cloud-consent.txt");
     private volatile bool ready;
     private volatile bool contributor;
     private volatile bool compute;
     private volatile bool stopping;
     private bool restarting;
+    private bool dualNext;
+    private ToolStripItem dual;
     private string lastError;
 
     [DllImport("user32.dll")]
@@ -84,7 +90,9 @@ internal sealed class Tray : ApplicationContext
         status.Enabled = false;
         menu.Items.Add(new ToolStripSeparator());
         open = menu.Items.Add("Ouvrir le tableau de bord", null, delegate { Send("o"); });
-        if (File.Exists(Path.Combine(Root, "python", "python.exe")))
+        open.Visible = !Pilot;
+        bool installed = File.Exists(Path.Combine(Root, "python", "python.exe"));
+        if (installed && !Pilot)
         {
             menu.Items.Add("Gestionnaire de modèles IA…", null, delegate
             {
@@ -96,6 +104,21 @@ internal sealed class Tray : ApplicationContext
                 }
                 catch (Win32Exception error) { MessageBox.Show(error.Message, "Modèles IA"); }
             });
+            dual = menu.Items.Add("IA privée · essayer deux GPU Vulkan…", null, delegate
+            {
+                if (gpuProbe != null || cpuWorker != null || gpuSession != null)
+                {
+                    MessageBox.Show("Arrêtez les contributions et diagnostics avant de redémarrer.");
+                    return;
+                }
+                if (MessageBox.Show("Redémarrer les services pour cette session ? Terminez vos échanges avant de poursuivre. Les couches du modèle seront réparties sur deux GPU locaux. Ce mode expérimental peut être plus lent. En cas d’échec, relancez OCN normalement.",
+                    "Deux GPU locaux", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                dualNext = true;
+                Stop(true);
+            });
+        }
+        if (installed)
+        {
             var azure = new ToolStripMenuItem("Observatoire public Azure");
             menu.Items.Add(azure);
             cloudStatus = azure.DropDownItems.Add("Partage désactivé");
@@ -114,6 +137,9 @@ internal sealed class Tray : ApplicationContext
                 try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"); }
                 catch (Win32Exception error) { MessageBox.Show(error.Message, "Observatoire Azure"); }
             });
+        }
+        if (installed && !Pilot)
+        {
             gpuTest = menu.Items.Add("Diagnostic GPU local…", null, delegate { TestGpu(); });
             var distributed = new ToolStripMenuItem("Calcul GPU distribué");
             menu.Items.Add(distributed);
@@ -188,6 +214,7 @@ internal sealed class Tray : ApplicationContext
     {
         icon.Text = status.Text = "OCN · " + message;
         open.Enabled = available && !contributor && !observer;
+        if (dual != null) dual.Enabled = open.Enabled;
         restart.Enabled = available;
         quit.Enabled = !stopping;
     }
@@ -399,7 +426,7 @@ internal sealed class Tray : ApplicationContext
         {
             if (MessageBox.Show("À chaque lancement d’OCN, publier sur Azure toutes les 20 s les charges CPU/GPU, RAM, VRAM, température et puissance ? Le dernier rapport est conservé. Les agrégats publics peuvent refléter votre seul PC. Aucun nom, pays, question ou réponse.",
                 "Consentement matériel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            mode = MessageBox.Show("Inclure aussi le total des tokens et le débit moyen des générations locales terminées sur 24 h ?",
+            mode = !Pilot && MessageBox.Show("Inclure aussi le total des tokens et le débit moyen des générations locales terminées sur 24 h ?",
                 "Statistiques facultatives", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes ? "tokens" : "hardware";
         }
         StopCloud();
@@ -420,7 +447,7 @@ internal sealed class Tray : ApplicationContext
         activate.Enabled = true;
         cloudStatus.Text = "Partage désactivé";
         if (mode == "off") return;
-        if (mode != "hardware" && mode != "tokens") { cloudStatus.Text = "Consentement invalide — envoi bloqué"; return; }
+        if (mode != "hardware" && (Pilot || mode != "tokens")) { cloudStatus.Text = "Consentement invalide — envoi bloqué"; return; }
         cloudMessage = "Connexion…";
         var child = new Process { StartInfo = CloudCommand(mode == "tokens" ? "tray --tokens" : "tray") };
         child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
@@ -471,6 +498,8 @@ internal sealed class Tray : ApplicationContext
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
         info.EnvironmentVariables["PYTHONUTF8"] = "1";
+        if (dualNext) info.Arguments += " --dual";
+        dualNext = false;
         launcher = new Process { StartInfo = info };
         launcher.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
         {
@@ -557,7 +586,7 @@ internal sealed class Tray : ApplicationContext
             }
             else cpuStatus.Text = cpuMessage;
         }
-        if (cloudStatus != null && !cloudInitialized) StartCloud();
+        if (cloudStatus != null && !cloudInitialized && (!Pilot || observer)) StartCloud();
         if (cloud != null)
         {
             if (cloud.HasExited)
@@ -583,7 +612,7 @@ internal sealed class Tray : ApplicationContext
         }
         else if (stopping && quit.Enabled) SetStatus("Arrêt en cours…", false);
         else if (ready && !stopping && !restart.Enabled)
-            SetStatus(observer ? "Observatoire uniquement" : contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
+            SetStatus(Pilot ? "Pilote 1.0.0 · Observatoire uniquement" : observer ? "Observatoire uniquement" : contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
     }
 
     protected override void Dispose(bool disposing)

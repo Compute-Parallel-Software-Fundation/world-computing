@@ -19,7 +19,8 @@ void i18n.use(initReactI18next).init({
 			translation: {
 				...supervisionFr,
 				network: "Réseau privé",
-				inference: "IA privée · 0.17.0",
+				inference: "IA privée · 1.0.0 pilote",
+				dual: "Mode expérimental : icône OCN → IA privée · essayer deux GPU Vulkan. Les couches restent sur ce PC. Un redémarrage normal rétablit la sélection automatique.",
 				manager:
 					"Icône OCN → Gestionnaire de modèles IA : vérifier, télécharger ou choisir le modèle au prochain démarrage. Les autres PC restent en consultation uniquement.",
 				rates: "Débits locaux sur 24 h · moyennes par modèle et périphérique",
@@ -297,6 +298,7 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			<details>
 				<summary>{t("catalog")}</summary>
 				<p className="my-2 text-sm">{t("manager")}</p>
+				<p className="my-2 text-sm">{t("dual")}</p>
 				{catalog.isError && <p role="alert">{t("error")}</p>}
 				{catalog.data?.map((model) => (
 					<div className="my-2 break-all text-sm" key={model.digest}>

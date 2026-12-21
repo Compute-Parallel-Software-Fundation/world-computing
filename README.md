@@ -143,6 +143,21 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
+### Version 1.0.0 : pilote Sonceboz
+
+Le [guide du pilote](docs/pilote.md) décrit le déploiement volontaire sur
+5 à 10 postes Windows x64, après validation IT. `scripts\windows\package.cmd`
+produit le client complet et, séparément, `dist\OCN-Pilote-1.0.0-x64.zip`
+avec son empreinte SHA-256. Seul le ZIP observatoire est destiné aux volontaires.
+Il reste hors du site public. Cette version non signée ne vaut pas certification.
+
+### Version 0.18.0 : intelligence artificielle distribuée
+
+Sur Windows, **IA privée → essayer deux GPU Vulkan** répartit les couches
+du GGUF sur deux GPU locaux pour une session. Séparément, le prototype
+SmolLM2 échange des activations par mTLS et garde un cache par segment.
+[Modes, mesures et limites](docs/modele-partage.md).
+
 ### Version 0.17.0 : réseau communautaire Sonceboz
 
 **Calcul GPU distribué → HTTPS → Sonceboz · inactivité uniquement** autorise
@@ -518,7 +533,7 @@ les sources exactes de votre version, pas seulement un lien vers le projet amont
 - **Calcul parallèle** : les questions concurrentes sont affectées à des
   répliques indépendantes du même GGUF. Le client ne cumule pas leurs VRAM.
   Le filtre de zone facultatif est strict, même en cas de réattribution.
-- **Modèle distribué** : [prototype CPU sur deux postes](docs/modele-partage.md),
+- **Modèle distribué** : [prototype sur deux processus privés](docs/modele-partage.md),
   avec échange d'activations mTLS entre deux véritables partitions de
   SmolLM2-135M. Expérimental et séparé du client graphique.
 

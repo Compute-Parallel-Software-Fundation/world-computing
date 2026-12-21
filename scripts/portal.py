@@ -16,6 +16,67 @@ SOURCE = ROOT / "apps" / "portal"
 CLIENT = DIST / "OpenCompute-Offline-x64.exe"
 
 
+def client_version() -> str:
+    script = (ROOT / "scripts/windows/installer.iss").read_text(encoding="utf-8")
+    match = re.search(r'#define Version "(\d+\.\d+\.\d+)"', script)
+    if not match:
+        raise ValueError("Version de l'installateur manquante")
+    return match[1]
+
+
+def pilot(runtime: Path) -> None:
+    python = runtime / "python"
+    if not (python / "python.exe").is_file() or runtime.resolve().parent != DIST:
+        raise ValueError("Runtime Windows de construction requis")
+    output = DIST / f"OCN-Pilote-{client_version()}-x64.zip"
+    with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+        archive.write(ROOT / "OpenCompute.exe", "OpenCompute-Pilote.exe")
+        archive.write(ROOT / "docs/pilote.md", "LIRE-MOI.txt")
+        archive.write(ROOT / "LICENSE", "LICENSE.txt")
+        archive.writestr("pilote.flag", client_version())
+        archive.writestr(
+            "station.json", json.dumps({"role": "observer", "host": "", "model": None})
+        )
+        for name in (
+            "scripts/windows/launch.py",
+            "scripts/windows/station.py",
+            "scripts/windows/cloud_agent.py",
+            "apps/node-agent/agent.py",
+        ):
+            archive.write(ROOT / name, name)
+        for path in sorted(python.rglob("*")):
+            if path.is_symlink() or path.suffix.lower() in {
+                ".dpapi",
+                ".key",
+                ".gguf",
+                ".safetensors",
+                ".env",
+            }:
+                raise ValueError(f"Fichier interdit dans le pilote : {path}")
+            if (
+                not path.is_file()
+                or "__pycache__" in path.parts
+                or path.suffix == ".pyc"
+            ):
+                continue
+            relative = path.relative_to(runtime)
+            if (
+                len(relative.parts) > 3
+                and relative.parts[1:3] == ("Lib", "site-packages")
+                and relative.parts[3].startswith(
+                    ("numpy", "pyopencl", "pytools", "siphash24")
+                )
+            ):
+                continue
+            archive.write(path, relative)
+    with output.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    output.with_suffix(".zip.sha256").write_text(
+        f"{digest}  {output.name}\n", encoding="ascii"
+    )
+    print(output.name, digest)
+
+
 def sources(output: Path) -> None:
     patterns = (
         "LICENSE",
@@ -109,8 +170,8 @@ def showcase() -> None:
     page = (
         page[:start]
         + """<div class="package">
-        <h3>Prototype en phase de test</h3>
-        <p>Les inscriptions et le téléchargement du client Windows ne sont pas encore ouverts au public.</p>
+        <h3>Pilote Sonceboz · sur invitation</h3>
+        <p>Objectif : 5 à 10 postes volontaires. Le kit hors ligne est réservé à l’observatoire. Aucun calcul, aucun partage par défaut. Distribution interne après accord de l’IT, sans téléchargement public.</p>
         <a class="button" href="#collectif">Découvrir le collectif ↓</a>
       """
         + page[end:]
@@ -119,7 +180,7 @@ def showcase() -> None:
         "Obtenir le client", "Découvrir le client"
     )
     page = (
-        page.replace(" · v{{VERSION}}", "")
+        page.replace(" · v{{VERSION}}", " · v" + client_version())
         .replace("{{SOURCE}}", "LICENSE.txt")
         .replace("Sources de cette version ↓", "Lire la licence ↗")
     )
@@ -180,11 +241,7 @@ def build(release: bool, vercel: bool = False, coolify: bool = False) -> None:
         for asset in (web / "assets").iterdir():
             if asset.suffix in {".css", ".js"} and not asset.is_symlink():
                 shutil.copyfile(asset, target / "assets" / asset.name)
-    script = (ROOT / "scripts/windows/installer.iss").read_text(encoding="utf-8")
-    match = re.search(r'#define Version "(\d+\.\d+\.\d+)"', script)
-    if not match:
-        raise ValueError("Version de l'installateur manquante")
-    version = match[1]
+    version = client_version()
     with CLIENT.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     site.mkdir(parents=True, exist_ok=True)
@@ -238,8 +295,11 @@ if __name__ == "__main__":
     mode.add_argument("--vercel", action="store_true")
     mode.add_argument("--coolify", action="store_true")
     mode.add_argument("--showcase", action="store_true")
+    mode.add_argument("--pilot-runtime", type=Path)
     options = parser.parse_args()
-    if options.showcase:
+    if options.pilot_runtime:
+        pilot(options.pilot_runtime)
+    elif options.showcase:
         showcase()
     else:
         build(options.release, options.vercel, options.coolify)

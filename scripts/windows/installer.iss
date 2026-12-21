@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "0.17.0"
+#define Version "1.0.0"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]

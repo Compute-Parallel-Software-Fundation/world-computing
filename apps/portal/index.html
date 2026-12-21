@@ -46,7 +46,7 @@
         <p>Envoyez deux à quatre questions indépendantes. Plusieurs postes peuvent y répondre en même temps. Sur le seul moteur local, elles passent l’une après l’autre.</p>
         <p class="boundary"><b>Ce qui sort du PC</b>Avec votre accord pour cet envoi, chaque agent reçoit la question qui lui est attribuée, sans l’historique de votre conversation. Son opérateur peut la lire.</p>
       </article>
-      <article><small>02 / Prototype CPU · hors client</small><h3>Modèle distribué</h3>
+      <article><small>02 / Prototype privé · hors client</small><h3>Modèle distribué</h3>
         <p class="principle">Une seule question, un modèle en deux parties.</p>
         <svg class="diagram" viewBox="0 0 340 174" role="img" aria-label="Le PC A traite les couches 1 à 15 de SmolLM2, transmet les activations au PC B pour les couches 16 à 30, puis reçoit le résultat et produit le prochain jeton.">
           <rect class="hub" x="12" y="8" width="110" height="30" rx="7"/><text class="inverse" x="67" y="28">Question</text>
@@ -62,7 +62,9 @@
           <text x="67" y="160">Jeton suivant</text>
           <text class="sub" x="238" y="151">Un aller-retour</text><text class="sub" x="238" y="166">par jeton</text>
         </svg>
-        <p>Les deux postes exécutent chacun une partie de SmolLM2-135M. Le premier attend le second pour produire chaque fragment de texte. Si la liaison se coupe, la génération s’arrête.</p>
+        <p>Chaque participant exécute une partie de SmolLM2-135M. Après la question initiale, seul le nouveau pas de calcul traverse la liaison à chaque jeton. Si la liaison se coupe, la génération s’arrête.</p>
+        <p>Essai sur un PC avec deux processus CPU : 8 jetons identiques au modèle complet et 74 % de données de tenseurs en moins grâce au cache. Ce test ne mesure pas les performances entre deux PC.</p>
+        <p>Sur un seul PC, le client Windows propose aussi de répartir les couches d’un GGUF sur deux GPU Vulkan. Ce mode local ne transmet pas les activations.</p>
         <p class="boundary"><b>Ce qui sort du PC</b>Les postes échangent des valeurs intermédiaires, appelées activations. Elles peuvent révéler le texte d’origine. Utilisez uniquement des exemples non sensibles.</p>
         <a href="split.txt">Essayer le prototype ↗</a>
       </article>

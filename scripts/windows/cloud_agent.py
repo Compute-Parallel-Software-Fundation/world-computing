@@ -13,7 +13,16 @@ from typing import Any
 
 import psycopg
 import win32crypt
-from launch import DB_PORT, HOME, HOST, ROOT, STATE, private_directory, tray_commands
+from launch import (
+    DB_PORT,
+    HOME,
+    HOST,
+    PILOT,
+    ROOT,
+    STATE,
+    private_directory,
+    tray_commands,
+)
 
 sys.path.insert(0, str(ROOT / "apps" / "node-agent"))
 from agent import measure, telemetry_tls
@@ -134,6 +143,16 @@ def main() -> None:
         help="Inclure les générations locales terminées sur 24 h",
     )
     args = parser.parse_args()
+    if PILOT:
+        if args.tokens:
+            parser.error("Pilote limité aux mesures matérielles")
+        if args.action in {"start", "tray", "once"}:
+            consent = STATE / "cloud-consent.txt"
+            if (
+                not consent.is_file()
+                or consent.read_text(encoding="utf-8-sig") != "hardware"
+            ):
+                parser.error("Partage désactivé : accord local requis")
     private_directory(DIRECTORY)
     if args.action == "invite":
         print(hashlib.sha256(device(create=True).encode()).hexdigest())

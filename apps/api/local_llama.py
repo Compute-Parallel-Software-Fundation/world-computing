@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import re
 import secrets
 import subprocess
 import time
@@ -74,6 +75,9 @@ def main() -> None:
     )
     parser.add_argument("--port", type=int, default=58421, help="Port local de FastAPI")
     parser.add_argument(
+        "--layer-split", help="Budgets relatifs en Mio de deux GPU Vulkan"
+    )
+    parser.add_argument(
         "--desktop",
         action="store_true",
         help="Servir le tableau de bord local du lanceur Windows",
@@ -94,6 +98,14 @@ def main() -> None:
         help="Alias explicitement autorisés à recevoir les questions",
     )
     args = parser.parse_args()
+    if args.layer_split is not None and (
+        not re.fullmatch(r"Vulkan\d+,Vulkan\d+", args.device)
+        or len(set(args.device.split(","))) != 2
+        or not re.fullmatch(r"[1-9]\d{0,6},[1-9]\d{0,6}", args.layer_split)
+    ):
+        parser.error(
+            "Deux périphériques Vulkan distincts et deux budgets positifs requis"
+        )
     if args.desktop and args.join:
         parser.error("Un contributeur ne sert pas le tableau de bord")
     if (args.coordinate or args.join) is not None:
@@ -160,6 +172,17 @@ def main() -> None:
         "--no-mmproj",
         "--log-disable",
     ]
+    if args.layer_split:
+        command.extend(
+            [
+                "--split-mode",
+                "layer",
+                "--tensor-split",
+                args.layer_split,
+                "--fit",
+                "off",
+            ]
+        )
     if known:
         command.extend(["--reasoning", "off"])
         os.environ["OCN_MODEL_LABEL"] = known.name.replace("-", " ", 1).replace(

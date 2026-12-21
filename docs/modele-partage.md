@@ -1,4 +1,25 @@
-# Modèle distribué · prototype CPU expérimental
+# OCN 0.18.0 · deux façons de partager les couches d’un modèle
+
+## Deux GPU sur le même PC Windows
+
+Sur le coordinateur installé, terminer les échanges puis ouvrir le menu OCN →
+**IA privée · essayer deux GPU Vulkan**. La confirmation redémarre les services
+pour cette session uniquement. Le modèle GGUF configuré ne change pas. Ouvrir
+le catalogue privé pour vérifier la paire de périphériques sélectionnée.
+Un redémarrage normal rétablit la sélection automatique. Si le démarrage échoue,
+relancer OCN normalement ; aucun profil n’est réécrit.
+
+Le moteur attend exactement deux périphériques Vulkan. Il déduit 1 536 Mio
+par carte du budget libre déclaré. Pour Intel, il limite aussi la part selon la
+RAM disponible et la taille du modèle. Les budgets relatifs guident llama.cpp,
+qui affecte des couches entières ; ils ne garantissent pas que tout modèle
+tiendra en mémoire. Aucune activation ne quitte le PC dans une inférence locale.
+
+Essai local Qwen3 14B Q5_K_M : Intel Graphics, couches 0 à 3 (914 Mio de
+poids), NVIDIA RTX PRO 4000, couches 4 à 40 (8 598 Mio). Le moteur a confirmé
+41/41 couches sur GPU. Le partage n’implique pas un gain de vitesse.
+
+## Deux processus privés · SmolLM2-135M
 
 Deux PC de confiance, un seul modèle SmolLM2-135M. Ce prototype Python
 séparé n'est pas intégré au client graphique ni au routage des répliques.
@@ -44,10 +65,23 @@ Sur B, donner son accord pour cette génération en lançant :
 .\.venv\Scripts\python.exe pipeline.py join D:\segments\back "$env:LOCALAPPDATA\OCN\desktop\network" 100.80.0.1
 ```
 
+Les deux participants doivent utiliser la version 0.18.0 du protocole (v2).
+Le CPU est le choix par défaut. L’option `--device cuda` de chaque processus
+nécessite une installation PyTorch CUDA compatible, non fournie par le verrou
+CPU ci-dessus. Pas de repli silencieux. Cette option n’a pas été testée sur deux GPU distants.
+
 Une session = une complétion gloutonne, 128 jetons de contexte maximum,
-32 nouveaux jetons au plus (`--tokens`, 12 par défaut). Le préfixe entier
-est recalculé par jeton ; A envoie 576 flottants par position et B renvoie
-576 flottants. Arrêt si déconnexion, sans bascule sur une réplique. Les
+32 nouveaux jetons au plus (`--tokens`, 12 par défaut). Chaque partie garde
+son propre cache de clés et valeurs en mémoire. A envoie 576 flottants par
+position du préfixe une seule fois, puis une position par jeton. B renvoie
+576 flottants à chaque échange. Arrêt si déconnexion, sans bascule sur une réplique. Les
 processus se terminent après la génération. Pas de RPC générique, de service
 public ni de fichier transmis. Cette démonstration ne mesure ni les gains
 sur Internet ni la faisabilité à grande échelle sur des GPU hétérogènes.
+
+Validation en boucle locale sur un PC, deux processus CPU et TLS 1.3 mutuel :
+pour 5 jetons initiaux et 8 générés, les 8 identifiants sont identiques à
+la référence complète. Tenseurs aller et retour : 46 080 octets au lieu de
+175 104 sans cache, hors en-têtes et TLS. Le temps aller-retour inclut le
+calcul de B ; le temps de calcul déclaré par B n’est pas une mesure de réseau.
+Tests sans poids : `.\.venv\Scripts\python.exe -m unittest test_pipeline`.

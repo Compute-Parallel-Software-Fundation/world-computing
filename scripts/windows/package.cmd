@@ -14,5 +14,6 @@ uv run --no-project --python ">=3.12" python scripts\windows\runtime.py "%RUNTIM
 copy /Y scripts\windows\package.json "%RUNTIME%\" >nul || exit /b 1
 copy /Y scripts\windows\package-lock.json "%RUNTIME%\" >nul || exit /b 1
 call npm.cmd ci --prefix "%RUNTIME%" --ignore-scripts --no-audit --no-fund || exit /b 1
-"%ISCC%" /Qp "/DRuntime=%RUNTIME%" scripts\windows\installer.iss
+"%ISCC%" /Qp "/DRuntime=%RUNTIME%" scripts\windows\installer.iss || exit /b 1
+uv run --no-project --python ">=3.12" python scripts\portal.py --pilot-runtime "%RUNTIME%"
 exit /b %errorlevel%

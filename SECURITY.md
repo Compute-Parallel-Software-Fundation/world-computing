@@ -31,6 +31,12 @@ par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
 watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
 une prévisualisation administrative sans bail, autorisation ou exécution distante.
 
+En 0.18.0, la répartition Vulkan ne crée aucun port réseau supplémentaire.
+Le prototype SmolLM2 reste séparé : mTLS 1.3, un pair approuvé, une génération
+et des caches en mémoire limités à cette session. Les activations peuvent
+révéler le texte au pair. Utiliser uniquement des entrées non sensibles.
+Une rupture arrête la génération, sans retransmission à un autre poste.
+
 En 0.17.0, le mode volontaire Sonceboz consulte seulement l’horodatage de
 la dernière entrée de la session Windows courante, sans lire les touches ni
 les mouvements. Il ne détecte ni les autres sessions ni un utilisateur
