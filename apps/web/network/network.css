@@ -2,6 +2,10 @@
 	align-items: center;
 	scroll-margin-top: 1rem;
 }
+#account label {
+	display: block;
+	margin-top: 1rem;
+}
 #account button,
 #account input {
 	display: block;

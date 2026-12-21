@@ -40,9 +40,12 @@ Cette version n’envoie aucune télémétrie et n’autorise aucun calcul.
 3. Dans Google Cloud et GitHub OAuth Apps, enregistrer le callback exact
    `https://xcskxczqvbpkureanrmc.supabase.co/auth/v1/callback`. Dans
    Supabase Auth → Providers, renseigner les identifiants et secrets correspondants.
-   Désactiver les méthodes non retenues, notamment Email activé par défaut :
-   masquer un bouton ne désactive pas le fournisseur. Les boutons Google et
-   GitHub reflètent les fournisseurs activés au chargement.
+   Google et GitHub sont facultatifs. Garder Email et Confirm email activés.
+   Dans Auth → Emails → SMTP Settings, configurer un expéditeur vérifié
+   Brevo, `smtp-relay.brevo.com`, port 587, identifiant SMTP et clé SMTP
+   uniquement côté Supabase. Désactiver le suivi des liens transactionnels.
+   Conserver `{{ .ConfirmationURL }}` dans les modèles de confirmation et
+   de récupération. Ouvrir les liens PKCE dans le navigateur de départ.
 4. Dans Auth → URL Configuration, autoriser exactement `http://127.0.0.1:5174/`
    pour la recette et `https://opensource4manufacturing.github.io/world-computing/`
    pour Pages si cette adresse est retenue. Définir la Site URL de production

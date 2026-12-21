@@ -227,8 +227,19 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	);
 }
 
+type EmailMode = "login" | "signup" | "reset" | "update";
+const emailLabels = {
+	login: "Se connecter",
+	signup: "Créer un compte",
+	reset: "Recevoir un lien de réinitialisation",
+	update: "Enregistrer le nouveau mot de passe",
+};
+const redirectTo = location.origin + location.pathname;
+
 function Account({ db }: { db: DatabaseClient }) {
 	const [user, setUser] = useState<string>();
+	const [mode, setMode] = useState<EmailMode>("login");
+	const [notice, setNotice] = useState("");
 	const [profile, setProfile] = useState<Profile | null>();
 	const [enabled, setEnabled] = useState<string[]>();
 	const [error, setError] = useState("");
@@ -238,25 +249,45 @@ function Account({ db }: { db: DatabaseClient }) {
 	useEffect(() => {
 		const query = new URLSearchParams(location.search);
 		const code = query.get("code");
+		const flowId = query.get("sb_flow_id");
 		const denied =
 			query.has("error") ||
 			new URLSearchParams(location.hash.slice(1)).has("error");
-		if (code || denied)
+		if (code || denied) {
 			history.replaceState(null, "", `${location.pathname}#compte`);
+			document.getElementById("compte")?.scrollIntoView();
+		}
 		async function setup() {
 			if (code && !denied) {
-				const result = await db.auth.exchangeCodeForSession(code);
+				const result = await db.auth.exchangeCodeForSession(
+					code,
+					flowId ? { flowId } : undefined,
+				);
 				if (result.error)
-					setError("Connexion expirée ou interrompue. Veuillez réessayer.");
+					setError(
+						"Lien expiré ou invalide. Réessayez dans le navigateur utilisé pour la demande.",
+					);
 			}
 			if (denied) setError("Connexion annulée ou refusée.");
 			const { data, error } = await db.auth.getSession();
 			if (error) setError("Session indisponible. Reconnectez-vous.");
 			setUser(data.session?.user.id);
 		}
+		let previousUser: string | undefined;
 		const {
 			data: { subscription },
-		} = db.auth.onAuthStateChange((_, session) => setUser(session?.user.id));
+		} = db.auth.onAuthStateChange((event, session) => {
+			setUser(session?.user.id);
+			if (event === "PASSWORD_RECOVERY") setMode("update");
+			if (
+				event === "SIGNED_OUT" ||
+				(event === "SIGNED_IN" && session?.user.id !== previousUser)
+			) {
+				setMode("login");
+				setNotice("");
+			}
+			previousUser = session?.user.id;
+		});
 		void setup();
 		return () => subscription.unsubscribe();
 	}, [db]);
@@ -286,7 +317,9 @@ function Account({ db }: { db: DatabaseClient }) {
 				const { external } = await response.json();
 				if (active)
 					setEnabled(
-						providers.filter((provider) => external[provider] === true),
+						["email", ...providers].filter(
+							(provider) => external[provider] === true,
+						),
 					);
 			} catch (reason) {
 				if (active)
@@ -301,12 +334,82 @@ function Account({ db }: { db: DatabaseClient }) {
 		};
 	}, [db, user]);
 
+	function switchMode(next: EmailMode) {
+		setMode(next);
+		setError("");
+		setNotice("");
+	}
+
+	async function submitEmail(form: HTMLFormElement) {
+		const values = new FormData(form);
+		const email = String(values.get("email") ?? "").trim();
+		const password = String(values.get("password") ?? "");
+		setError("");
+		setNotice("");
+		if (
+			(mode === "update" || mode === "signup") &&
+			password !== values.get("confirm")
+		) {
+			setError("Les mots de passe ne correspondent pas.");
+			return;
+		}
+		setBusy(true);
+		try {
+			const { error } =
+				mode === "login"
+					? await db.auth.signInWithPassword({ email, password })
+					: mode === "signup"
+						? await db.auth.signUp({
+								email,
+								password,
+								options: { emailRedirectTo: redirectTo },
+							})
+						: mode === "reset"
+							? await db.auth.resetPasswordForEmail(email, { redirectTo })
+							: await db.auth.updateUser({ password });
+			if (error) {
+				if (error.status === 429)
+					setError("Trop de demandes. Patientez avant de réessayer.");
+				else if (error.code === "email_not_confirmed")
+					setError("Confirmez d’abord votre adresse depuis votre boîte mail.");
+				else if (mode === "login")
+					setError(
+						"Connexion impossible. Vérifiez vos identifiants ou réessayez plus tard.",
+					);
+				else if (mode === "update")
+					setError(
+						"Modification refusée. Choisissez un autre mot de passe ou demandez un nouveau lien.",
+					);
+				else
+					setError(
+						"Demande refusée. Vérifiez votre saisie ou réessayez plus tard.",
+					);
+				return;
+			}
+			form.reset();
+			if (mode === "update") {
+				setMode("login");
+				setNotice("Mot de passe modifié.");
+			}
+			if (mode === "signup" || mode === "reset") {
+				setMode("login");
+				setNotice(
+					mode === "signup"
+						? "Si l’inscription est possible, ouvrez le lien de confirmation dans ce navigateur."
+						: "Si un compte correspond, ouvrez le lien de réinitialisation dans ce navigateur.",
+				);
+			}
+		} finally {
+			setBusy(false);
+		}
+	}
+
 	async function login(provider: (typeof providers)[number]) {
 		setBusy(true);
 		setError("");
 		const { error } = await db.auth.signInWithOAuth({
 			provider,
-			options: { redirectTo: location.origin + location.pathname },
+			options: { redirectTo },
 		});
 		if (error) {
 			setError("Connexion impossible. Réessayez depuis ce navigateur.");
@@ -347,7 +450,94 @@ function Account({ db }: { db: DatabaseClient }) {
 	return (
 		<>
 			{error && <p role="alert">{error}</p>}
-			{user ? (
+			{notice && <p role="status">{notice}</p>}
+			{((mode === "update" && user) ||
+				(!user && enabled?.includes("email"))) && (
+				<>
+					<h3>
+						{mode === "reset" ? "Mot de passe oublié" : emailLabels[mode]}
+					</h3>
+					<form
+						key={mode}
+						method="post"
+						onSubmit={(event) => {
+							event.preventDefault();
+							void submitEmail(event.currentTarget);
+						}}
+					>
+						{mode !== "update" && (
+							<label>
+								Adresse e-mail
+								<input
+									type="email"
+									name="email"
+									autoComplete="email"
+									required
+								/>
+							</label>
+						)}
+						{mode !== "reset" && (
+							<label>
+								{mode === "login"
+									? "Mot de passe"
+									: "Mot de passe (12 caractères minimum)"}
+								<input
+									type="password"
+									name="password"
+									required
+									minLength={mode === "login" ? 1 : 12}
+									autoComplete={
+										mode === "login" ? "current-password" : "new-password"
+									}
+								/>
+							</label>
+						)}
+						{(mode === "signup" || mode === "update") && (
+							<label>
+								Confirmer le mot de passe
+								<input
+									type="password"
+									name="confirm"
+									required
+									autoComplete="new-password"
+								/>
+							</label>
+						)}
+						<button type="submit" disabled={busy}>
+							{emailLabels[mode]}
+						</button>
+					</form>
+					{mode === "login" ? (
+						<>
+							<button
+								type="button"
+								disabled={busy}
+								onClick={() => switchMode("signup")}
+							>
+								Créer un compte
+							</button>
+							<button
+								type="button"
+								disabled={busy}
+								onClick={() => switchMode("reset")}
+							>
+								Mot de passe oublié ?
+							</button>
+						</>
+					) : (
+						<button
+							type="button"
+							disabled={busy}
+							onClick={() =>
+								mode === "update" ? logout() : switchMode("login")
+							}
+						>
+							Annuler
+						</button>
+					)}
+				</>
+			)}
+			{user && mode !== "update" && (
 				<>
 					<h3>{profile ? roles[profile.role] : "Mon compte"}</h3>
 					{profile !== undefined && (
@@ -384,26 +574,23 @@ function Account({ db }: { db: DatabaseClient }) {
 						Se déconnecter
 					</button>
 				</>
-			) : (
-				<>
-					<h3>Connexion</h3>
-					{providers.map((provider) => (
+			)}
+			{!user &&
+				mode === "login" &&
+				providers
+					.filter((provider) => enabled?.includes(provider))
+					.map((provider) => (
 						<button
 							type="button"
 							key={provider}
-							disabled={busy || !enabled?.includes(provider)}
+							disabled={busy}
 							onClick={() => login(provider)}
 						>
 							Continuer avec {provider === "google" ? "Google" : "GitHub"}
 						</button>
 					))}
-					{enabled?.length === 0 && (
-						<p role="status">
-							Ouverture des inscriptions à venir. Google et GitHub ne sont pas
-							encore activés.
-						</p>
-					)}
-				</>
+			{!user && enabled?.length === 0 && (
+				<p role="status">Connexion temporairement indisponible.</p>
 			)}
 		</>
 	);
