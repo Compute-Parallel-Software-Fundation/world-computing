@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.8.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.10.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -20,6 +20,13 @@ internal sealed class Tray : ApplicationContext
     private Process launcher;
     private Process cloud;
     private Process cpuWorker;
+    private Process gpuProbe;
+    private Process gpuSession;
+    private ToolStripItem gpuToggle, gpuStatus;
+    private volatile string gpuMessage;
+    private bool gpuSharing;
+    private ToolStripItem gpuTest;
+    private readonly StringBuilder gpuOutput = new StringBuilder();
     private ToolStripItem cpuStatus, cpuToggle;
     private volatile string cpuMessage;
     private ToolStripItem cloudStatus, activate, disable;
@@ -97,6 +104,30 @@ internal sealed class Tray : ApplicationContext
                 try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"); }
                 catch (Win32Exception error) { MessageBox.Show(error.Message, "Observatoire Azure"); }
             });
+            gpuTest = menu.Items.Add("Diagnostic GPU local…", null, delegate { TestGpu(); });
+            var gpu = new ToolStripMenuItem("Disponibilité GPU · simulation");
+            menu.Items.Add(gpu);
+            gpuStatus = gpu.DropDownItems.Add("Désactivée");
+            gpuStatus.Enabled = false;
+            gpuToggle = gpu.DropDownItems.Add("Configurer et démarrer…", null, delegate
+            {
+                if (gpuSession == null) StartGpuSession();
+                else StopGpuSession();
+            });
+            gpu.DropDownItems.Add("Historique énergétique local · 24 h", null, delegate
+            {
+                try
+                {
+                    using (var history = Process.Start(CloudCommand("--history", "gpu_session.py")))
+                    {
+                        string output = history.StandardOutput.ReadToEnd();
+                        string error = history.StandardError.ReadToEnd();
+                        history.WaitForExit();
+                        MessageBox.Show(history.ExitCode == 0 ? output : error, "GPU · périodes mesurées uniquement");
+                    }
+                }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "Historique GPU"); }
+            });
             var cpu = new ToolStripMenuItem("Calcul public CPU · bêta");
             menu.Items.Add(cpu);
             cpuStatus = cpu.DropDownItems.Add("Désactivé");
@@ -143,6 +174,99 @@ internal sealed class Tray : ApplicationContext
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
         };
+    }
+
+    private void StartGpuSession()
+    {
+        string[] labels = { "Début (heure locale)", "Fin (heure exclue)", "Inactivité (minutes)", "Réserve VRAM (Gio)", "Seuil (°C)", "Seuil (W)", "Tarif (centimes €/kWh)" };
+        string[] keys = { "start", "end", "idle", "reserve", "temp", "power", "cents" };
+        int[] min = { 0, 0, 1, 1, 40, 10, 0 }, max = { 23, 23, 120, 128, 75, 75, 999 }, defaults = { 22, 7, 5, 4, 70, 60, 25 };
+        var inputs = new NumericUpDown[keys.Length];
+        using (var form = new Form { Text = "Simulation GPU · cette session", ClientSize = new Size(430, 395),
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false, StartPosition = FormStartPosition.CenterScreen })
+        {
+            form.Controls.Add(new Label { Left = 16, Top = 12, Width = 398, Height = 60,
+                Text = "Aucun calcul distant. Seuils de simulation uniquement, sans limite matérielle. Énergie de la carte entière enregistrée localement sur 24 h pendant la session, même hors plage." });
+            for (int i = 0; i < keys.Length; i++)
+            {
+                int y = 74 + i * 31;
+                form.Controls.Add(new Label { Left = 16, Top = y + 3, Width = 240, Text = labels[i] });
+                inputs[i] = new NumericUpDown { Left = 270, Top = y, Minimum = min[i], Maximum = max[i], Value = defaults[i] };
+                form.Controls.Add(inputs[i]);
+            }
+            var share = new CheckBox { Left = 16, Top = 293, Width = 398, Height = 52, Enabled = cloud != null,
+                Text = "Partager avec l’administration Azure la VRAM proposée (0 si indisponible) et les Wh sur 24 h. Dernier relevé conservé. Tarif et horaires locaux uniquement." };
+            form.Controls.Add(share);
+            var cancel = new Button { Text = "Annuler", Left = 190, Top = 355, DialogResult = DialogResult.Cancel };
+            form.Controls.Add(cancel);
+            form.CancelButton = cancel;
+            form.Controls.Add(new Button { Text = "Démarrer", Left = 285, Top = 355, Width = 105, DialogResult = DialogResult.OK });
+            if (form.ShowDialog() != DialogResult.OK || stopping) return;
+            if (inputs[0].Value == inputs[1].Value) { MessageBox.Show("Choisir deux heures différentes."); return; }
+            if (share.Checked && (cloud == null || cloud.HasExited)) { MessageBox.Show("Activer l’observatoire Azure avant le partage."); return; }
+            gpuSharing = share.Checked;
+            string args = gpuSharing ? "--share" : "";
+            for (int i = 0; i < keys.Length; i++) args += " --" + keys[i] + " " + (int)inputs[i].Value;
+            var child = new Process { StartInfo = CloudCommand(args, "gpu_session.py") };
+            gpuMessage = "Mesure…";
+            DataReceivedEventHandler capture = delegate(object sender, DataReceivedEventArgs e)
+            {
+                if (!String.IsNullOrWhiteSpace(e.Data)) gpuMessage = e.Data;
+            };
+            child.OutputDataReceived += capture;
+            child.ErrorDataReceived += capture;
+            try { child.Start(); }
+            catch (Win32Exception error) { child.Dispose(); MessageBox.Show(error.Message, "Simulation GPU"); return; }
+            gpuSession = child;
+            gpuToggle.Text = gpuSharing ? "Arrêter la simulation et le partage Azure" : "Arrêter la simulation locale";
+            child.BeginOutputReadLine();
+            child.BeginErrorReadLine();
+        }
+    }
+
+    private void StopGpuSession()
+    {
+        if (gpuSession == null) return;
+        gpuSession.StandardInput.Close();
+        if (!gpuSession.WaitForExit(2000)) gpuSession.Kill();
+        gpuSession.WaitForExit();
+        gpuSession.Dispose();
+        gpuSession = null;
+        gpuSharing = false;
+        gpuToggle.Text = "Configurer et démarrer…";
+        gpuStatus.Text = "Désactivée";
+    }
+
+    private void TestGpu()
+    {
+        if (MessageBox.Show("Détecter CUDA et Vulkan et tester quatre lots de matrices fixes sur une seule carte NVIDIA ? Arrêt aux contrôles si 75 °C, 75 W ou 50 % de charge sont atteints. Pas de plafond matériel ni de calcul public.",
+            "Test GPU ponctuel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        bool share = MessageBox.Show("Partager une seule fois avec l’administration Azure le nombre de périphériques CUDA/Vulkan, la durée, la puissance et l’énergie estimée ? Le dernier diagnostic reste associé à ce PC. Non = test local uniquement.",
+            "Diagnostic GPU", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        var child = new Process { StartInfo = CloudCommand(share ? "--share" : "", "gpu_probe.py") };
+        gpuOutput.Clear();
+        DataReceivedEventHandler capture = delegate(object sender, DataReceivedEventArgs e)
+        {
+            if (!String.IsNullOrWhiteSpace(e.Data)) lock (gpuOutput) gpuOutput.AppendLine(e.Data);
+        };
+        child.OutputDataReceived += capture;
+        child.ErrorDataReceived += capture;
+        try { child.Start(); }
+        catch (Win32Exception error) { child.Dispose(); MessageBox.Show(error.Message, "Diagnostic GPU"); return; }
+        gpuProbe = child;
+        gpuTest.Enabled = false;
+        child.BeginOutputReadLine();
+        child.BeginErrorReadLine();
+    }
+
+    private void StopGpu()
+    {
+        if (gpuProbe == null) return;
+        if (!gpuProbe.HasExited) gpuProbe.Kill();
+        gpuProbe.WaitForExit();
+        gpuProbe.Dispose();
+        gpuProbe = null;
+        gpuTest.Enabled = true;
     }
 
     private void StartCpu()
@@ -252,6 +376,7 @@ internal sealed class Tray : ApplicationContext
 
     private void StopCloud()
     {
+        if (gpuSharing) StopGpuSession();
         if (cloud == null) return;
         cloud.StandardInput.Close();
         if (!cloud.WaitForExit(2000)) cloud.Kill();
@@ -337,6 +462,24 @@ internal sealed class Tray : ApplicationContext
 
     private void Update()
     {
+        if (gpuSession != null)
+        {
+            if (gpuSession.HasExited)
+            {
+                StopGpuSession();
+                gpuStatus.Text = "Arrêt · " + gpuMessage;
+                icon.ShowBalloonTip(6000, "Simulation GPU", gpuMessage, ToolTipIcon.Warning);
+            }
+            else gpuStatus.Text = gpuMessage;
+        }
+        if (gpuProbe != null && (gpuProbe.HasExited || DateTime.Now - gpuProbe.StartTime > TimeSpan.FromSeconds(75)))
+        {
+            bool timedOut = !gpuProbe.HasExited;
+            bool ok = !timedOut && gpuProbe.ExitCode == 0;
+            StopGpu();
+            MessageBox.Show(timedOut ? "Délai dépassé." : gpuOutput.ToString(),
+                ok ? "Diagnostic GPU terminé" : "Diagnostic GPU interrompu");
+        }
         if (cpuWorker != null)
         {
             if (cpuWorker.HasExited)
@@ -381,6 +524,8 @@ internal sealed class Tray : ApplicationContext
         if (disposing)
         {
             timer.Dispose();
+            StopGpuSession();
+            StopGpu();
             StopCpu();
             StopCloud();
             icon.Visible = false;

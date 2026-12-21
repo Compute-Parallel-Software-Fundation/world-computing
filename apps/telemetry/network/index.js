@@ -1,5 +1,5 @@
 const { createHash } = require("node:crypto");
-const { aggregate, valid } = require("../metrics");
+const { aggregate, valid, validProbe, validSession } = require("../metrics");
 const { storage } = require("../beta/coordinator");
 const directory = require("../beta/directory");
 
@@ -67,10 +67,8 @@ module.exports = async function network(context, req) {
 		if (req.method === "POST" && (!token || !/^[a-f0-9]{64}$/.test(token)))
 			return reply(401, { error: "agent" });
 		const { agents, readings } = registry();
-		const devices = await directory.machines(
-			storage(process.env.OCN_BETA_SAS),
-			agents,
-		);
+		const table = storage(process.env.OCN_BETA_SAS);
+		const devices = await directory.machines(table, agents);
 		if (req.method === "POST") {
 			const digest = createHash("sha256").update(token).digest("hex");
 			const row = directory.machineId(digest);
@@ -78,6 +76,31 @@ module.exports = async function network(context, req) {
 			if (!device) return reply(401, { error: "pending" });
 			if (device.revoked) return reply(403, { error: "revoked" });
 			if (device.suspended) return reply(403, { error: "suspended" });
+			if (req.body?.gpuSession !== undefined) {
+				const session = req.body.gpuSession;
+				if (Object.keys(req.body).length !== 1 || !validSession(session))
+					return reply(422, { error: "session" });
+				await table.upsertEntity(
+					{
+						partitionKey: "gpuSession",
+						rowKey: row,
+						seen: Date.now(),
+						...session,
+					},
+					"Replace",
+				);
+				return reply(200, { accepted: true });
+			}
+			if (req.body?.gpuProbe !== undefined) {
+				const probe = req.body.gpuProbe;
+				if (Object.keys(req.body).length !== 1 || !validProbe(probe))
+					return reply(422, { error: "diagnostic" });
+				await table.upsertEntity(
+					{ partitionKey: "gpuProbe", rowKey: row, seen: Date.now(), ...probe },
+					"Replace",
+				);
+				return reply(200, { accepted: true });
+			}
 			if (!valid(req.body)) return reply(422, { error: "mesures" });
 			const result = await fetch(
 				`${endpoint}(PartitionKey='live',RowKey='${row}')?${process.env.OCN_TABLE_SAS}`,

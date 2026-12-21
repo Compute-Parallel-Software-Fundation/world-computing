@@ -61,14 +61,63 @@ async function save(table, record, etag) {
 	}
 }
 
+function gpuPreview(device, cards, probe, session, fresh, busy, now) {
+	const card = cards.length === 1 ? cards[0] : null;
+	const active = session && session.seen <= now && now - session.seen < 45000;
+	const offered = active && card ? Math.min(card.free, session.offered) : 0;
+	const reason =
+		device.revoked || device.suspended || !device.etag
+			? "blocked"
+			: !fresh
+				? "offline"
+				: !card
+					? "unknown"
+					: !active
+						? "inactive"
+						: !session.offered
+							? "unavailable"
+							: !probe || now - probe.seen >= 86400000
+								? "diagnostic"
+								: offered < 1024
+									? "memory"
+									: card.load == null || card.temp == null || card.watts == null
+										? "unknown"
+										: busy ||
+												card.load >= 50 ||
+												card.temp >= 75 ||
+												card.watts >= 75
+											? "busy"
+											: "candidate";
+	return {
+		reason,
+		offered,
+		energy: active ? session.wh : null,
+		free: card?.free ?? null,
+		load: card?.load ?? null,
+		probe: probe
+			? {
+					cuda: probe.cuda,
+					vulkan: probe.vulkan,
+					ms: probe.ms,
+					watts: probe.watts,
+					joules: probe.joules,
+					seen: probe.seen,
+				}
+			: null,
+	};
+}
+
 async function overview(table, identity, network, now, paused) {
-	const [profiles, tasks, readings, access, presence] = await Promise.all([
-		partition(table, "member"),
-		partition(table, "diagnostic"),
-		network.readings(),
-		partition(table, "access"),
-		partition(table, "cpuPresence"),
-	]);
+	const [profiles, tasks, readings, access, presence, probes, sessions] =
+		await Promise.all([
+			partition(table, "member"),
+			partition(table, "diagnostic"),
+			network.readings(),
+			partition(table, "access"),
+			partition(table, "cpuPresence"),
+			partition(table, "gpuProbe"),
+			partition(table, "gpuSession"),
+		]);
 	const jobs = Array.from(tasks, ([owner, row]) => ({
 		owner,
 		...currentJob(row, now, true),
@@ -132,10 +181,36 @@ async function overview(table, identity, network, now, paused) {
 			state,
 			online: ["working", "ready", "online"].includes(state),
 			gpus: cards.length,
+			gpu: gpuPreview(
+				device,
+				cards,
+				probes.get(device.id),
+				sessions.get(device.id),
+				online,
+				assigned.has(device.id),
+				now,
+			),
 			vram: cards.reduce((total, card) => total + card.total, 0),
 		};
 	});
-	return { members, computers, jobs, updated: now };
+	// Planning only: no GPU command, lease or contribution permission exists.
+	const candidates = computers
+		.filter((pc) => pc.gpu.reason === "candidate")
+		.sort(
+			(a, b) =>
+				a.gpu.load - b.gpu.load ||
+				b.gpu.offered - a.gpu.offered ||
+				a.gpu.probe.ms - b.gpu.probe.ms ||
+				a.id.localeCompare(b.id),
+		);
+	const gpuPlan =
+		!paused && candidates.length
+			? Array.from(
+					{ length: 4 },
+					(_, i) => candidates[i % candidates.length].id,
+				)
+			: [];
+	return { members, computers, jobs, updated: now, gpuPlan };
 }
 
 async function manage(table, identity, command, network, now) {

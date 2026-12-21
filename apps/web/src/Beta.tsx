@@ -336,7 +336,7 @@ export default function Beta() {
 				/>
 			)}
 			<p>
-				Bêta 0.8.1 · compter les nombres premiers jusqu’à 1 000 000 en quatre
+				Bêta 0.10.0 · compter les nombres premiers jusqu’à 1 000 000 en quatre
 				lots sur les PC volontaires. Aucun texte, document ou GPU. Le calcul et
 				la simulation partagent le quota. Sans PC actif, la tâche expire après
 				120 s.
@@ -353,9 +353,14 @@ export default function Beta() {
 					{status.remaining}/{status.quota} restants aujourd’hui (UTC).
 				</p>
 			)}
-			{status?.roles.includes("OCN.Contributor") && (
+			{status && (
 				<p>
-					Contribution GPU fermée : moteur isolé et revue indépendante requis.
+					GPU public désactivé. Le menu Windows « Diagnostic GPU local » teste
+					CUDA et détecte Vulkan. L’envoi du bilan à l’administration est
+					facultatif. Pour participer à la simulation, ouvrez « Disponibilité
+					GPU » dans le menu Windows et choisissez vos horaires et seuils. La
+					simulation nécessite une session partagée et un diagnostic partagé de
+					moins de 24 h.
 				</p>
 			)}
 			<div className="tools">

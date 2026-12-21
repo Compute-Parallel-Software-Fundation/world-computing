@@ -42,6 +42,9 @@ def sources(output: Path) -> None:
         "apps/telemetry/cpu/function.json",
         "docs/*.md",
         "scripts/portal.py",
+        "scripts/gpu_lab.py",
+        "scripts/test_gpu_lab.py",
+        "scripts/run_gpu_lab.sh",
         "scripts/windows/*.py",
         "scripts/windows/*.cmd",
         "scripts/windows/*.iss",
@@ -193,7 +196,11 @@ def build(release: bool, vercel: bool = False, coolify: bool = False) -> None:
         raise ValueError("Créer la version Pages dans un dossier de sortie neuf")
     archive = assets / "OpenCompute-source.zip"
     sources(archive)
-    (assets / "SHA256SUMS").write_text(f"{digest}  {CLIENT.name}\n", encoding="ascii")
+    with archive.open("rb") as stream:
+        source_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    (assets / "SHA256SUMS").write_text(
+        f"{digest}  {CLIENT.name}\n{source_digest}  {archive.name}\n", encoding="ascii"
+    )
     for name in ("portal.css", "portal.js"):
         shutil.copyfile(SOURCE / name, site / name)
     for src, dst in (

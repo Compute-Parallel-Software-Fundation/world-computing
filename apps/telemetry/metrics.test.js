@@ -1,6 +1,19 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { valid, aggregate } = require("./metrics");
+const { valid, aggregate, validProbe } = require("./metrics");
+const probe = { cuda: 1, vulkan: 2, ms: 3.5, watts: 20, joules: 15 };
+test("GPU reports accept only bounded numerical diagnostics", () => {
+	assert.ok(validProbe(probe));
+	for (const fields of [
+		{ ms: 0 },
+		{ watts: 76 },
+		{ vulkan: 1.5 },
+		{ cuda: 0 },
+		{ joules: -1 },
+		{ name: "private" },
+	])
+		assert.ok(!validProbe({ ...probe, ...fields }));
+});
 const { createHash, randomBytes } = require("node:crypto");
 const network = require("./network");
 const directory = require("./beta/directory");
@@ -14,6 +27,12 @@ const report = {
 	speed: 10,
 };
 test("an invitation permits telemetry only and can be revoked", async (t) => {
+	const { TableClient } = require("@azure/data-tables");
+	const writes = t.mock.method(
+		TableClient.prototype,
+		"upsertEntity",
+		async () => ({}),
+	);
 	const machines = directory.machines;
 	const policies = [];
 	t.mock.method(directory, "machines", (_, agents) =>
@@ -64,6 +83,40 @@ test("an invitation permits telemetry only and can be revoked", async (t) => {
 	assert.equal(storage.mock.callCount(), 0);
 	await network(context, { method: "POST", headers, body: report });
 	assert.equal(context.res.status, 200);
+	await network(context, {
+		method: "POST",
+		headers,
+		body: { gpuProbe: probe },
+	});
+	assert.equal(context.res.status, 200);
+	assert.equal(writes.mock.calls[0].arguments[0].partitionKey, "gpuProbe");
+	const session = { offered: 2048, wh: 4.5 };
+	await network(context, {
+		method: "POST",
+		headers,
+		body: { gpuSession: session },
+	});
+	assert.equal(context.res.status, 200);
+	assert.equal(writes.mock.calls[1].arguments[0].partitionKey, "gpuSession");
+	for (const fields of [
+		{ cents: 25 },
+		{ wh: -1 },
+		{ offered: 512 },
+		{ offered: true },
+	]) {
+		await network(context, {
+			method: "POST",
+			headers,
+			body: { gpuSession: { ...session, ...fields } },
+		});
+		assert.equal(context.res.status, 422);
+	}
+	await network(context, {
+		method: "POST",
+		headers,
+		body: { gpuProbe: probe, prompt: "private" },
+	});
+	assert.equal(context.res.status, 422);
 	process.env.OCN_AGENTS = "[]";
 	await network(context, { method: "POST", headers, body: report });
 	assert.equal(context.res.status, 401);
@@ -80,7 +133,14 @@ test("an invitation permits telemetry only and can be revoked", async (t) => {
 		await network(context, { method: "POST", headers, body: report });
 		assert.equal(context.res.status, 403);
 		assert.deepEqual(context.res.body, { error });
+		await network(context, {
+			method: "POST",
+			headers,
+			body: { gpuProbe: probe },
+		});
+		assert.equal(context.res.status, 403);
 	}
+	assert.equal(writes.mock.callCount(), 2);
 	assert.equal(storage.mock.callCount(), 1);
 });
 test("strictly numerical reports, without identifying fields", () => {

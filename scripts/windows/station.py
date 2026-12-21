@@ -108,17 +108,8 @@ def identity(folder: Path, name: str, host: str, *, renew: bool = False) -> None
     cert.write_bytes(signed.public_bytes(serialization.Encoding.PEM))
 
 
-def detect(root: Path, model: Path | None) -> tuple[Path, str] | None:
-    print(
-        f"{psutil.cpu_count()} processeurs logiques, {psutil.virtual_memory().total // 2**20} Mio RAM"
-    )
-    size = 0
-    if model is not None:
-        with model.open("rb") as stream:
-            if stream.read(4) != b"GGUF":
-                raise ValueError("Fichier GGUF attendu")
-        size = model.stat().st_size
-    devices: list[tuple[bool, bool, int, Path, str]] = []
+def accelerators(root: Path) -> list[tuple[str, str, int, Path]]:
+    devices: list[tuple[str, str, int, Path]] = []
     for backend in ("cuda", "vulkan"):
         server = root / backend / "llama-server.exe"
         try:
@@ -139,16 +130,26 @@ def detect(root: Path, model: Path | None) -> tuple[Path, str] | None:
             r"(CUDA\d+|Vulkan\d+): ([^\r\n]+) \(\d+ MiB, (\d+) MiB free\)",
             (result.stdout + result.stderr).decode(errors="replace"),
         ):
-            print(f"{device} : {name}, {free} Mio libres")
-            devices.append(
-                (
-                    int(free) * 2**20 >= size,
-                    backend == "cuda",
-                    int(free),
-                    server,
-                    device,
-                )
-            )
+            devices.append((device, name, int(free), server))
+    return devices
+
+
+def detect(root: Path, model: Path | None) -> tuple[Path, str] | None:
+    print(
+        f"{psutil.cpu_count()} processeurs logiques, {psutil.virtual_memory().total // 2**20} Mio RAM"
+    )
+    size = 0
+    if model is not None:
+        with model.open("rb") as stream:
+            if stream.read(4) != b"GGUF":
+                raise ValueError("Fichier GGUF attendu")
+        size = model.stat().st_size
+    devices = []
+    for device, name, free, server in accelerators(root):
+        print(f"{device} : {name}, {free} Mio libres")
+        devices.append(
+            (free * 2**20 >= size, device.startswith("CUDA"), free, server, device)
+        )
     if model is None:
         print("Sonde seule : aucun modèle chargé")
         return None

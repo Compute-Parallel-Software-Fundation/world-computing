@@ -106,7 +106,72 @@ les parcours d'inscription, de connexion et d'administration sont suspendus.
 Les instructions de création de compte et d'association ci-dessous décrivent
 le parcours antérieur, pas une option disponible sur la vitrine.
 
-### Bêta Entra 0.8.1 : calcul distribué CPU et supervision (client Windows 0.8.0)
+### Laboratoire privé 0.10.0 (en préparation, hors portail)
+
+`python -I scripts/gpu_lab.py --simulate` lance deux processus CPU sans réseau
+applicatif ni accès CUDA. Chacun produit les empreintes de deux blocs de 128
+lignes. Le coordinateur recalcule les quatre références FP32 en ordre colonne.
+Ce test ne certifie ni le matériel ni son isolation.
+
+Pour le test réel, après autorisation, utiliser deux VM Linux x86-64 T4 dédiées
+sans ports entrants, sans données utilisateur ni identité applicative. Prévoir
+Python 3.11+, `python3-psutil`, systemd, le pilote NVIDIA avec UVM déjà chargé,
+`/usr/bin/nvidia-smi` et CUDA 12 avec cuBLAS sous `/usr/local/cuda/lib64`.
+Copier uniquement `scripts/gpu_lab.py`, `scripts/windows/gpu_probe.py`,
+`apps/node-agent/agent.py` et `scripts/run_gpu_lab.sh` sous `/opt/ocn` en
+conservant les chemins (propriétaire root, lecture seule pour le processus, LF).
+
+1. Générer un identifiant neuf avec `python -c "import secrets; print(secrets.token_hex(16))"`.
+2. Via Azure Run Command, lancer simultanément sur chaque VM distincte
+   `sh /opt/ocn/scripts/run_gpu_lab.sh ID DEMI`, en remplaçant ID par cet
+   identifiant et DEMI par 0 sur la première, 1 sur la seconde. Ne pas contourner
+   le confinement en cas d'échec. Contrôler les deux codes de sortie, la
+   provenance Azure des réponses et le confinement effectif avant validation.
+3. Enregistrer uniquement les sorties JSON dans deux fichiers locaux et lancer
+   `python -I scripts/gpu_lab.py --verify vm0.json vm1.json --run ID`.
+   Les empreintes vérifient les valeurs attendues, pas l'identité de la VM,
+   l'exécution sur GPU ou l'authenticité des mesures. Ne pas accepter de
+   rapports fournis par des tiers. Supprimer les ressources temporaires.
+
+Le lanceur demande un compte dynamique, un réseau privé sans interface externe,
+un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
+Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
+l'isolation entre VM. Le calcul GPU public reste désactivé.
+
+### Bêta Entra et client Windows 0.10.0 : disponibilité GPU simulée
+
+Dans la zone de notification, **Disponibilité GPU → Configurer et démarrer**
+ouvre les réglages pour cette session seulement. Par défaut : 22 h à 7 h locales,
+5 minutes sans saisie, 4 Gio laissés au propriétaire, au moins 1 Gio proposé,
+charge sous 50 %, température sous 70 °C et puissance sous 60 W. Le poste
+réévalue son offre environ toutes les 20 s. Aucune mémoire n’est allouée,
+aucun réglage pilote ni calcul privé n’est modifié.
+
+**Historique énergétique local** présente les Wh horaires des dernières 24 h
+mesurées, y compris hors plage, pendant les sessions. La puissance de toute
+la carte est intégrée entre mesures espacées de 45 s au plus. Le coût affiché
+pendant la session applique le tarif choisi (0,25 €/kWh par défaut) au total.
+Les données plus anciennes sont purgées au prochain relevé ou à la consultation.
+Cocher le partage Azure, désactivé par défaut, transmet uniquement l’offre en Mio
+(0 en pause) et les Wh cumulés sur 24 h à l’administration via la sonde approuvée.
+Le dernier relevé est conservé et ignoré après 45 s. Arrêter depuis le même menu.
+
+Le menu Windows **Diagnostic GPU local** lance, après confirmation, la détection
+CUDA/Vulkan et un produit de matrices FP32 de 512 × 512 en quatre lots de
+128 lignes. CUDA seul exécute ce test. Le client vérifie chaque élément.
+Il faut une seule carte NVIDIA mesurable, au moins 1 Gio libre et, aux points
+de contrôle, une charge sous 50 %, moins de 75 °C et moins de 75 W.
+Ces seuils interrompent le test, sans plafonner les pics ni modifier le pilote.
+Le temps synchronisé inclut les appels CUDA. Les joules sont estimés par
+intégration de la puissance de la carte entière, pauses et autres usages inclus.
+
+Une seconde confirmation facultative envoie le bilan numérique du test réussi
+à l’administration Azure. Sans cet accord, le test reste local. Le plan GPU
+dans **Ordinateurs** répartit quatre lots fictifs sur les PC rattachés avec
+diagnostic récent (24 h), session partagée disponible (45 s) et mesures
+matérielles volontaires fraîches (60 s).
+Les comptes de périphériques CUDA et Vulkan peuvent décrire la même carte.
+**Aucune tâche GPU distante** : seuls les lots CPU ci-dessous sont distribués.
 
 1. L’administrateur rattache ou approuve la machine, puis choisit **Administration
    → Ordinateurs → Autoriser le CPU**. Par défaut, tous les PC sont exclus.

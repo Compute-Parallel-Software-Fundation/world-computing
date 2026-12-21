@@ -37,7 +37,33 @@ const duration = (ms: number | null) =>
 	ms == null
 		? "—"
 		: `${(ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 3 })} s`;
+const gpuReasons = {
+	blocked: "Accès bloqué ou PC non rattaché",
+	offline: "Mesures périmées ou absentes",
+	unknown: "Carte unique ou mesures requises",
+	diagnostic: "Diagnostic CUDA de moins de 24 h requis",
+	inactive: "Aucune session partagée récente",
+	unavailable: "Indisponible selon les réglages du poste",
+	memory: "VRAM libre insuffisante",
+	busy: "Charge, température, puissance ou tâche en cours",
+	candidate: "Candidat pour la simulation",
+};
 type Computer = {
+	gpu: {
+		reason: keyof typeof gpuReasons;
+		free: number | null;
+		offered: number;
+		energy: number | null;
+		load: number | null;
+		probe: null | {
+			cuda: number;
+			vulkan: number;
+			ms: number;
+			watts: number;
+			joules: number;
+			seen: number;
+		};
+	};
 	state: keyof typeof presence;
 	id: string;
 	owner: string;
@@ -67,6 +93,7 @@ export function jobLabel(job: Job) {
 		: states[job.state];
 }
 export type Directory = {
+	gpuPlan: string[];
 	updated: number;
 	members: Member[];
 	computers: Computer[];
@@ -281,6 +308,19 @@ export function Admin({
 			)}
 			{tab === "Ordinateurs" && (
 				<>
+					<h3>Plan GPU · simulation uniquement</h3>
+					<p>
+						Calcul public GPU désactivé. Priorité à la charge la plus faible,
+						puis à la VRAM proposée et au temps du test CUDA. Aucun lot n’est
+						envoyé.
+					</p>
+					<div className="cpu-summary">
+						{data.gpuPlan.length
+							? data.gpuPlan
+									.map((id, i) => `Lot ${i + 1} · ${id.slice(0, 12)}`)
+									.join(" / ")
+							: "Aucun lot proposé : aucun candidat ou file suspendue."}
+					</div>
 					<h3>Approuver un contributeur</h3>
 					<p>
 						Vérifiez l’empreinte avec le propriétaire. Cette autorisation
@@ -366,6 +406,30 @@ export function Admin({
 										? `${pc.gpus} GPU · ${(pc.vram / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Gio VRAM · ${date(pc.last)}`
 										: "Aucun relevé"}
 								</p>
+								<p>
+									<strong>GPU · {gpuReasons[pc.gpu.reason]}</strong>
+									{pc.gpu.energy != null && (
+										<p>
+											{pc.gpu.offered} Mio proposés · carte entière sur 24 h
+											(périodes mesurées) : ≈ {pc.gpu.energy.toFixed(2)} Wh
+										</p>
+									)}
+								</p>
+								{pc.gpu.free != null && (
+									<p>
+										{pc.gpu.free} Mio libres · charge{" "}
+										{pc.gpu.load == null ? "inconnue" : `${pc.gpu.load} %`}
+									</p>
+								)}
+								{pc.gpu.probe && (
+									<p>
+										Diagnostic du {date(pc.gpu.probe.seen)} · CUDA :{" "}
+										{pc.gpu.probe.cuda} · Vulkan : {pc.gpu.probe.vulkan}{" "}
+										périphérique(s) détecté(s) · {pc.gpu.probe.ms.toFixed(2)} ms
+										· carte entière : {pc.gpu.probe.watts.toFixed(1)} W · ≈{" "}
+										{pc.gpu.probe.joules.toFixed(2)} J
+									</p>
+								)}
 							</div>
 							{!pc.revoked && (
 								<div className="tools">

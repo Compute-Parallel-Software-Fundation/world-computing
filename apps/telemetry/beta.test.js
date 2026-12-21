@@ -92,6 +92,80 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("GPU preview ranks fresh diagnostics only, never dispatches or exposes them to users", async () => {
+	const table = memory();
+	const rows = [];
+	const network = { agents: [], readings: async () => rows };
+	const now = 90000000;
+	for (const [id, load, free, age] of [
+		["a", 10, 2000, 1],
+		["b", 5, 1200, 1],
+		["c", 0, 5000, 86400000],
+		["d", 0, 100, 1],
+		["e", 60, 6000, 1],
+		["f", 5, 2200, 1],
+		["g", 0, 3000, 1],
+		["h", 0, 3000, 1],
+	]) {
+		await table.createEntity({
+			partitionKey: "access",
+			rowKey: `pc-${id}`,
+			owner: user.owner,
+			cpu: true,
+		});
+		await table.createEntity({
+			partitionKey: "gpuProbe",
+			rowKey: id,
+			seen: now - age,
+			ms: 1,
+			watts: 5,
+			cuda: 1,
+			vulkan: 2,
+			joules: 2,
+		});
+		if (id !== "g")
+			await table.createEntity({
+				partitionKey: "gpuSession",
+				rowKey: id,
+				seen: now,
+				offered: id === "h" ? 0 : 2048,
+				wh: 3.5,
+			});
+		rows.push({
+			PartitionKey: "live",
+			RowKey: id,
+			Timestamp: new Date(now).toISOString(),
+			report: JSON.stringify({
+				cards: [{ total: 8000, free, load, temp: 40, watts: 12 }],
+			}),
+		});
+	}
+	const view = async (time) =>
+		(await handle(table, admin, { action: "status" }, network, time)).body
+			.admin;
+	assert.deepEqual((await view(now)).gpuPlan, ["f", "b", "a", "f"]);
+	assert.equal(
+		(await view(now)).computers.find((pc) => pc.id === "f").gpu.energy,
+		3.5,
+	);
+	assert.deepEqual((await view(now + 45000)).gpuPlan, []);
+	assert.deepEqual((await view(now + 60000)).gpuPlan, []);
+	assert.equal(
+		(await handle(table, user, { action: "status" }, network, now)).body.admin,
+		undefined,
+	);
+	assert.equal(
+		(await handle(table, user, { action: "gpu" }, network, now)).status,
+		400,
+	);
+	assert.equal(
+		(await work(table, { id: "a", cpu: true }, { action: "claim" }, now)).body
+			.state,
+		"idle",
+	);
+	await coordinate(table, admin, { action: "pause" }, now);
+	assert.deepEqual((await view(now)).gpuPlan, []);
+});
 test("only admins see member profiles and jobs; quota changes preserve usage", async () => {
 	const table = memory();
 	const network = { agents: [], readings: async () => [] };

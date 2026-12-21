@@ -2,6 +2,23 @@ const number = (v, max) => Number.isFinite(v) && v >= 0 && v <= max;
 const integer = (v, max) => Number.isInteger(v) && number(v, max);
 const optional = (v, max) => v === null || number(v, max);
 
+exports.validSession = (s) =>
+	!!s &&
+	Object.keys(s).length === 2 &&
+	integer(s.offered, 1048576) &&
+	(s.offered === 0 || s.offered >= 1024) &&
+	number(s.wh, 120000);
+
+exports.validProbe = (p) =>
+	!!p &&
+	Object.keys(p).length === 5 &&
+	p.cuda === 1 &&
+	integer(p.vulkan, 32) &&
+	number(p.ms, 10000) &&
+	p.ms > 0 &&
+	number(p.watts, 75) &&
+	number(p.joules, 1500);
+
 exports.valid = (r) =>
 	!!r &&
 	Object.keys(r).length === 7 &&

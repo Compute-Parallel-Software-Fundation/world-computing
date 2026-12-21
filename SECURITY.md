@@ -2,6 +2,21 @@
 
 ## Conditions de sortie de la bêta
 
+En 0.10.0, une session volontaire peut déclarer la VRAM proposée et les Wh
+mesurés sur 24 h. La partition privée `gpuSession` conserve le dernier couple
+par PC avec l’heure serveur. Sans offre de moins de 45 s, aucun lot simulé.
+L’offre peut indiquer indirectement une période d’activité. Horaires, tarif
+et temps d’inactivité ne sont pas transmis. Aucun consentement n’est reconduit.
+Les seuils ne pilotent ni le matériel ni le diagnostic ponctuel.
+
+Le diagnostic GPU Windows est un processus local ponctuel sous
+le compte utilisateur, sans isolation matérielle. Il ne reçoit ni commandes,
+ni matrices, ni modèle du réseau. Le partage facultatif utilise le canal de
+la sonde approuvée. La partition privée `gpuProbe` conserve le dernier bilan
+par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
+watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
+une prévisualisation administrative sans bail, autorisation ou exécution distante.
+
 La bêta Entra accepte une simulation et un seul calcul CPU prédéfini. Le
 programme Windows local ne reçoit qu’un indice de lot (0 à 3) et un identifiant
 temporaire. Il n’exécute ni contenu distant ni inférence. Il fonctionne sous

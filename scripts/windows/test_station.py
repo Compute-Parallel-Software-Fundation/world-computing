@@ -1,4 +1,6 @@
+import argparse
 import hashlib
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -8,6 +10,61 @@ from unittest.mock import patch
 import pytest
 from invitation import approve
 from station import Station, detect, identity
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_gpu_session_respects_idle_window_and_reserve() -> None:
+    from gpu_session import availability
+
+    policy = argparse.Namespace(start=22, end=7, idle=5, reserve=4, temp=70, power=60)
+    card = {"temperature_c": 45, "power_w": 12, "usage_percent": 10, "free_mib": 5120}
+    for hour in (22, 0, 6):
+        assert availability(card, hour, 300000, policy)[0] == 1024
+    for hour in (7, 21):
+        assert availability(card, hour, 300000, policy)[0] == 0
+    assert availability(card, 22, 299999, policy)[0] == 0
+    for patch_card in (
+        {"temperature_c": 70},
+        {"power_w": 60},
+        {"free_mib": 5119},
+        {"usage_percent": 50},
+        {"power_w": None},
+    ):
+        assert availability(card | patch_card, 22, 300000, policy)[0] == 0
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_energy_ignores_gaps_and_expires() -> None:
+    from gpu_session import record
+
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE TABLE energy(at REAL, wh REAL)")
+        assert record(db, 20, 30, (0, 10)) == pytest.approx(400 / 3600)
+        assert record(db, 80, 100, (20, 30)) == pytest.approx(400 / 3600)
+        assert record(db, 86420, None, None) == 0
+    finally:
+        db.close()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Diagnostic Windows")
+def test_gpu_limits_reject_unknown_or_busy_cards() -> None:
+    from gpu_probe import check_card
+
+    card = {"temperature_c": 45, "power_w": 12, "usage_percent": 10, "free_mib": 1024}
+    assert check_card([card]) == 12
+    for key, value in (
+        ("temperature_c", 75),
+        ("power_w", 75),
+        ("usage_percent", 50),
+        ("free_mib", 1023),
+    ):
+        with pytest.raises(RuntimeError):
+            check_card([{**card, key: value}])
+    with pytest.raises(RuntimeError):
+        check_card([{**card, "power_w": None}])
+    with pytest.raises(RuntimeError):
+        check_card([card, card])
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
