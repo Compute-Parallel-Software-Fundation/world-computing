@@ -31,7 +31,19 @@ par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
 watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
 une prévisualisation administrative sans bail, autorisation ou exécution distante.
 
-La bêta Entra accepte une simulation et un seul calcul CPU prédéfini. Le
+En 0.13.0, `POST /api/gpu` reçoit par HTTPS l’identité de la sonde, l’UUID
+de tâche puis le bail et une demi-matrice FP32 synthétique compressée.
+L’UUID ne suffit pas : autorisation GPU distincte par PC, consentement local
+par lot, pause, révocation, suspension et expiration s’appliquent. Le serveur
+vérifie chaque valeur et recompose les colonnes. La partition `diagnostic`
+conserve la dernière tâche par membre, y compris une éventuelle moitié
+incomplète jusqu’au remplacement de la tâche. Une fois la matrice complète,
+seuls le bilan, les métadonnées des lots et l’empreinte sont conservés.
+Le calcul fixe n’atteste ni l’usage d’un GPU ni l’indépendance des machines.
+Pas d’isolation matérielle ni de données privées. Le mode direct VPN + mTLS
+est distinct et ne se rabat pas sur le service Azure.
+
+Outre la matrice GPU, la bêta Entra accepte une simulation et un seul calcul CPU prédéfini. Le
 programme Windows local ne reçoit qu’un indice de lot (0 à 3) et un identifiant
 temporaire. Il n’exécute ni contenu distant ni inférence. Il fonctionne sous
 le compte Windows, sans sandbox : ne pas étendre ce mécanisme à du code ou

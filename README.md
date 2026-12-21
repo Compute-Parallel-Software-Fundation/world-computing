@@ -106,7 +106,12 @@ les parcours d'inscription, de connexion et d'administration sont suspendus.
 Les instructions de création de compte et d'association ci-dessous décrivent
 le parcours antérieur, pas une option disponible sur la vitrine.
 
-### Laboratoire privé 0.10.0 (en préparation, hors portail)
+### Laboratoire privé GPU (hors portail)
+
+Le [kit OpenCL à deux GPU](docs/gpu-pair.md) teste le produit matriciel sur
+Intel et NVIDIA en boucle locale ou sur deux PC de confiance via Tailscale
+et mTLS 1.3. Aucun modèle, fichier utilisateur ni code distant n’est pris en entrée.
+Le banc CUDA Linux ci-dessous reste indépendant.
 
 `python -I scripts/gpu_lab.py --simulate` lance deux processus CPU sans réseau
 applicatif ni accès CUDA. Chacun produit les empreintes de deux blocs de 128
@@ -137,6 +142,15 @@ Le lanceur demande un compte dynamique, un réseau privé sans interface externe
 un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
+
+### Version 0.13.0 : calcul GPU sans VPN par défaut
+
+Après accord de l’organisation, déployer `apps/telemetry/gpu` avec `cpu`,
+`network` et `beta`, puis utiliser le client Windows 0.13.0. La bêta Entra
+propose une matrice synthétique en deux moitiés, sur HTTPS sortant uniquement.
+L’administrateur doit autoriser le GPU de chaque PC, puis chaque participant
+doit accepter un lot localement. [Guide des deux modes](docs/gpu-pair.md).
+L’option VPN privé + mTLS reste indépendante, sans repli vers Azure.
 
 ### Version 0.12.0 : IA privée
 
@@ -197,7 +211,7 @@ dans **Ordinateurs** répartit quatre lots fictifs sur les PC rattachés avec
 diagnostic récent (24 h), session partagée disponible (45 s) et mesures
 matérielles volontaires fraîches (60 s).
 Les comptes de périphériques CUDA et Vulkan peuvent décrire la même carte.
-**Aucune tâche GPU distante** : seuls les lots CPU ci-dessous sont distribués.
+La simulation n’autorise jamais les tâches GPU HTTPS. Pour les lots CPU :
 
 1. L’administrateur rattache ou approuve la machine, puis choisit **Administration
    → Ordinateurs → Autoriser le CPU**. Par défaut, tous les PC sont exclus.

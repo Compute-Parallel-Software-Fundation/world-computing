@@ -1,0 +1,121 @@
+# OCN 0.13.0 — calcul GPU Windows
+
+## Par défaut : HTTPS sortant, sans VPN
+
+Attendre l’accord de l’organisation pour le calcul et les communications
+avec Azure. Le client Windows 0.13.0 et les fonctions correspondantes doivent
+être déployés. Le kit ZIP autonome antérieur ne propose que le mode privé.
+
+1. Sur chaque PC, vérifier le pilote OpenCL Intel ou NVIDIA. Inscrire le PC
+   dans l’observatoire. L’administrateur choisit **Ordinateurs → Autoriser
+   le GPU** pour chaque PC approuvé. Ni la télémétrie, ni le CPU, ni la
+   simulation de disponibilité ne donnent cette autorisation.
+2. Dans le portail membre Entra, choisir **Créer une tâche GPU · HTTPS**.
+   Communiquer l’identifiant de tâche aux deux participants. Le quota est
+   partagé avec le CPU et la simulation ; expiration après 120 secondes.
+3. Dans la barre des tâches, choisir **Calcul GPU distribué → HTTPS sans
+   VPN**, saisir l’identifiant, sélectionner la carte et autoriser une fois.
+   Chaque démarrage traite une moitié, dans l’ordre des réservations.
+   Répéter sur le second PC ou avec l’autre GPU du même PC. Un lot non
+   rendu sous 30 secondes peut être repris par un nouveau démarrage.
+4. Attendre **2/2**, 262 144 valeurs FP32 et l’empreinte indiquée en fin de
+   guide. Le nombre de PC compte les identités distinctes, pas les GPU.
+   En cas de perte de réponse, vérifier l’état avant de redémarrer.
+   Annuler dans le portail bloque les prochains échanges, sans interrompre
+   un noyau déjà lancé.
+
+Le client contacte uniquement `https://icy-mud-0a447fc03.3.azurestaticapps.net/api/gpu`
+pour ce calcul (TCP 443, TLS 1.3), sans port entrant. Azure reçoit l’identité
+du PC, le numéro de tâche, le bail et les valeurs synthétiques compressées.
+Ni modèle ni document. Le contrôle NVIDIA est ponctuel et il n’y a pas de
+contrôle thermique Intel. Les horaires de simulation ne limitent pas ce test.
+
+## Option privée : GPU Pair sur VPN + mTLS
+
+Ne pas créer de tâche Azure. Le mode direct nécessite un VPN Tailscale
+autorisé pour deux PC ; aucun VPN n’est installé automatiquement.
+Avec le client Windows 0.13.0, ouvrir PowerShell dans le répertoire
+d’installation, utiliser `$python = '.\python\python.exe'` à la place du
+Python du kit et passer directement à « Deux PC de confiance ».
+
+Le PC A calcule les lignes 0 à 255, B les lignes 256 à 511. A reçoit 512 Kio
+de valeurs FP32, recompose les colonnes et vérifie quatre empreintes contre
+une référence CPU. Matrices fixes 512 × 512. Ce test ne distribue pas de LLM,
+ne mutualise pas la VRAM et ne prouve pas le matériel utilisé par un tiers.
+
+## Préparation sur chaque PC avec le kit autonome
+
+Extraire le kit dans un dossier personnel, ouvrir PowerShell à sa racine.
+Utiliser Python 3.14 x64 et un pilote OpenCL Intel ou NVIDIA compatible.
+Les roues du kit Windows sont prévues pour cette version de Python.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --no-index --find-links .\wheels -r .\scripts\requirements-gpu-pair.txt
+```
+
+Depuis le dépôt sans roues, retirer `--no-index --find-links .\wheels`.
+Pour tester uniquement le PC équipé d’un GPU Intel et d’un GPU NVIDIA :
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\gpu_pair.py local
+```
+
+Ce mode crée des certificats temporaires et écoute seulement sur 127.0.0.1.
+Une carte compatible par fabricant est requise. Le test vérifie les seuils
+NVIDIA via nvidia-smi ; aucune mesure thermique équivalente côté Intel.
+Éviter les charges concurrentes. Aucun changement de pilote ou de limite matérielle.
+
+## Deux PC de confiance
+
+Connecter manuellement les deux clients Tailscale au même réseau privé.
+Limiter les règles Tailscale et le pare-feu de A à B vers A en TCP 9446
+sur l’interface Tailscale seulement. Ne pas ouvrir de port Internet. Si ces
+restrictions ne sont pas vérifiables, rester en mode local. Les autres ports
+OCN ne sont pas requis. Utiliser l’adresse **de A** sur les deux PC :
+
+```powershell
+$A = Read-Host 'IPv4 Tailscale de A'
+$certs = Join-Path $env:LOCALAPPDATA 'OCN-GPU-Pair'
+$python = '.\.venv\Scripts\python.exe'
+$lab = '.\scripts\gpu_pair.py'
+```
+
+Sur A uniquement :
+
+```powershell
+& $python $lab init-server --folder $certs --host $A
+Get-FileHash "$certs\server.crt"
+```
+
+Sur B uniquement :
+
+```powershell
+& $python $lab init-agent --folder $certs --host $A
+Get-FileHash "$certs\agent.crt"
+```
+
+Copier uniquement `server.crt` de A vers `$certs\server.crt` sur B, puis
+`agent.crt` de B vers `$certs\beta.crt` sur A. Comparer les deux copies avec
+`Get-FileHash` et les originaux par un canal fiable indépendant. Ne jamais
+transférer les `.key` ni réutiliser les certificats de production.
+Ces identités expirent après 30 jours. Pour remplacer une identité, utiliser
+un nouveau dossier et refaire l’appairage. Retirer `beta.crt` pour retirer l’accès.
+
+Sur A (adapter `--vendor` à la carte de chaque PC, `intel` ou `nvidia`) :
+
+```powershell
+& $python $lab serve --folder $certs --host $A --vendor nvidia
+```
+
+Dès le message d’attente de A, sous 60 secondes, sur B :
+
+```powershell
+& $python $lab join --folder $certs --host $A --vendor intel
+```
+
+Le serveur s’arrête après une tentative. En cas d’échec corriger la cause et
+relancer les deux commandes. Succès : TLSv1.3, 4/4 lots, 262 144 valeurs et
+SHA-256 `b1facd1e0de99fda6a6375283b7f529737f8ad7d8ff3a58dc15020accc0dc3b2`.
+Les temps de noyau excluent compilation et transferts. Le temps de l’échange
+exclut la préparation et la négociation TLS. Aucune publication Azure.

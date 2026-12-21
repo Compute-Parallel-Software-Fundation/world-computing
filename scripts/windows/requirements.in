@@ -2,3 +2,4 @@
 -r ../../apps/node-agent/requirements.txt
 pywin32
 cryptography
+-r ../requirements-gpu-pair.txt

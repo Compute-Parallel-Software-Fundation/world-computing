@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.12.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.13.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -25,7 +25,7 @@ internal sealed class Tray : ApplicationContext
     private ToolStripItem gpuToggle, gpuStatus;
     private volatile string gpuMessage;
     private bool gpuSharing;
-    private ToolStripItem gpuTest;
+    private ToolStripItem gpuTest, gpuWork;
     private readonly StringBuilder gpuOutput = new StringBuilder();
     private ToolStripItem cpuStatus, cpuToggle;
     private volatile string cpuMessage;
@@ -105,6 +105,14 @@ internal sealed class Tray : ApplicationContext
                 catch (Win32Exception error) { MessageBox.Show(error.Message, "Observatoire Azure"); }
             });
             gpuTest = menu.Items.Add("Diagnostic GPU local…", null, delegate { TestGpu(); });
+            var distributed = new ToolStripMenuItem("Calcul GPU distribué");
+            menu.Items.Add(distributed);
+            gpuWork = distributed.DropDownItems.Add("HTTPS sans VPN (par défaut)…", null, delegate { ContributeGpu(); });
+            distributed.DropDownItems.Add("VPN privé + mTLS · instructions…", null, delegate
+            {
+                try { Process.Start(Path.Combine(Root, "GPU-Pair.txt")); }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "Guide GPU privé"); }
+            });
             var gpu = new ToolStripMenuItem("Disponibilité GPU · simulation");
             menu.Items.Add(gpu);
             gpuStatus = gpu.DropDownItems.Add("Désactivée");
@@ -243,7 +251,35 @@ internal sealed class Tray : ApplicationContext
             "Test GPU ponctuel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         bool share = MessageBox.Show("Partager une seule fois avec l’administration Azure le nombre de périphériques CUDA/Vulkan, la durée, la puissance et l’énergie estimée ? Le dernier diagnostic reste associé à ce PC. Non = test local uniquement.",
             "Diagnostic GPU", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-        var child = new Process { StartInfo = CloudCommand(share ? "--share" : "", "gpu_probe.py") };
+        RunGpu(CloudCommand(share ? "--share" : "", "gpu_probe.py"));
+    }
+
+    private void ContributeGpu()
+    {
+        using (var dialog = new Form { Text = "Calcul GPU · HTTPS sortant", ClientSize = new Size(460, 200),
+            StartPosition = FormStartPosition.CenterScreen, FormBorderStyle = FormBorderStyle.FixedDialog })
+        {
+            var job = new TextBox { Left = 12, Top = 40, Width = 430 };
+            var vendor = new ComboBox { Left = 12, Top = 73, DropDownStyle = ComboBoxStyle.DropDownList };
+            vendor.Items.AddRange(new object[] { "NVIDIA", "Intel" });
+            vendor.SelectedIndex = 0;
+            var cancel = new Button { Text = "Annuler", Left = 350, Top = 160, Width = 90, DialogResult = DialogResult.Cancel };
+            dialog.Controls.AddRange(new Control[] {
+                new Label { Text = "Identifiant de la tâche GPU du portail OCN :", Left = 12, Top = 12, Width = 430 },
+                job, vendor,
+                new Label { Text = "Après accord de votre organisation : calculer une demi-matrice fixe et envoyer le résultat et l’identité du PC à Azure. Pas de contrôle thermique Intel.", Left = 12, Top = 105, Width = 435, Height = 52 },
+                new Button { Text = "Autoriser une fois", Left = 185, Top = 160, Width = 150, DialogResult = DialogResult.OK }, cancel });
+            dialog.CancelButton = cancel;
+            if (dialog.ShowDialog() != DialogResult.OK) return;
+            Guid id;
+            if (!Guid.TryParseExact(job.Text.Trim(), "D", out id)) { MessageBox.Show("Identifiant de tâche invalide."); return; }
+            RunGpu(CloudCommand("--confirm --job " + id + " --vendor " + (vendor.SelectedIndex == 0 ? "nvidia" : "intel"), "gpu_worker.py"));
+        }
+    }
+
+    private void RunGpu(ProcessStartInfo command)
+    {
+        var child = new Process { StartInfo = command };
         gpuOutput.Clear();
         DataReceivedEventHandler capture = delegate(object sender, DataReceivedEventArgs e)
         {
@@ -254,7 +290,7 @@ internal sealed class Tray : ApplicationContext
         try { child.Start(); }
         catch (Win32Exception error) { child.Dispose(); MessageBox.Show(error.Message, "Diagnostic GPU"); return; }
         gpuProbe = child;
-        gpuTest.Enabled = false;
+        gpuWork.Enabled = gpuTest.Enabled = false;
         child.BeginOutputReadLine();
         child.BeginErrorReadLine();
     }
@@ -266,7 +302,7 @@ internal sealed class Tray : ApplicationContext
         gpuProbe.WaitForExit();
         gpuProbe.Dispose();
         gpuProbe = null;
-        gpuTest.Enabled = true;
+        gpuWork.Enabled = gpuTest.Enabled = true;
     }
 
     private void StartCpu()
@@ -478,7 +514,7 @@ internal sealed class Tray : ApplicationContext
             bool ok = !timedOut && gpuProbe.ExitCode == 0;
             StopGpu();
             MessageBox.Show(timedOut ? "Délai dépassé." : gpuOutput.ToString(),
-                ok ? "Diagnostic GPU terminé" : "Diagnostic GPU interrompu");
+                ok ? "Opération GPU terminée" : "Opération GPU interrompue");
         }
         if (cpuWorker != null)
         {

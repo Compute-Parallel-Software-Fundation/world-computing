@@ -75,6 +75,7 @@ type Computer = {
 	online: boolean;
 	unlinked: boolean;
 	cpu: boolean;
+	gpuEnabled: boolean;
 	suspended: boolean;
 	revoked: boolean;
 	gpus: number;
@@ -87,12 +88,16 @@ export type Job = {
 	state: keyof typeof states;
 	expires: number;
 	cpu?: boolean;
+	gpu?: boolean;
+	digest?: string | null;
 	completed?: number;
 	workers?: number;
 	total?: number | null;
 	elapsedMs?: number | null;
 };
 export function jobLabel(job: Job) {
+	if (job.gpu)
+		return `GPU · ${states[job.state]} · ${job.completed}/2 moitiés · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} valeurs FP32` : ""}`;
 	return job.cpu
 		? `CPU · ${states[job.state]} · ${job.completed}/4 lots · ${job.workers} PC${job.total != null ? ` · ${job.total.toLocaleString("fr-FR")} nombres premiers` : ""}`
 		: states[job.state];
@@ -118,7 +123,7 @@ export type Change = { version: string } & (
 	| { operation: "member"; member: string; quota: number; suspended: boolean }
 	| { operation: "approve"; member: string; digest: string }
 	| { operation: "link" | "revoke"; id: string }
-	| { operation: "cpu"; id: string; enabled: boolean }
+	| { operation: "cpu" | "gpu"; id: string; enabled: boolean }
 );
 const date = (value: string | number) =>
 	new Date(value).toLocaleString("fr-FR");
@@ -316,9 +321,9 @@ export function Admin({
 				<>
 					<h3>Plan GPU · simulation uniquement</h3>
 					<p>
-						Calcul public GPU désactivé. Priorité à la charge la plus faible,
-						puis à la VRAM proposée et au temps du test CUDA. Aucun lot n’est
-						envoyé.
+						Indépendant des tâches GPU HTTPS. Priorité à la charge la plus
+						faible, puis à la VRAM proposée et au temps du test CUDA. Aucun lot
+						n’est envoyé.
 					</p>
 					<div className="cpu-summary">
 						{data.gpuPlan.length
@@ -330,8 +335,9 @@ export function Admin({
 					<h3>Approuver un contributeur</h3>
 					<p>
 						Vérifiez l’empreinte avec le propriétaire. Cette autorisation
-						concerne uniquement la télémétrie. Le calcul CPU nécessite une
-						autorisation distincte et un démarrage manuel sur le PC.
+						concerne uniquement la télémétrie. Chaque calcul CPU ou GPU
+						nécessite une autorisation distincte et un démarrage manuel sur le
+						PC.
 					</p>
 					<form
 						className="tools"
@@ -450,6 +456,34 @@ export function Admin({
 									{!pc.unlinked && (
 										<button
 											type="button"
+											disabled={busy || (pc.suspended && !pc.gpuEnabled)}
+											onClick={() => {
+												if (
+													window.confirm(
+														`${pc.gpuEnabled ? "Retirer" : "Accorder"} l’autorisation GPU HTTPS du PC ${pc.id.slice(0, 12)} ?`,
+													)
+												)
+													void update(
+														{
+															operation: "gpu",
+															id: pc.id,
+															version: pc.version,
+															enabled: !pc.gpuEnabled,
+														},
+														pc.gpuEnabled
+															? "GPU interdit."
+															: "GPU autorisé. Accord local requis par lot.",
+													);
+											}}
+										>
+											{pc.gpuEnabled
+												? "Retirer l’autorisation GPU"
+												: "Autoriser le GPU"}
+										</button>
+									)}
+									{!pc.unlinked && (
+										<button
+											type="button"
 											disabled={busy || (pc.suspended && !pc.cpu)}
 											onClick={() => {
 												if (
@@ -544,9 +578,11 @@ export function Admin({
 										<progress
 											aria-label="Lots vérifiés"
 											value={job.completed}
-											max={4}
+											max={job.parts.length}
 										/>
-										<strong>{(job.completed ?? 0) * 25} %</strong>
+										<strong>
+											{((job.completed ?? 0) * 100) / job.parts.length} %
+										</strong>
 									</div>
 									<div className="cpu-table">
 										<table>
@@ -556,13 +592,17 @@ export function Admin({
 													<th>PC</th>
 													<th>État</th>
 													<th>Durée</th>
-													<th>Nombres premiers</th>
+													<th>
+														{job.gpu ? "Valeurs FP32" : "Nombres premiers"}
+													</th>
 												</tr>
 											</thead>
 											<tbody>
 												{job.parts.map((p) => (
 													<tr key={p.number}>
-														<th scope="row">{p.number}/4</th>
+														<th scope="row">
+															{p.number}/{job.gpu ? 2 : 4}
+														</th>
 														<td>{p.device?.slice(0, 12) ?? "—"}</td>
 														<td>
 															<span className="cpu-state" data-state={p.state}>

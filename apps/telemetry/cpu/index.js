@@ -44,7 +44,8 @@ async function work(table, device, command, now = Date.now()) {
 	});
 	const queue = [];
 	for await (const row of tasks) {
-		if (!row.parts || row.state !== "queued" || row.expires <= now) continue;
+		if (row.gpu || !row.parts || row.state !== "queued" || row.expires <= now)
+			continue;
 		const parts = JSON.parse(row.parts);
 		if (claim && parts.some((p) => p?.device === device.id && p.until > now))
 			return { status: 200, body: { state: "idle" } };
@@ -130,7 +131,7 @@ async function work(table, device, command, now = Date.now()) {
 	return claim ? { status: 200, body: { state: "idle" } } : { status: 409 };
 }
 
-module.exports = async function cpu(context, req) {
+async function agentRequest(context, req, handler, kind) {
 	const headers = {
 		"Cache-Control": "no-store",
 		"Content-Type": "application/json",
@@ -144,11 +145,15 @@ module.exports = async function cpu(context, req) {
 		const table = storage(process.env.OCN_BETA_SAS);
 		const devices = await machines(table, registry().agents);
 		const id = machineId(createHash("sha256").update(token).digest("hex"));
-		const result = await work(table, devices.get(id), req.body);
-		context.res = { ...result, headers, body: result.body ?? { error: "cpu" } };
+		const result = await handler(table, devices.get(id), req.body);
+		context.res = { ...result, headers, body: result.body ?? { error: kind } };
 	} catch {
-		context.log.error("Service CPU indisponible");
+		context.log.error(`Service ${kind.toUpperCase()} indisponible`);
 		context.res = { status: 503, headers, body: { error: "service" } };
 	}
+}
+module.exports = async function cpu(context, req) {
+	return agentRequest(context, req, work, "cpu");
 };
+module.exports.agentRequest = agentRequest;
 module.exports.work = work;

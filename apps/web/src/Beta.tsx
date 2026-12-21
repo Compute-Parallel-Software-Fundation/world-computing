@@ -200,8 +200,10 @@ export default function Beta({
 			});
 	}, []);
 	const active =
-		(status?.job?.state === "queued" && status.job.cpu) ||
-		status?.admin?.jobs.some((job) => job.cpu && job.state === "queued");
+		(status?.job?.state === "queued" && (status.job.cpu || status.job.gpu)) ||
+		status?.admin?.jobs.some(
+			(job) => (job.cpu || job.gpu) && job.state === "queued",
+		);
 	const interval = active ? 3000 : status ? 15000 : 0;
 	useEffect(() => {
 		if (!interval || busy || !account) return;
@@ -336,7 +338,7 @@ export default function Beta({
 			<h2>
 				{status?.roles.includes("OCN.Admin")
 					? "Administration du coordinateur"
-					: "Calcul distribué CPU"}
+					: "Calcul distribué CPU et GPU"}
 			</h2>
 			{error && <p role="alert">{error}</p>}
 			{syncError && <p role="alert">{syncError}</p>}
@@ -377,10 +379,9 @@ export default function Beta({
 				/>
 			)}
 			<p>
-				Bêta 0.12.0 · compter les nombres premiers jusqu’à 1 000 000 en quatre
-				lots sur les PC volontaires. Aucun texte, document ou GPU. Le calcul et
-				la simulation partagent le quota. Sans PC actif, la tâche expire après
-				120 s.
+				Bêta 0.13.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
+				GPU. Aucun texte ni document. Le calcul et la simulation partagent le
+				quota. Sans PC actif, la tâche expire après 120 s.
 			</p>
 			{status && (
 				<p>
@@ -403,12 +404,31 @@ export default function Beta({
 			)}
 			{status && (
 				<p>
-					GPU public désactivé. Le menu Windows « Diagnostic GPU local » teste
-					CUDA et détecte Vulkan. L’envoi du bilan à l’administration est
-					facultatif. Pour participer à la simulation, ouvrez « Disponibilité
-					GPU » dans le menu Windows et choisissez vos horaires et seuils. La
-					simulation nécessite une session partagée et un diagnostic partagé de
-					moins de 24 h.
+					GPU : HTTPS sortant sans VPN par défaut. Après accord de votre
+					organisation, créez une tâche puis saisissez son identifiant dans «
+					Calcul GPU » sur deux PC autorisés, ou deux fois sur un PC avec deux
+					GPU. Pour le VPN privé + mTLS, utilisez GPU Pair sans créer de tâche
+					Azure.
+				</p>
+			)}
+			{status?.job?.gpu && (
+				<p style={{ overflowWrap: "anywhere" }}>
+					Tâche GPU : <code>{status.job.id}</code>
+					{status.job.digest && (
+						<>
+							{" "}
+							· SHA-256 : <code>{status.job.digest}</code>
+						</>
+					)}
+				</p>
+			)}
+			{status && (
+				<p>
+					Le menu Windows « Diagnostic GPU local » teste CUDA et détecte Vulkan.
+					L’envoi du bilan à l’administration est facultatif. Pour participer à
+					la simulation, ouvrez « Disponibilité GPU » dans le menu Windows et
+					choisissez vos horaires et seuils. La simulation nécessite une session
+					partagée et un diagnostic partagé de moins de 24 h.
 				</p>
 			)}
 			<div className="tools">
@@ -418,7 +438,7 @@ export default function Beta({
 				{status?.roles.includes("OCN.User") &&
 					(queued ? (
 						<>
-							{!status.job?.cpu && (
+							{!status.job?.cpu && !status.job?.gpu && (
 								<button
 									type="button"
 									disabled={busy || status.paused}
@@ -443,6 +463,13 @@ export default function Beta({
 								onClick={() => run("primes")}
 							>
 								Lancer le calcul CPU
+							</button>
+							<button
+								type="button"
+								disabled={busy || status.paused || !status.remaining}
+								onClick={() => run("matrix")}
+							>
+								Créer une tâche GPU · HTTPS
 							</button>
 							<button
 								type="button"

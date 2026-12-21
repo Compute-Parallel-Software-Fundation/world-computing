@@ -25,25 +25,28 @@ def count_primes(index: int) -> int:
     return sum(flags)
 
 
-def exchange(token: str, command: dict[str, object]) -> dict[str, object]:
+def exchange(
+    token: str, command: dict[str, object], *, gpu: bool = False
+) -> dict[str, object]:
+    kind = "GPU" if gpu else "CPU"
     connection = HTTPSConnection(SITE, timeout=10, context=telemetry_tls())
     try:
         connection.request(
             "POST",
-            "/api/cpu",
+            "/api/gpu" if gpu else "/api/cpu",
             json.dumps(command),
             {"Content-Type": "application/json", "X-OCN-Agent": token},
         )
         response = connection.getresponse()
         if response.status in (401, 403):
-            raise SystemExit("PC non autorisé pour le calcul CPU")
+            raise SystemExit(f"PC non autorisé pour le calcul {kind}")
         if response.status == 409:
             return {"state": "conflict"}
         if response.status != 200:
             raise HTTPException(f"HTTP {response.status}")
         reply = json.loads(response.read(1024))
         if not isinstance(reply, dict):
-            raise HTTPException("Réponse CPU invalide")
+            raise HTTPException(f"Réponse {kind} invalide")
         return reply
     finally:
         connection.close()

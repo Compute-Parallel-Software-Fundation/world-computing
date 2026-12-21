@@ -6,6 +6,8 @@ const { coordinate } = require("./beta/coordinator");
 const { handle, machines, machineId } = require("./beta/directory");
 const beta = require("./beta");
 const { work } = require("./cpu");
+const { work: gpu } = require("./gpu");
+const { deflateSync } = require("node:zlib");
 
 test("Entra: signed delegated v2 access token, audience, tenant, scope and role required", async () => {
 	const context = {};
@@ -92,6 +94,111 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("GPU: independent permission, fixed halves, verified assembly and CPU separation", async () => {
+	const table = memory();
+	const network = { agents: [], readings: async () => [] };
+	const id = "a".repeat(64);
+	await table.createEntity({
+		partitionKey: "access",
+		rowKey: `pc-${id}`,
+		owner: user.owner,
+		cpu: true,
+	});
+	const pc = async () => (await machines(table, [])).get(id);
+	const { job } = (await coordinate(table, user, { action: "matrix" }, 0)).body;
+	const claim = { action: "claim", job: job.id };
+	assert.equal((await work(table, await pc(), claim, 1)).body.state, "idle");
+	assert.equal((await gpu(table, await pc(), claim, 1)).status, 403);
+	const change = {
+		action: "admin",
+		operation: "gpu",
+		id,
+		version: (await pc()).etag,
+		enabled: true,
+	};
+	assert.equal((await handle(table, user, change, network, 1)).status, 403);
+	assert.equal((await handle(table, admin, change, network, 1)).status, 200);
+	assert.equal((await pc()).cpu, true);
+	assert.equal(
+		(await coordinate(table, user, { action: "simulate", id: job.id }, 1))
+			.status,
+		409,
+	);
+	const a = await pc();
+	const b = { ...a, id: "b".repeat(64) };
+	const first = (await gpu(table, a, claim, 2)).body;
+	const second = (await gpu(table, b, claim, 3)).body;
+	assert.deepEqual([first.index, second.index], [0, 1]);
+	function result(lease, start) {
+		const half = Buffer.alloc(524288);
+		for (let i = 0; i < 131072; i++)
+			half.writeFloatLE(
+				512 * (1 + ((start + (i % 256)) % 7)) * (1 + (Math.floor(i / 256) % 5)),
+				i * 4,
+			);
+		return {
+			action: "result",
+			job: job.id,
+			lease,
+			data: deflateSync(half).toString("base64"),
+		};
+	}
+	const left = result(first.lease, 0);
+	const right = result(second.lease, 256);
+	assert.equal((await gpu(table, b, left, 4)).status, 409);
+	assert.equal(
+		(await gpu(table, a, { ...left, data: right.data }, 4)).status,
+		422,
+	);
+	assert.equal((await gpu(table, b, right, 5)).body.completed, false);
+	assert.equal((await gpu(table, b, right, 6)).status, 409);
+	assert.equal((await gpu(table, a, left, 7)).body.completed, true);
+	const status = (await handle(table, user, { action: "status" }, network, 8))
+		.body;
+	assert.equal(status.job.total, 262144);
+	assert.equal(status.job.workers, 2);
+	assert.equal(
+		status.job.digest,
+		"b1facd1e0de99fda6a6375283b7f529737f8ad7d8ff3a58dc15020accc0dc3b2",
+	);
+	assert.equal(status.catalog.queued, 0);
+	assert.equal(status.remaining, 19);
+	assert.ok(!JSON.stringify(status).includes(left.data));
+});
+
+test("GPU: leases, pause, suspension, cancellation and late results", async () => {
+	const table = memory();
+	const device = { id: "pc", gpuEnabled: true };
+	const { job } = (await coordinate(table, user, { action: "matrix" }, 0)).body;
+	const claim = { action: "claim", job: job.id };
+	const { lease } = (await gpu(table, device, claim, 1)).body;
+	assert.equal(
+		(await gpu(table, { ...device, revoked: true }, claim, 2)).status,
+		403,
+	);
+	assert.equal(
+		(await gpu(table, { ...device, suspended: true }, claim, 2)).status,
+		403,
+	);
+	await coordinate(table, admin, { action: "pause" }, 3);
+	assert.equal((await gpu(table, device, claim, 4)).status, 503);
+	await coordinate(table, admin, { action: "resume" }, 5);
+	assert.equal(
+		(
+			await gpu(
+				table,
+				device,
+				{ ...claim, action: "result", lease, data: "" },
+				30001,
+			)
+		).status,
+		409,
+	);
+	assert.equal((await gpu(table, device, claim, 30002)).body.index, 0);
+	await coordinate(table, user, { action: "cancel", id: job.id }, 30003);
+	assert.equal((await gpu(table, device, claim, 30004)).status, 409);
+});
+
 test("CPU: FIFO across accounts, bounded claims, retries and private scores", async () => {
 	const table = memory();
 	const network = { agents: [], readings: async () => [] };

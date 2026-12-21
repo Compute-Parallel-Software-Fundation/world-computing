@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "0.12.0"
+#define Version "0.13.0"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
@@ -44,6 +44,10 @@ Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\scripts\windows\{#PG}\nat
 Source: "station.py"; DestDir: "{app}\scripts\windows"
 Source: "cloud_agent.py"; DestDir: "{app}\scripts\windows"
 Source: "cpu_worker.py"; DestDir: "{app}\scripts\windows"
+Source: "gpu_worker.py"; DestDir: "{app}\scripts\windows"
+Source: "..\gpu_pair.py"; DestDir: "{app}\scripts"
+Source: "..\gpu_lab.py"; DestDir: "{app}\scripts"
+Source: "..\..\docs\gpu-pair.md"; DestDir: "{app}"; DestName: "GPU-Pair.txt"
 Source: "gpu_probe.py"; DestDir: "{app}\scripts\windows"
 Source: "gpu_session.py"; DestDir: "{app}\scripts\windows"
 Source: "..\..\OpenCompute.exe"; DestDir: "{app}"; Flags: ignoreversion

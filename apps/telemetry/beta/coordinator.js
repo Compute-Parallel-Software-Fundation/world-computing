@@ -39,7 +39,9 @@ function currentJob(previous, now, includeParts = false) {
 		state: state === "queued" && expires <= now ? "expired" : state,
 		expires,
 		...(parts && {
-			cpu: true,
+			...(previous.gpu
+				? { gpu: true, digest: previous.digest ?? null }
+				: { cpu: true }),
 			completed: done.length,
 			elapsedMs:
 				finished == null ? null : Math.max(0, finished - (expires - 120000)),
@@ -86,7 +88,8 @@ async function coordinate(
 	const user = roles.includes("OCN.User");
 	const { action, id } = command ?? {};
 	const transition = action === "simulate" || action === "cancel";
-	const submit = action === "enqueue" || action === "primes";
+	const submit =
+		action === "enqueue" || action === "primes" || action === "matrix";
 	if (
 		!action ||
 		Object.keys(command).length !== (transition ? 2 : 1) ||
@@ -123,7 +126,7 @@ async function coordinate(
 	if (transition) {
 		if (job?.id !== id) return { status: 404 };
 		if (job.state !== "queued") return { status: 409 };
-		if (job.cpu && action === "simulate") return { status: 409 };
+		if ((job.cpu || job.gpu) && action === "simulate") return { status: 409 };
 		// The simulator consumes only a fixed diagnostic, never a prompt or a model.
 		job.state = action === "cancel" ? "cancelled" : "simulated";
 	}
@@ -137,9 +140,15 @@ async function coordinate(
 			state: job.state,
 			expires: job.expires,
 		};
-		if (action === "primes")
+		if (action === "matrix") {
+			row.gpu = true;
+			row.parts = JSON.stringify([null, null]);
+		} else if (action === "primes")
 			row.parts = JSON.stringify([null, null, null, null]);
-		else if (transition && previous.parts) row.parts = previous.parts;
+		else if (transition && previous.parts) {
+			if (previous.gpu) row.gpu = true;
+			row.parts = previous.parts;
+		}
 		job = currentJob(row, now);
 		try {
 			if (!previous) await table.createEntity(row);

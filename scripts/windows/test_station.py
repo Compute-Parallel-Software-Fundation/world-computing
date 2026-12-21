@@ -13,6 +13,38 @@ from station import Station, detect, identity
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
+def test_gpu_worker_one_explicit_half() -> None:
+    import base64
+    import zlib
+    from uuid import uuid4
+
+    import gpu_worker
+
+    job, lease = uuid4(), str(uuid4())
+    claim = {"state": "work", "index": 1, "lease": lease}
+    result = {"state": "accepted", "completed": True}
+    block = bytes(524288)
+    with (
+        patch("gpu_worker.exchange", side_effect=[claim, result]) as send,
+        patch("gpu_worker.prepare", return_value=lambda: block) as prepare,
+    ):
+        gpu_worker.contribute("fixture", job, "intel")
+        prepare.assert_called_once_with("intel", 1)
+        assert send.call_count == 2
+        assert all(call.kwargs["gpu"] for call in send.call_args_list)
+        payload = send.call_args.args[1]
+        assert payload["job"] == str(job) and payload["lease"] == lease
+        assert zlib.decompress(base64.b64decode(payload["data"])) == block
+    with (
+        patch("gpu_worker.exchange", return_value={**claim, "index": True}),
+        patch("gpu_worker.prepare") as prepare,
+    ):
+        with pytest.raises(ValueError, match="Réservation"):
+            gpu_worker.contribute("fixture", job, "intel")
+        prepare.assert_not_called()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Session Windows")
 def test_gpu_session_respects_idle_window_and_reserve() -> None:
     from gpu_session import availability
 

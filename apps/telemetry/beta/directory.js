@@ -41,6 +41,7 @@ async function machines(table, configured, access = null) {
 			owner: row.owner,
 			revoked: row.revoked,
 			cpu: row.cpu === true,
+			gpuEnabled: row.gpuEnabled === true,
 			etag: row.etag,
 			legacy: row.legacy,
 		});
@@ -127,7 +128,8 @@ function cpuCatalog(devices, tasks, access, presence, now, paused) {
 		});
 	}
 	for (const row of tasks.values()) {
-		if (!row.parts || access.get(`user-${row.rowKey}`)?.suspended) continue;
+		if (row.gpu || !row.parts || access.get(`user-${row.rowKey}`)?.suspended)
+			continue;
 		const active = row.state === "queued" && row.expires > now;
 		if (active) queue.push(row);
 		for (const part of JSON.parse(row.parts)) {
@@ -254,7 +256,7 @@ async function overview(
 			? "revoked"
 			: device.suspended
 				? "suspended"
-				: device.cpu && assigned.has(device.id)
+				: (device.cpu || device.gpuEnabled) && assigned.has(device.id)
 					? "working"
 					: recent && !paused
 						? "ready"
@@ -267,6 +269,7 @@ async function overview(
 			owner: device.owner,
 			revoked: device.revoked,
 			cpu: device.cpu === true,
+			gpuEnabled: device.gpuEnabled === true,
 			suspended: device.suspended,
 			unlinked: device.legacy && !profiles.has(device.owner),
 			version: device.etag ?? "",
@@ -286,7 +289,7 @@ async function overview(
 			vram: cards.reduce((total, card) => total + card.total, 0),
 		};
 	});
-	// Planning only: no GPU command, lease or contribution permission exists.
+	// Availability simulation is independent of explicit GPU jobs.
 	const candidates = computers
 		.filter((pc) => pc.gpu.reason === "candidate")
 		.sort(
@@ -310,14 +313,14 @@ async function manage(table, identity, command, network, now) {
 	if (!identity.roles.includes("OCN.Admin")) return { status: 403 };
 	const { operation, member, id, version } = command;
 	if (typeof version !== "string") return { status: 400 };
-	if (operation === "revoke" || operation === "link" || operation === "cpu") {
+	if (["revoke", "link", "cpu", "gpu"].includes(operation)) {
 		const device = (await machines(table, network.agents)).get(id);
 		if (!device || device.revoked || version !== (device.etag ?? ""))
 			return { status: 409 };
 		if (operation === "link" && (!device.legacy || device.etag))
 			return { status: 409 };
 		if (
-			operation === "cpu" &&
+			(operation === "cpu" || operation === "gpu") &&
 			(typeof command.enabled !== "boolean" ||
 				!device.etag ||
 				(command.enabled && device.suspended))
@@ -331,7 +334,14 @@ async function manage(table, identity, command, network, now) {
 				legacy: !!device.legacy,
 				owner: operation === "link" ? identity.owner : device.owner,
 				revoked: operation === "revoke",
-				cpu: operation === "cpu" && command.enabled,
+				cpu:
+					operation === "gpu"
+						? device.cpu
+						: operation === "cpu" && command.enabled,
+				gpuEnabled:
+					operation === "cpu"
+						? device.gpuEnabled
+						: operation === "gpu" && command.enabled,
 			},
 			device.etag,
 		);
