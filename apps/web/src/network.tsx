@@ -1,6 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+	Declaration,
+	Observatory,
+	refreshStats,
+	type Capacities,
+	type Snapshot,
+} from "./observatory";
 
 const url = "https://xcskxczqvbpkureanrmc.supabase.co";
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -12,7 +19,7 @@ const roles = {
 	admin: "Administrateur",
 };
 type Profile = { nickname: string; role: keyof typeof roles };
-type Device = {
+type Device = Capacities & {
 	id: string;
 	label: string;
 	revoked: boolean;
@@ -27,7 +34,7 @@ const client =
 						devices: {
 							Row: Device & { owner_id: string };
 							Insert: Pick<Device, "id" | "label">;
-							Update: { label?: string; revoked?: true };
+							Update: { label?: string; revoked?: true } | Capacities;
 							Relationships: [];
 						};
 						profiles: {
@@ -38,12 +45,14 @@ const client =
 						};
 					};
 					Views: Record<never, never>;
-					Functions: Record<never, never>;
+					Functions: {
+						observatory: { Args: Record<never, never>; Returns: Snapshot };
+					};
 				};
 			}>(url, key, { auth: { flowType: "pkce", detectSessionInUrl: false } })
 		: null;
 
-type DatabaseClient = NonNullable<typeof client>;
+export type DatabaseClient = NonNullable<typeof client>;
 
 function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	const storageKey = `wcn:browser:${user}`;
@@ -52,7 +61,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [editing, setEditing] = useState<string>();
-	const fields = "id,label,revoked,created_at";
+	const fields = "id,label,revoked,created_at,country,cpu,gpu,ram,vram";
 	useEffect(() => {
 		let active = true;
 		try {
@@ -78,7 +87,11 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 		};
 	}, [db, user, storageKey]);
 
-	async function change(device?: Device, label?: string) {
+	async function change(
+		device?: Device,
+		label?: string,
+		declaration?: Capacities,
+	) {
 		if (!devices || busy) return;
 		setError("");
 		if (label !== undefined && Array.from(label).length < 2) {
@@ -92,13 +105,16 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 		if (device) {
 			if (
 				label === undefined &&
+				!declaration &&
 				!window.confirm(
 					`Révoquer définitivement l’association « ${device.label} » ?`,
 				)
 			)
 				return;
 			request = table
-				.update(label === undefined ? { revoked: true } : { label })
+				.update(
+					declaration ?? (label === undefined ? { revoked: true } : { label }),
+				)
 				.eq("owner_id", user)
 				.eq("id", device.id)
 				.eq("revoked", false);
@@ -135,6 +151,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 			return;
 		}
 		setEditing(undefined);
+		if (device && label === undefined) refreshStats();
 		setDevices(
 			device
 				? devices.map((d) => (d.id === data.id ? data : d))
@@ -219,6 +236,11 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 								>
 									Révoquer
 								</button>
+								<Declaration
+									value={device}
+									busy={busy}
+									save={(values) => change(device, undefined, values)}
+								/>
 							</>
 						))}
 				</div>
@@ -597,6 +619,15 @@ function Account({ db }: { db: DatabaseClient }) {
 }
 
 const container = document.getElementById("account");
+const metrics = document.getElementById("metrics");
+if (metrics)
+	createRoot(metrics).render(
+		client ? (
+			<Observatory db={client} />
+		) : (
+			<p role="alert">Configuration Supabase manquante.</p>
+		),
+	);
 if (container)
 	createRoot(container).render(
 		client ? (

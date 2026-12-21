@@ -6,6 +6,9 @@
 	display: block;
 	margin-top: 1rem;
 }
+#account select,
+#metrics select,
+#metrics button,
 #account button,
 #account input {
 	display: block;
@@ -18,6 +21,9 @@
 	border-radius: 6px;
 	background: var(--page);
 }
+#account summary,
+#metrics path,
+#metrics button,
 #account button:enabled {
 	cursor: pointer;
 }
@@ -42,4 +48,51 @@
 	margin-top: 1.5rem;
 	padding-top: 1rem;
 	overflow-wrap: anywhere;
+}
+#account details {
+	margin-top: 1rem;
+}
+#metrics path:hover {
+	fill: var(--ink);
+}
+#metrics svg {
+	display: block;
+	width: 100%;
+	margin: 1rem auto;
+}
+.totals,
+.panels,
+.daily {
+	display: grid;
+	gap: 1rem;
+	margin-top: 1rem;
+}
+.totals {
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+}
+.totals article {
+	padding: 1rem;
+}
+.totals strong {
+	display: block;
+	color: var(--mint);
+	font-size: 1.6rem;
+	overflow-wrap: anywhere;
+}
+.daily {
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	font-variant-numeric: tabular-nums;
+}
+.daily meter {
+	width: 100%;
+	min-width: 0;
+}
+.daily meter::-webkit-meter-optimum-value {
+	background: var(--mint);
+}
+@media (min-width: 800px) {
+	.panels {
+		grid-template-columns: 1.6fr 1fr;
+	}
 }

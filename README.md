@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.1.0 — édition publique
+### World Computing Network 2.2.0 — édition publique
 
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
@@ -30,6 +30,18 @@ Le propriétaire peut renommer ou révoquer ses associations. La révocation
 est définitive pour cette ligne ; une nouvelle inscription crée un nouvel UUID.
 Après effacement du stockage local, révoquer l’ancienne association manuellement.
 Cette version n’envoie aucune télémétrie et n’autorise aucun calcul.
+
+Après les deux migrations précédentes, exécuter une seule fois la
+[migration de l’observatoire](supabase/migrations/20261221233000_observatory.sql).
+Dans « Mes ordinateurs », chaque association non révoquée peut déclarer ses
+cœurs CPU, GPU, RAM et VRAM en Gio et, facultativement, son pays. Les totaux
+mondiaux sont publics dès le premier partage (valeurs individuelles alors
+déductibles). La carte publie uniquement le nombre d’appareils par pays
+à partir de trois propriétaires distincts. Le bilan sur sept jours UTC
+compte les déclarations encore actives par date de premier partage, sans
+recompter les modifications. Retrait ou révocation efface la déclaration.
+La fonction `observatory()` fournit les agrégats toutes les minutes à
+l’onglet visible, sans Edge Function, géolocalisation ni mesure de présence.
 
 1. Dans `apps\web\network\.env.local` (ignoré par Git), définir
    `VITE_SUPABASE_PUBLISHABLE_KEY` avec la clé **publishable** du projet.
