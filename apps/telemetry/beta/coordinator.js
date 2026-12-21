@@ -158,12 +158,7 @@ async function coordinate(
 				Array(action === "adaptive" ? 8 : 2).fill(null),
 			);
 			const prior = currentJob(previous, now);
-			if (
-				action === "adaptive" &&
-				prior?.gpu &&
-				prior.lots === 2 &&
-				prior.elapsedMs > 0
-			)
+			if (action === "adaptive" && prior?.gpu && prior.elapsedMs > 0)
 				row.baselineMs = prior.elapsedMs;
 		} else if (action === "primes")
 			row.parts = JSON.stringify([null, null, null, null]);

@@ -31,7 +31,12 @@ par PC (horodatage, nombres de périphériques CUDA/Vulkan, millisecondes,
 watts et joules). Ces déclarations ne prouvent pas le calcul. Le plan GPU est
 une prévisualisation administrative sans bail, autorisation ou exécution distante.
 
-En 0.14.0, l’option automatique limite le consentement à un UUID et 120 s,
+En 0.15.0, le client peut réserver jusqu’à quatre blocs à la fois (`reserve`).
+Chaque résultat reste lié à son propre bail et au PC. Le serveur vérifie le
+groupe entier avant écriture conditionnelle (`submit`). La comparaison locale
+n’utilise ni l’identité de la sonde ni le réseau.
+
+Depuis la 0.14.0, l’option automatique limite le consentement à un UUID et 120 s,
 avec huit blocs fixes. Elle transmet en plus le fabricant (Intel ou NVIDIA)
 et la durée du noyau en microsecondes à l’administration. Ces mesures sont
 déclaratives, sans valeur d’attestation. Le coût et l’énergie du test restent

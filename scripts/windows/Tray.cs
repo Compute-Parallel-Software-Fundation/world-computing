@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.14.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.15.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -25,7 +25,7 @@ internal sealed class Tray : ApplicationContext
     private ToolStripItem gpuToggle, gpuStatus;
     private volatile string gpuMessage;
     private bool gpuSharing;
-    private ToolStripItem gpuTest, gpuWork, gpuStop;
+    private ToolStripItem gpuTest, gpuWork, gpuStop, gpuBenchmark;
     private readonly StringBuilder gpuOutput = new StringBuilder();
     private ToolStripItem cpuStatus, cpuToggle;
     private volatile string cpuMessage;
@@ -108,6 +108,13 @@ internal sealed class Tray : ApplicationContext
             var distributed = new ToolStripMenuItem("Calcul GPU distribué");
             menu.Items.Add(distributed);
             gpuWork = distributed.DropDownItems.Add("HTTPS sans VPN (par défaut)…", null, delegate { ContributeGpu(); });
+            gpuBenchmark = distributed.DropDownItems.Add("Comparer les GPU en local…", null, delegate
+            {
+                if (MessageBox.Show("Comparer les GPU Intel et NVIDIA disponibles, seuls puis ensemble ? Six matrices fixes par mode. Sans envoi réseau ni contrôle thermique Intel.",
+                    "Comparaison locale", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                RunGpu(CloudCommand("--benchmark --confirm", "gpu_worker.py"));
+                gpuStop.Enabled = gpuProbe != null;
+            });
             gpuStop = distributed.DropDownItems.Add("Arrêter le calcul local", null, delegate { StopGpu(); });
             gpuStop.Enabled = false;
             distributed.DropDownItems.Add("VPN privé + mTLS · instructions…", null, delegate
@@ -295,7 +302,7 @@ internal sealed class Tray : ApplicationContext
         try { child.Start(); }
         catch (Win32Exception error) { child.Dispose(); MessageBox.Show(error.Message, "Diagnostic GPU"); return; }
         gpuProbe = child;
-        gpuWork.Enabled = gpuTest.Enabled = false;
+        gpuBenchmark.Enabled = gpuWork.Enabled = gpuTest.Enabled = false;
         child.BeginOutputReadLine();
         child.BeginErrorReadLine();
     }
@@ -308,7 +315,7 @@ internal sealed class Tray : ApplicationContext
         gpuProbe.Dispose();
         gpuProbe = null;
         gpuStop.Enabled = false;
-        gpuWork.Enabled = gpuTest.Enabled = true;
+        gpuBenchmark.Enabled = gpuWork.Enabled = gpuTest.Enabled = true;
     }
 
     private void StartCpu()

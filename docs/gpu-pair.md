@@ -1,9 +1,19 @@
-# OCN 0.14.0 — calcul GPU Windows
+# OCN 0.15.0 — calcul GPU Windows
+
+## Comparer les GPU sans réseau
+
+Dans **Calcul GPU distribué → Comparer les GPU en local**, confirmer le
+test. Chaque configuration exécute une matrice de chauffe puis cinq autres
+matrices identiques. Les huit blocs sont recomposés et vérifiés à chaque
+passage. La médiane inclut la préparation des blocs et les transferts OpenCL,
+pas la compilation, la vérification ni le réseau. Le client indique le mode
+local le plus rapide sans lancer de tâche Azure. La concurrence des deux
+files ne garantit pas que les noyaux matériels se chevauchent.
 
 ## Par défaut : HTTPS sortant, sans VPN
 
 Attendre l’accord de l’organisation pour le calcul et les communications
-avec Azure. Le client Windows 0.14.0 et les fonctions correspondantes doivent
+avec Azure. Le client Windows 0.15.0 et les fonctions correspondantes doivent
 être déployés. Le kit ZIP autonome antérieur ne propose que le mode privé.
 
 1. Sur chaque PC, vérifier le pilote OpenCL Intel ou NVIDIA. Inscrire le PC
@@ -16,7 +26,7 @@ avec Azure. Le client Windows 0.14.0 et les fonctions correspondantes doivent
 3. Dans la barre des tâches, choisir **Calcul GPU distribué → HTTPS sans
    VPN**, saisir l’identifiant, sélectionner **Automatique** et autoriser
    une fois par PC. Démarrer les PC au même moment pour partager la tâche.
-   Chaque PC réserve un lot à la fois. Un lot non rendu sous 30 s redevient
+   Chaque PC réserve jusqu’à quatre lots à la fois. Un lot non rendu sous 30 s redevient
    disponible. Le client attend si les lots restants sont réservés.
    Le menu **Arrêter le calcul local** arrête ce PC, pas les autres.
 4. Attendre **8/8**, 262 144 valeurs FP32 et l’empreinte indiquée en fin de
@@ -26,14 +36,16 @@ avec Azure. Le client Windows 0.14.0 et les fonctions correspondantes doivent
    un noyau déjà lancé. Aucun passage automatique à une autre tâche.
 
 Chaque bloc contient 64 lignes. Le client retient au plus une carte OpenCL
-compatible par fabricant (Intel, NVIDIA), hors sélection ambiguë. Il donne
-un premier lot à chacune puis choisit la plus petite durée cumulée de noyau.
-Ces calculs sont successifs sur un PC ; entre PC, les agents les plus rapides
-peuvent réclamer un nouveau lot plus tôt. Aucun parallélisme local garanti.
+compatible par fabricant (Intel, NVIDIA), hors sélection ambiguë. Il répartit
+le premier groupe équitablement entre deux files indépendantes. Pour la suite,
+il minimise le temps de fin estimé à partir de la moyenne des noyaux de chaque
+carte, quitte à ne retenir qu’une carte. Un PC sans concurrence ni reprise
+traite huit lots en quatre appels HTTPS au lieu de seize. Les clients 0.14.0
+peuvent encore demander des lots individuels.
 L’administration affiche le fabricant et les microsecondes déclarés par lot.
 Le coût indicatif à 0,25 €/kWh reste local : intégration des mesures de la carte
 NVIDIA entière, attentes comprises, sans Intel ni consommation du reste du PC.
-Si la tâche précédente était une matrice manuelle terminée, la variation de
+Si la tâche précédente était une matrice terminée, la variation de
 durée inclut les délais humains et le réseau : ce n’est pas un gain GPU isolé.
 
 **Mode manuel** : créer une tâche GPU manuelle et choisir NVIDIA ou Intel
@@ -50,7 +62,7 @@ contrôle thermique Intel. Les horaires de simulation ne limitent pas ce test.
 
 Ne pas créer de tâche Azure. Le mode direct nécessite un VPN Tailscale
 autorisé pour deux PC ; aucun VPN n’est installé automatiquement.
-Avec le client Windows 0.14.0, ouvrir PowerShell dans le répertoire
+Avec le client Windows 0.15.0, ouvrir PowerShell dans le répertoire
 d’installation, utiliser `$python = '.\python\python.exe'` à la place du
 Python du kit et passer directement à « Deux PC de confiance ».
 

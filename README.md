@@ -143,6 +143,14 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
+### Version 0.15.0 : comparaison locale et lots groupés
+
+**Calcul GPU distribué → Comparer les GPU en local** mesure les modes
+mono-GPU et parallèle sans contacter Azure. En HTTPS automatique, le client
+réserve puis restitue jusqu’à quatre blocs par échange, au lieu d’un seul.
+Il peut utiliser deux files OpenCL en parallèle. La méthode la plus rapide
+dépend des cartes et du réseau. [Mesures et protocole](docs/gpu-pair.md).
+
 ### Version 0.14.0 : répartition automatique des lots GPU
 
 La bêta HTTPS propose une tâche automatique de huit blocs de 64 lignes.

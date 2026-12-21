@@ -379,7 +379,7 @@ export default function Beta({
 				/>
 			)}
 			<p>
-				Bêta 0.14.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
+				Bêta 0.15.0 · nombres premiers sur CPU ou matrice fixe 512 × 512 sur
 				GPU. Aucun texte ni document. Le calcul et la simulation partagent le
 				quota. Sans PC actif, la tâche expire après 120 s.
 			</p>
@@ -407,9 +407,10 @@ export default function Beta({
 					GPU : HTTPS sortant sans VPN par défaut. Après accord de votre
 					organisation, créez une tâche puis saisissez son identifiant dans «
 					Calcul GPU distribué » sur chaque PC autorisé. Automatique : un accord
-					par tâche et par PC, huit lots répartis selon les temps de calcul.
-					Manuel : deux contributions distinctes. Pour le VPN privé + mTLS,
-					utilisez GPU Pair sans créer de tâche Azure.
+					par tâche et par PC, huit lots regroupés par quatre au maximum. Les
+					GPU compatibles peuvent travailler en parallèle. Manuel : deux
+					contributions distinctes. Pour le VPN privé + mTLS, utilisez GPU Pair
+					sans créer de tâche Azure.
 				</p>
 			)}
 			{status?.job?.gpu && (
@@ -427,7 +428,7 @@ export default function Beta({
 								<span>
 									{" "}
 									Durée totale : {(status.job.elapsedMs / 1000).toFixed(3)} s ·
-									variation par rapport à la tâche manuelle précédente :{" "}
+									variation par rapport à la tâche GPU précédente :{" "}
 									{(
 										(status.job.elapsedMs / status.job.baselineMs - 1) *
 										100

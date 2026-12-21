@@ -20,28 +20,39 @@ def test_auto_gpu_balances_only_the_requested_job() -> None:
 
     job = uuid4()
     blocks = []
+    barrier = threading.Barrier(2, timeout=5)
+
+    def runner(name, rows):
+        def compute(index):
+            if index in (0, 1):
+                barrier.wait()
+            return bytes(rows * 512 * 4), 10 if name == "nvidia" else 50
+
+        return compute
 
     def exchange(token, command, *, gpu):
         assert gpu and command["job"] == str(job)
-        if command["action"] == "next":
+        if command["action"] == "reserve":
             assert len(blocks) < 8
-            return {"state": "work", "index": len(blocks), "lease": str(uuid4())}
-        blocks.append(command["accelerator"])
+            return {
+                "state": "work",
+                "reservations": [
+                    {"index": len(blocks) + i, "lease": str(uuid4())} for i in range(4)
+                ],
+            }
+        assert command["action"] == "submit" and len(command["blocks"]) == 4
+        blocks.extend(item["accelerator"] for item in command["blocks"])
         return {"state": "accepted", "completed": len(blocks) == 8}
 
     with (
         patch("gpu_worker.compatible", return_value=[object()]),
         patch("gpu_worker.gpu_inventory", return_value=[]),
         patch("gpu_worker.check_card", return_value=10),
-        patch(
-            "gpu_worker.engine",
-            side_effect=lambda name, rows: (
-                lambda i: (bytes(rows * 512 * 4), 10 if name == "nvidia" else 30)
-            ),
-        ),
-        patch("gpu_worker.exchange", side_effect=exchange),
+        patch("gpu_worker.engine", side_effect=runner),
+        patch("gpu_worker.exchange", side_effect=exchange) as requests,
     ):
         gpu_worker.contribute("fixture", job, "auto")
+    assert requests.call_count == 4
     assert blocks.count("nvidia") == 6 and blocks.count("intel") == 2
 
 

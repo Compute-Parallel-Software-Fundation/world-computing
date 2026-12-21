@@ -27,12 +27,16 @@ Block = tuple[int, str, bytes, int]
 
 
 def contribute(token: str, job: UUID, vendor: str) -> None:
-    deadline = time.monotonic() + 120
+    started = time.monotonic()
+    deadline = started + 120
+    requests = 0
 
     def send(command: dict[str, object]) -> dict[str, object]:
+        nonlocal requests
         for _ in range(3):
             if time.monotonic() >= deadline:
                 raise TimeoutError("Durée de contribution dépassée")
+            requests += 1
             reply = exchange(token, {"job": str(job), **command}, gpu=True)
             if reply.get("state") != "conflict":
                 return reply
@@ -41,6 +45,7 @@ def contribute(token: str, job: UUID, vendor: str) -> None:
 
     if vendor == "auto":
         automatic(send)
+        print(f"Agent : {requests} requêtes HTTPS · {time.monotonic() - started:.3f} s")
         return
     reply = send({"action": "claim"})
     index, lease = reservation(reply, 2)
@@ -109,17 +114,38 @@ def schedule(costs: dict[str, float], indices: list[int]) -> dict[str, list[int]
 
 
 def execute(
-    pool: ThreadPoolExecutor, runners: dict[str, Runner], groups: dict[str, list[int]]
+    pool: ThreadPoolExecutor,
+    runners: dict[str, Runner],
+    groups: dict[str, list[int]],
+    *,
+    failover: bool = False,
 ) -> list[Block]:
     # Each OpenCL queue and its output buffer belong to exactly one thread per batch.
     def compute(name: str, indices: list[int]) -> list[Block]:
         return [(index, name, *runners[name](index)) for index in indices]
 
-    if len(groups) == 1:
+    if len(groups) == 1 and (not failover or len(runners) == 1):
         name, indices = next(iter(groups.items()))
         return compute(name, indices)
-    futures = [pool.submit(compute, name, indices) for name, indices in groups.items()]
-    return [block for future in futures for block in future.result()]
+    futures = {
+        name: pool.submit(compute, name, indices) for name, indices in groups.items()
+    }
+    blocks = []
+    retry = []
+    for name, future in futures.items():
+        try:
+            blocks.extend(future.result())
+        except RuntimeError as error:
+            if not failover:
+                raise
+            print(f"{name} retiré : {error}")
+            del runners[name]
+            retry.extend(groups[name])
+    if retry:
+        if not runners:
+            raise RuntimeError("Plus de GPU disponible, lots à réattribuer")
+        blocks.extend(compute(next(iter(runners)), retry))
+    return blocks
 
 
 def benchmark() -> None:
@@ -174,6 +200,7 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
             measured += seconds
         previous = now, watts
 
+    processed: set[int] = set()
     with ThreadPoolExecutor(max_workers=len(runners)) as pool:
         while True:
             reply = send({"action": "reserve"})
@@ -189,12 +216,12 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
                 or not 1 <= len(items) <= 4
             ):
                 raise ValueError("Groupe de réservations invalide")
-            leases = {}
+            leases: dict[int, str] = {}
             for item in items:
                 if not isinstance(item, dict) or set(item) != {"index", "lease"}:
                     raise ValueError("Lot inattendu")
                 index, lease = reservation({"state": "work", **item}, 8)
-                if index in leases or lease in leases.values():
+                if index in processed or index in leases or lease in leases.values():
                     raise ValueError("Réservation dupliquée")
                 leases[index] = lease
             if "nvidia" in runners:
@@ -211,7 +238,9 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
             }
             groups = schedule(costs, list(leases))
             results = []
-            for index, name, data, micros in execute(pool, runners, groups):
+            for index, name, data, micros in execute(
+                pool, runners, groups, failover=True
+            ):
                 times[name] += micros
                 counts[name] += 1
                 results.append(
@@ -224,6 +253,7 @@ def automatic(send: Callable[[dict[str, object]], dict[str, object]]) -> None:
                 )
             print(f"Groupe : {len(results)} lot(s) · {', '.join(groups)}", flush=True)
             result = send({"action": "submit", "blocks": results})
+            processed.update(leases)
             if accepted(result):
                 break
     print("Matrice complète vérifiée")

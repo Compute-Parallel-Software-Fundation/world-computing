@@ -80,7 +80,7 @@
         <small>Bêta Entra / Calcul numérique</small>
         <h3>Huit lots, une seule matrice.</h3>
         <p>La bêta ne traite ni vos questions ni vos documents. Elle propose deux calculs prédéfinis : compter des nombres premiers sur CPU ou multiplier deux matrices sur GPU. Azure vérifie chaque résultat et recompose la matrice.</p>
-        <p>En mode automatique, le client mesure le temps de calcul de chaque GPU disponible puis confie davantage de lots au plus rapide. Sur un même PC, les lots sont exécutés successivement.</p>
+        <p>Le client regroupe jusqu’à quatre lots par échange et peut les traiter en parallèle sur deux GPU. Il ajuste la répartition selon les durées mesurées. Le graphique illustre un essai antérieur, réalisé avec la version 0.14.0.</p>
         <a href="https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta">Découvrir la bêta ↗</a>
       </div>
       <figure>

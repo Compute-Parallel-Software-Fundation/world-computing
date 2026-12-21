@@ -98,6 +98,65 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("GPU grouped leases: two machines, atomic rejection and retry", async () => {
+	const table = memory();
+	const a = { id: "a", gpuEnabled: true },
+		b = { id: "b", gpuEnabled: true };
+	const { job } = (await coordinate(table, user, { action: "adaptive" }, 0))
+		.body;
+	const claim = { action: "reserve", job: job.id };
+	const first = (await gpu(table, a, claim, 1)).body.reservations;
+	const second = (await gpu(table, b, claim, 2)).body.reservations;
+	assert.deepEqual(
+		first.map((p) => p.index),
+		[0, 1, 2, 3],
+	);
+	assert.deepEqual(
+		second.map((p) => p.index),
+		[4, 5, 6, 7],
+	);
+	const blocks = first.map(({ index, lease }) => {
+		const data = Buffer.alloc(64 * 512 * 4);
+		for (let j = 0; j < 32768; j++)
+			data.writeFloatLE(
+				512 *
+					(1 + ((index * 64 + (j % 64)) % 7)) *
+					(1 + (Math.floor(j / 64) % 5)),
+				4 * j,
+			);
+		return {
+			lease,
+			accelerator: "intel",
+			kernelUs: 38,
+			data: deflateSync(data).toString("base64"),
+		};
+	});
+	const submit = { action: "submit", job: job.id, blocks };
+	assert.equal((await gpu(table, b, submit, 3)).status, 409);
+	assert.equal(
+		(await gpu(table, a, { ...submit, blocks: [blocks[0], blocks[0]] }, 4))
+			.status,
+		409,
+	);
+	assert.equal(
+		(
+			await gpu(
+				table,
+				a,
+				{ ...submit, blocks: [blocks[0], { ...blocks[1], data: "" }] },
+				5,
+			)
+		).status,
+		422,
+	);
+	assert.equal((await gpu(table, a, submit, 6)).body.completed, false);
+	assert.equal((await gpu(table, a, submit, 7)).status, 409);
+	assert.equal((await gpu(table, a, claim, 8)).body.state, "waiting");
+	assert.deepEqual(
+		(await gpu(table, a, claim, 30003)).body.reservations.map((p) => p.index),
+		[4, 5, 6, 7],
+	);
+});
 test("GPU adaptive: expired lease, two PCs, eight validated blocks and no manual mixing", async () => {
 	const table = memory();
 	const a = { id: "A", gpuEnabled: true };
