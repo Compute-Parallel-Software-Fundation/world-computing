@@ -74,7 +74,6 @@ article {
 	border-radius: 4px;
 	overflow-wrap: anywhere;
 }
-.tiles,
 .cpu-flows svg {
 	display: block;
 	width: 100%;
@@ -82,6 +81,7 @@ article {
 	margin: auto;
 }
 
+.tiles,
 .world {
 	display: grid;
 	gap: 1rem;

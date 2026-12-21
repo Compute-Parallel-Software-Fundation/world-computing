@@ -24,8 +24,7 @@ nav,
 .brand,
 .actions,
 footer,
-.button,
-.diagram {
+.button {
 	display: flex;
 	align-items: center;
 	gap: 2rem;
@@ -94,8 +93,7 @@ summary:hover {
 }
 .tag,
 small,
-figcaption,
-.diagram {
+figcaption {
 	font:
 		0.76rem / 1.6 Consolas,
 		monospace;
@@ -211,23 +209,141 @@ article,
 	background: white;
 	min-width: 0;
 }
-article:nth-child(2) small,
-article:nth-child(2) .diagram {
+article:nth-child(2) small {
 	color: var(--ink);
 }
-.diagram {
-	justify-content: center;
-	gap: 0.6rem;
-	margin: 1.7rem 0;
-	padding: 1.3rem 0.5rem;
-	background: radial-gradient(#dde0e4 1px, transparent 1px) 0 0 / 10px 10px;
-	font-size: 0.84rem;
+.architecture article {
+	display: flex;
+	flex-direction: column;
 }
-.diagram span {
-	border: 1px solid;
+.principle {
+	margin: 0 0 1.2rem;
+}
+.diagram {
+	display: block;
+	width: 100%;
+	background: radial-gradient(#d9dce0 0.8px, transparent 1px) 0 0 / 12px 12px #f6f7f8;
+	border-radius: 9px;
+	font: 600 13px "Segoe UI", sans-serif;
+	text-anchor: middle;
+	fill: var(--ink);
+}
+.diagram rect {
+	fill: white;
+	stroke: #a3a8af;
+}
+.diagram .hub {
+	fill: var(--ink);
+	stroke: none;
+}
+.diagram .inverse {
+	fill: white;
+}
+.diagram .sub {
+	fill: var(--muted);
+	font: 12px "Segoe UI", sans-serif;
+}
+.diagram .signal {
+	fill: #af0015;
+	font-size: 11px;
+}
+.route {
+	fill: none;
+	stroke: var(--mint);
+	stroke-width: 1.6;
+	marker-end: url(#tip);
+}
+.boundary {
+	border-left: 3px solid var(--mint);
+	padding-left: 1rem;
+	font-size: 0.94rem;
+}
+.boundary b,
+.gpu-example strong {
+	display: block;
+}
+.trust,
+.gpu-example {
+	display: grid;
+	align-items: center;
+	gap: 2rem;
+	margin-bottom: 2rem;
+}
+.trust {
+	grid-template-columns: 4rem 1fr;
+	background: var(--ink);
+	color: white;
+	border-radius: 12px;
+	padding: clamp(1.25rem, 4vw, 3rem);
+}
+.trust svg {
+	width: 100%;
+	fill: none;
+	stroke: #ff8691;
+	stroke-width: 3;
+	stroke-linecap: round;
+}
+.trust small,
+.trust a {
+	color: #ff9ca6;
+}
+.trust p {
+	color: #e1e3e6;
+	max-width: 82ch;
+}
+.gpu-example {
+	grid-template-columns: 1.2fr 1fr;
+}
+.gpu-example figure {
+	background: #f6f7f8;
+	border-radius: 9px;
+	padding: clamp(0.8rem, 2vw, 1.6rem);
+	width: 100%;
+	min-width: 0;
+}
+.gpu-example strong {
+	font-size: 1.2rem;
+}
+.gpu-example figure p {
+	margin: 0;
+}
+.blocks,
+.legend {
+	display: flex;
+	justify-content: center;
+	gap: 0.3rem;
+	margin: 1rem 0;
+}
+.blocks span {
+	flex: 1;
+	padding: 1rem 0;
 	border-radius: 4px;
-	padding: 0.45em;
-	background: white;
+	color: white;
+	font-weight: 600;
+}
+.legend {
+	flex-wrap: wrap;
+	gap: 0.4rem 1.2rem;
+	font-size: 0.88rem;
+}
+.legend span::before {
+	content: "";
+	display: inline-block;
+	width: 0.75em;
+	height: 0.75em;
+	margin-right: 0.4em;
+	border-radius: 2px;
+}
+.blocks span,
+.legend span::before {
+	background: var(--mint);
+}
+.blocks span:nth-child(2),
+.legend span:nth-child(2)::before {
+	background: var(--ink);
+}
+#calcul details p {
+	max-width: 88ch;
 }
 details {
 	border-top: 1px solid var(--line);
@@ -266,6 +382,7 @@ footer {
 @media (max-width: 850px) {
 	.hero,
 	.modes,
+	.gpu-example,
 	.install,
 	.values {
 		grid-template-columns: 1fr;
@@ -292,7 +409,14 @@ footer {
 	h1 {
 		font-size: clamp(3rem, 13.5vw, 5.5rem);
 	}
-	.diagram {
-		font-size: 0.7rem;
+	.trust {
+		grid-template-columns: 1fr;
+		gap: 0.75rem;
+	}
+	.trust svg {
+		width: 2.5rem;
+	}
+	.architecture article {
+		padding: 1rem;
 	}
 }

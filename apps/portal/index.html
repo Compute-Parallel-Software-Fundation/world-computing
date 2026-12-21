@@ -19,7 +19,7 @@
     <div>
       <p class="tag"><i></i> Infrastructure communautaire · AGPL-3.0</p>
       <h1>Le calcul,<br><em>en commun.</em></h1>
-      <p class="intro">Reliez vos ordinateurs à ceux de personnes de confiance. Partagez la puissance de vos GPU pour faire tourner des modèles d’IA, à vos conditions.</p>
+      <p class="intro">Traitez vos questions sur votre PC ou répartissez-les entre des ordinateurs de confiance. Vous pouvez aussi prêter votre CPU ou votre GPU à un calcul numérique encadré.</p>
       <div class="actions"><a class="button" href="#installer">Obtenir le client <span>↓</span></a><a href="#calcul">Explorer le réseau ↘</a></div>
     </div>
     <figure><canvas width="1100" height="1100" aria-hidden="true"></canvas><figcaption>Fig. 01 &nbsp; / &nbsp; Illustration du réseau privé</figcaption></figure>
@@ -28,24 +28,78 @@
   <section id="calcul">
     <p class="tag">01 / Architecture</p>
     <h2>Deux façons de calculer ensemble.</h2>
-    <div class="modes">
-      <article><small>Disponible dans le client</small><h3>Calcul parallèle</h3>
-        <div class="diagram" aria-label="Trois requêtes indépendantes vers trois copies du modèle"><span>A → GPU 1</span><span>B → GPU 2</span><span>C → GPU 3</span></div>
-        <p>Chaque ordinateur possède une copie du même modèle. Plusieurs questions peuvent être traitées en même temps. Si un poste se déconnecte, un autre peut reprendre sa tâche une seule fois.</p>
+    <div class="modes architecture">
+      <article><small>01 / Client Windows · IA privée</small><h3>Calcul parallèle</h3>
+        <p class="principle">Plusieurs questions, plusieurs copies du modèle.</p>
+        <svg class="diagram" viewBox="0 0 340 174" role="img" aria-label="Le coordinateur envoie la question A au PC 1 et la question B au PC 2. Chaque PC utilise un modèle complet et produit sa propre réponse.">
+          <defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#d4051c"/></marker></defs>
+          <rect class="hub" x="105" y="8" width="130" height="30" rx="7"/>
+          <text class="inverse" x="170" y="28">Coordinateur</text>
+          <path class="route" d="M150 38V54H86V78"/><path class="route" d="M190 38V54H254V78"/>
+          <text class="signal" x="38" y="69">Question A</text><text class="signal" x="302" y="69">Question B</text>
+          <rect x="15" y="81" width="142" height="48" rx="7"/><rect x="183" y="81" width="142" height="48" rx="7"/>
+          <text x="86" y="100">PC 1</text><text x="254" y="100">PC 2</text>
+          <text class="sub" x="86" y="118">Modèle complet</text><text class="sub" x="254" y="118">Modèle complet</text>
+          <path class="route" d="M86 129v17"/><path class="route" d="M254 129v17"/>
+          <text x="86" y="163">Réponse A</text><text x="254" y="163">Réponse B</text>
+        </svg>
+        <p>Envoyez deux à quatre questions indépendantes. Plusieurs postes peuvent y répondre en même temps. Sur le seul moteur local, elles passent l’une après l’autre.</p>
+        <p class="boundary"><b>Ce qui sort du PC</b>Avec votre accord pour cet envoi, chaque agent reçoit la question qui lui est attribuée, sans l’historique de votre conversation. Son opérateur peut la lire.</p>
       </article>
-      <article><small>Prototype séparé · CPU</small><h3>Modèle distribué</h3>
-        <div class="diagram" aria-label="Une requête traverse deux groupes de couches"><span>1–15</span>→<span>16–30</span>→<span>Texte</span></div>
-        <p>Une même requête traverse deux parties de SmolLM2-135M. Chaque poste ne charge que sa partie. Ce prototype teste le partage des couches, pas encore l’exécution de modèles géants.</p>
+      <article><small>02 / Prototype CPU · hors client</small><h3>Modèle distribué</h3>
+        <p class="principle">Une seule question, un modèle en deux parties.</p>
+        <svg class="diagram" viewBox="0 0 340 174" role="img" aria-label="Le PC A traite les couches 1 à 15 de SmolLM2, transmet les activations au PC B pour les couches 16 à 30, puis reçoit le résultat et produit le prochain jeton.">
+          <rect class="hub" x="12" y="8" width="110" height="30" rx="7"/><text class="inverse" x="67" y="28">Question</text>
+          <path class="route" d="M67 38V58"/>
+          <rect x="6" y="61" width="122" height="53" rx="7"/><rect x="212" y="61" width="122" height="53" rx="7"/>
+          <text x="67" y="82">PC A</text><text x="273" y="82">PC B</text>
+          <text class="sub" x="67" y="101">Couches 1–15</text><text class="sub" x="273" y="101">Couches 16–30</text>
+          <text class="signal" x="170" y="69">Activations</text>
+          <path class="route" d="M128 80H209"/>
+          <path class="route" d="M212 97H131"/>
+          <text class="signal" x="170" y="114">Retour</text>
+          <path class="route" d="M67 114v28"/>
+          <text x="67" y="160">Jeton suivant</text>
+          <text class="sub" x="238" y="151">Un aller-retour</text><text class="sub" x="238" y="166">par jeton</text>
+        </svg>
+        <p>Les deux postes exécutent chacun une partie de SmolLM2-135M. Le premier attend le second pour produire chaque fragment de texte. Si la liaison se coupe, la génération s’arrête.</p>
+        <p class="boundary"><b>Ce qui sort du PC</b>Les postes échangent des valeurs intermédiaires, appelées activations. Elles peuvent révéler le texte d’origine. Utilisez uniquement des exemples non sensibles.</p>
         <a href="split.txt">Essayer le prototype ↗</a>
       </article>
     </div>
-    <details open><summary>Comment le réseau choisit-il une machine ?</summary>
+    <aside class="trust" aria-labelledby="trust-title">
+      <svg viewBox="0 0 64 72" aria-hidden="true"><path d="M32 4 59 14v19q0 22-27 35Q5 55 5 33V14Z"/><rect x="20" y="30" width="24" height="18" rx="3"/><path d="M25 30v-6a7 7 0 0 1 14 0v6M32 37v4"/></svg>
+      <div><small>Sécurité / IA privée</small>
+        <h3 id="trust-title">Le chiffrement protège le trajet. Le destinataire voit les données.</h3>
+        <p>Pour une question confidentielle, <strong>restez en local</strong> : c’est le réglage par défaut. Sur le réseau privé, les deux postes vérifient leurs certificats avant d’échanger via TLS 1.3. N’approuvez que des postes dont vous connaissez les opérateurs.</p>
+        <a href="securite.txt">Lire les protections et leurs limites ↗</a>
+      </div>
+    </aside>
+    <article class="gpu-example">
+      <div>
+        <small>Bêta Entra / Calcul numérique</small>
+        <h3>Huit lots, une seule matrice.</h3>
+        <p>La bêta ne traite ni vos questions ni vos documents. Elle propose deux calculs prédéfinis : compter des nombres premiers sur CPU ou multiplier deux matrices sur GPU. Azure vérifie chaque résultat et recompose la matrice.</p>
+        <p>En mode automatique, le client mesure le temps de calcul de chaque GPU disponible puis confie davantage de lots au plus rapide. Sur un même PC, les lots sont exécutés successivement.</p>
+        <a href="https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta">Découvrir la bêta ↗</a>
+      </div>
+      <figure>
+        <figcaption>Essai réel · 1 PC · 2 GPU</figcaption>
+        <div class="blocks" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span></div>
+        <div class="legend"><span>NVIDIA · 7 lots</span><span>Intel · 1 lot</span></div>
+        <strong>262 144 valeurs vérifiées</strong>
+        <p>Matrice 512 × 512 · 8 lots sur 8</p>
+      </figure>
+    </article>
+    <details open><summary>Qui autorise le calcul sur mon GPU ?</summary>
+      <p>L’administrateur autorise le GPU du PC, puis vous confirmez la tâche dans le client Windows. L’inscription et la télémétrie seules ne lancent aucun calcul. Vous pouvez arrêter votre participation à tout moment. Le mode automatique s’arrête à la fin de la tâche ou après 120 secondes.</p>
+      <p>Par défaut, le client contacte Azure en HTTPS sortant sur le port 443, sans VPN ni port entrant. Il envoie l’identité du PC, les références de la tâche et les résultats numériques. En mode automatique, il transmet aussi le fabricant du GPU et la durée des calculs. L’estimation du coût reste locale.</p>
+      <p>Le mode privé GPU Pair, facultatif, relie directement deux PC de confiance par VPN et certificats mutuels. Il ne bascule pas vers Azure.</p>
+    </details>
+    <details><summary>Comment le réseau privé choisit-il une machine pour ma question ?</summary>
       <p>Seuls les agents approuvés, connectés, libres et compatibles avec le modèle sont éligibles. Le coordinateur compare leur fiabilité, leur débit de génération observé, leur mémoire vidéo libre, leur latence et leur charge GPU.</p>
       <p>Vous pouvez limiter une question à une zone déclarée par les contributeurs. Aucun repérage par IP ou GPS. Ce filtre reste obligatoire en cas de réattribution ; il ne certifie pas la localisation physique.</p>
-    </details>
-    <details open><summary>Qui peut lire ma question ?</summary>
-      <p><b>Privé · par défaut sur ce PC.</b> Pour un document confidentiel, restez en local. Sur accord explicite pour chaque demande, le coordinateur peut choisir un agent approuvé et, en cas d’échec, un second. TLS 1.3 avec authentification mutuelle protège le transport, mais chaque agent sollicité peut lire le contenu.</p>
-      <p><b>Bêta CPU · accès Entra.</b> Des PC autorisés et volontaires se partagent un comptage de nombres premiers. Inscrire un PC ne lance aucun calcul. Aucun texte, document ou GPU n’est accepté. <a href="https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta">Découvrir la bêta</a></p>
+      <p>En cas d’échec, la question peut être réattribuée une seule fois. Le second opérateur peut lui aussi en lire le contenu.</p>
     </details>
   </section>
   <section id="installer">
@@ -61,7 +115,7 @@
       <div class="package">
         <a class="button" download href="{{DOWNLOAD}}">Télécharger pour Windows <span>↓</span></a>
         <p>Windows 10/11 x64 · {{SIZE}} Mo · Installation hors ligne, sans administrateur. Exécutable non signé.</p>
-        <p>Pour calculer : <a href="#prerequis">télécharger le pilote et le modèle GGUF ↓</a>. Pour relier les PC : Tailscale et certificats approuvés.</p>
+        <p>Pour l’IA privée : <a href="#prerequis">télécharger le pilote et le modèle GGUF ↓</a>. Pour la bêta GPU : pilote OpenCL Intel ou NVIDIA, sans modèle ni VPN.</p>
         <details><summary>Vérifier le téléchargement</summary><p>Comparez cette empreinte avec la sortie de <code>Get-FileHash .\OpenCompute-Offline-x64.exe</code> dans PowerShell.</p><code>{{SHA256}}</code></details>
       </div>
     </div>
@@ -86,11 +140,11 @@
   </section>
   <section id="collectif">
     <p class="tag">03 / Le collectif</p>
-    <h2>Plus qu’un logiciel.<br><em>Un projet collectif.</em></h2>
+    <h2>Plus qu’un logiciel.<br><em>Un projet collectif.<br>Des ressources mutualisées.</em></h2>
     <div class="values">
       <div><h3>Code ouvert</h3><p>Le code original est sous AGPL-3.0. Vous pouvez l’étudier, le modifier et contribuer à son évolution.</p><a href="{{SOURCE}}">Sources de cette version ↓</a></div>
       <div><h3>Décisions visibles</h3><p>Nous proposons de discuter les choix techniques publiquement, de déclarer les conflits d’intérêts et de consigner les arbitrages.</p><a href="contribuer.txt">Lire les règles proposées ↗</a></div>
-      <div><h3>But non lucratif</h3><p>Nous souhaitons créer une organisation à but non lucratif. Elle n’est pas encore constituée. Le projet accueille déjà les propositions techniques et les retours d’usage.</p><a href="https://github.com/OpenSource4Manufacturing/world-computing/issues">Participer sur GitHub ↗</a></div>
+      <div><h3>But Communautaire Sonceboz</h3><p>Nous souhaitons permettre à Sonceboz de mutualiser de manière sécurisée les ressources CPU et GPU disponibles sur les ordinateurs de ses collaborateurs.</p></div>
     </div>
   </section>
 </main>
