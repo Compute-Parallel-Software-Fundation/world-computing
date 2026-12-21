@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from database import Node, engine
 from distribution import Dispatcher, DistributedAnswer, Performance
-from inference import MODEL, Answer, Prompt, generate
+from inference import MODEL, Answer, LocalPrompt, Prompt, generate
 from monitoring import History, Snapshot, history, lifespan, snapshot, track
 from telemetry import Placement, ReplicaPlan, Sample, Zone
 
@@ -69,7 +69,7 @@ def models(response: Response) -> list[str]:
     dependencies=[Depends(operator)],
     summary="Générer une réponse sur le coordinateur local",
 )
-async def inference(body: Prompt, response: Response) -> Answer:
+async def inference(body: LocalPrompt, response: Response) -> Answer:
     response.headers["Cache-Control"] = "no-store"
     async with track(False) as task:
         answer = await asyncio.to_thread(generate, body)
@@ -95,6 +95,46 @@ class RemotePrompt(Prompt):
 async def current_samples() -> dict[UUID, Sample]:
     machines = await asyncio.to_thread(nodes, Response())
     return {n.id: n.telemetry for n in machines if n.online and n.telemetry}
+
+
+class CatalogEntry(BaseModel):
+    label: str
+    digest: str
+    size: int | None
+    device: str | None
+    replicas: int
+    ready: bool
+
+
+@app.get(prefix + "/models/catalog", dependencies=[Depends(operator)])
+async def catalog(response: Response) -> list[CatalogEntry]:
+    response.headers["Cache-Control"] = "no-store"
+    digest = os.getenv("OCN_MODEL_SHA256") if os.getenv("OCN_LLAMA_KEY") else None
+    entries: dict[str, CatalogEntry] = {}
+    if digest:
+        entries[digest] = CatalogEntry(
+            label=os.getenv("OCN_MODEL_LABEL", MODEL),
+            digest=digest,
+            size=int(os.environ["OCN_MODEL_BYTES"]),
+            device=os.environ["OCN_MODEL_DEVICE"],
+            replicas=0,
+            ready=True,
+        )
+    for sample in (await current_samples()).values():
+        key = sample.model_sha256
+        if not key:
+            continue
+        if key not in entries:
+            entries[key] = CatalogEntry(
+                label="GGUF déclaré",
+                digest=key,
+                size=None,
+                device=None,
+                replicas=0,
+                ready=False,
+            )
+        entries[key].replicas += 1
+    return list(entries.values())
 
 
 @app.post(

@@ -61,6 +61,15 @@ def test_inference(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     path = "/api/v1/inference"
     headers = {"Authorization": "Bearer " + os.environ["OCN_ADMIN_TOKEN"]}
     body = {"prompt": "Bonjour"}
+    catalog = "/api/v1/models/catalog"
+    assert client.get(catalog).status_code == 401
+    private = {"question": "privé", "reply": "secret"}
+    refused = client.post(
+        path + "/distributed",
+        headers=headers,
+        json={**body, "scope": "trusted", "history": [private]},
+    )
+    assert refused.status_code == 422 and "secret" not in refused.text
     monkeypatch.delenv("OCN_LLAMA_KEY", raising=False)
     assert client.get("/api/v1/models", headers=headers).json() == []
     assert client.post(path, json=body).status_code == 401
@@ -84,7 +93,16 @@ def test_inference(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         == 422
     )
     monkeypatch.setenv("OCN_LLAMA_KEY", secrets.token_hex(32))
+    monkeypatch.setenv("OCN_MODEL_SHA256", "a" * 64)
+    monkeypatch.setenv("OCN_MODEL_DEVICE", "CUDA0")
+    monkeypatch.setenv("OCN_MODEL_BYTES", "1000")
+    result = client.get(catalog, headers=headers)
+    assert result.headers["cache-control"] == "no-store"
+    assert result.json()[0]["digest"] == "a" * 64
+    assert result.json()[0]["device"] == "CUDA0"
     for invalid in [
+        {**body, "history": [private] * 5},
+        {**body, "history": [{"role": "system", "content": "test"}]},
         {"prompt": "  "},
         {**body, "max_tokens": 257},
         {**body, "model": "autre"},

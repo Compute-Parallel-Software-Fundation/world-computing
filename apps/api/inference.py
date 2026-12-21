@@ -21,6 +21,32 @@ class Prompt(BaseModel):
     max_tokens: int = Field(default=128, ge=1, le=256)
 
 
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
+    question: str = Field(min_length=1, max_length=1024)
+    reply: str = Field(min_length=1, max_length=32768)
+
+
+class LocalPrompt(Prompt):
+    history: list[Turn] = Field(default_factory=list, max_length=4)
+
+
+def messages(body: Prompt) -> list[dict[str, str]]:
+    result: list[dict[str, str]] = []
+    if isinstance(body, LocalPrompt):
+        budget = 2800 - len(body.prompt.encode())
+        for turn in reversed(body.history):
+            budget -= len(turn.question.encode()) + len(turn.reply.encode())
+            if budget < 0:
+                break
+            result[:0] = [
+                {"role": "user", "content": turn.question},
+                {"role": "assistant", "content": turn.reply},
+            ]
+    result.append({"role": "user", "content": body.prompt})
+    return result
+
+
 class Answer(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", allow_inf_nan=False)
     text: str = Field(min_length=1, max_length=32768, pattern=r"\S")
@@ -68,7 +94,7 @@ def generate(body: Prompt) -> Answer:
             json.dumps(
                 {
                     "model": MODEL,
-                    "messages": [{"role": "user", "content": body.prompt}],
+                    "messages": messages(body),
                     "max_tokens": body.max_tokens,
                     "temperature": 0,
                     "stream": False,

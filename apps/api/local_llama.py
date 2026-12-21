@@ -167,6 +167,9 @@ def main() -> None:
     with subprocess.Popen(command, env=env) as process:
         try:
             wait_ready(process, key)
+            os.environ["OCN_MODEL_SHA256"] = digest
+            os.environ["OCN_MODEL_BYTES"] = str(args.model.stat().st_size)
+            os.environ["OCN_MODEL_DEVICE"] = args.device
             os.environ["OCN_LLAMA_KEY"] = key
             if args.join:
                 logging.basicConfig(level=logging.INFO)

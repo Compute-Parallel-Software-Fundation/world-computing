@@ -8,8 +8,19 @@ from fastapi import HTTPException
 
 import distribution
 from distribution import Dispatcher, Job, Peer, Performance
-from inference import Answer, Prompt
+from inference import Answer, LocalPrompt, Prompt, Turn, messages
 from telemetry import Sample
+
+
+def test_local_history_keeps_complete_recent_pairs_only() -> None:
+    older = Turn(question="ancien", reply="é" * 1400)
+    latest = Turn(question="question", reply="réponse")
+    assert messages(LocalPrompt(prompt="suite", history=[older, latest])) == [
+        {"role": "user", "content": "question"},
+        {"role": "assistant", "content": "réponse"},
+        {"role": "user", "content": "suite"},
+    ]
+    assert messages(Prompt(prompt="seul")) == [{"role": "user", "content": "seul"}]
 
 
 def test_zone_constrains_retry_and_ranking(monkeypatch: pytest.MonkeyPatch) -> None:

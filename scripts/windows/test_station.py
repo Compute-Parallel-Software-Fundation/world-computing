@@ -68,6 +68,21 @@ def test_gpu_limits_reject_unknown_or_busy_cards() -> None:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
+def test_cpu_worker_stops_after_target_job() -> None:
+    from cpu_worker import contribute
+
+    job = "12345678-1234-1234-1234-123456789abc"
+    replies = [
+        {"state": "work", "index": 0, "lease": job},
+        {"state": "accepted", "delay": 1, "completed": True},
+    ]
+    with patch("cpu_worker.exchange", side_effect=replies) as exchange:
+        contribute("fake", threading.Event(), job)
+    assert exchange.call_count == 2
+    assert exchange.call_args_list[0].args[1] == {"action": "claim", "job": job}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
 def test_cpu_worker_fixed_intervals() -> None:
     from cpu_worker import count_primes
 

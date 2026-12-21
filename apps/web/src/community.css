@@ -75,6 +75,13 @@ article {
 	overflow-wrap: anywhere;
 }
 .tiles,
+.cpu-flows svg {
+	display: block;
+	width: 100%;
+	max-width: 800px;
+	margin: auto;
+}
+
 .world {
 	display: grid;
 	gap: 1rem;

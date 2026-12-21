@@ -4,7 +4,7 @@ import {
 	useQuery,
 } from "@tanstack/react-query";
 import i18n from "i18next";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { type Machine, stats } from "./stats.ts";
@@ -19,13 +19,26 @@ void i18n.use(initReactI18next).init({
 			translation: {
 				...supervisionFr,
 				network: "Réseau privé",
-				inference: "Inférence · llama.cpp",
+				inference: "IA privée · 0.12.0",
+				catalog: "Catalogue GGUF · modèles actifs et déclarés",
+				replicas: "déclarations en ligne",
+				unloaded: "Non chargé sur ce PC · consultation uniquement",
+				batch: "Lot indépendant · 2 à 4 questions, une par ligne",
+				batchHelp:
+					"Sans contexte. Traitement en série sur ce PC ou en parallèle selon les répliques libres. Les résultats restent dans l’ordre des questions.",
+				chatMemory:
+					"Conversation en mémoire dans cet onglet. Sur ce PC, jusqu’à 4 échanges locaux récents selon la place disponible. Aucun historique envoyé aux agents.",
+				clear: "Effacer les échanges",
+				batchInvalid:
+					"Saisissez 2 à 4 questions non vides de 1 024 caractères maximum chacune.",
+				batchSend: "Traiter le lot sur ce PC",
+				you: "Vous",
 				privateLocal: "Privé · ce PC uniquement",
 				privateTrusted: "Privé · agents approuvés en mTLS 1.3",
 				publicClosed:
 					"Public · indisponible. Aucune requête ne sera envoyée au réseau public.",
 				distribute:
-					"Autoriser l’envoi de cette question à un agent approuvé et, en cas d’échec, à un seul autre. Ces PC peuvent lire la question. Évitez toute donnée sensible.",
+					"Pour cet envoi uniquement, autoriser chaque question saisie à partir vers un agent approuvé et, en cas d’échec, un seul autre. Ces PC peuvent lire les questions. Évitez toute donnée sensible.",
 				agents: "Agents de calcul libres",
 				zone: "Zone obligatoire pour cette requête et sa réattribution",
 				allZones: "Sans filtre géographique",
@@ -88,9 +101,32 @@ type Answer = {
 	truncated: boolean;
 };
 
+type Exchange = {
+	id: string;
+	question: string;
+	answer?: Answer;
+	failure?: string;
+	contextual: boolean;
+};
+type Model = {
+	label: string;
+	digest: string;
+	size: number | null;
+	device: string | null;
+	replicas: number;
+	ready: boolean;
+};
+
 function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 	const { t, i18n } = useTranslation();
-	const [answer, setAnswer] = useState<Answer | null>(null);
+	const [turns, setTurns] = useState<Exchange[]>([]);
+	const transcript = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		if (turns.length && transcript.current)
+			transcript.current.scrollTop = transcript.current.scrollHeight;
+	}, [turns]);
+	const [batch, setBatch] = useState(false);
+	const [draft, setDraft] = useState("");
 	const [pending, setPending] = useState(false);
 	const [error, setError] = useState("");
 	const [share, setShare] = useState(false);
@@ -126,6 +162,19 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 		},
 		retry: false,
 	});
+	const catalog = useQuery({
+		queryKey: ["catalog"],
+		queryFn: async ({ signal }): Promise<Model[]> => {
+			const response = await fetch("/api/v1/models/catalog", {
+				headers,
+				signal,
+			});
+			if (!response.ok) throw new Error("catalog");
+			return response.json();
+		},
+		retry: false,
+		refetchInterval: 10000,
+	});
 	if (models.isError) return <p role="alert">{t("failed")}</p>;
 	if (!models.data?.length) return null;
 	return (
@@ -133,13 +182,18 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			className="mt-6 grid gap-3"
 			onSubmit={async (event) => {
 				event.preventDefault();
-				const prompt = String(
-					new FormData(event.currentTarget).get("prompt"),
-				).trim();
 				if (pending) return;
-				setAnswer(null);
-				if (!prompt) {
-					setError("shorten");
+				const questions = batch
+					? draft
+							.trim()
+							.split(/\r?\n/)
+							.map((q) => q.trim())
+					: [draft.trim()];
+				if (
+					(batch && (questions.length < 2 || questions.length > 4)) ||
+					questions.some((q) => !q || q.length > 1024)
+				) {
+					setError(batch ? "batchInvalid" : "shorten");
 					return;
 				}
 				setError("");
@@ -148,43 +202,66 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 				setShare(false);
 				setRemotePending(remote);
 				setPending(true);
-				try {
-					const response = await fetch(
-						remote ? "/api/v1/inference/distributed" : "/api/v1/inference",
-						{
-							method: "POST",
-							headers: { ...headers, "Content-Type": "application/json" },
-							body: JSON.stringify({
-								prompt,
-								...(remote ? { scope: "trusted" } : {}),
-								...(remote && zone ? { zone } : {}),
-							}),
-							signal: AbortSignal.timeout(remote ? 200000 : 95000),
-						},
-					);
-					if (response.ok) setAnswer(await response.json());
-					else
-						setError(
-							response.status === 429
-								? "busy"
-								: response.status === 422
-									? "shorten"
-									: response.status === 401
-										? "denied"
-										: remote
-											? "remoteFailure"
-											: "failed",
-						);
-				} catch (error) {
-					if (
-						!(
-							error instanceof TypeError ||
-							error instanceof DOMException ||
-							error instanceof SyntaxError
-						)
+				const history = turns
+					.flatMap((turn) =>
+						turn.contextual && turn.answer
+							? [{ question: turn.question, reply: turn.answer.text }]
+							: [],
 					)
-						throw error;
-					setError(remote ? "remoteFailure" : "failed");
+					.slice(-4);
+				const results: Exchange[] = questions.map((question) => ({
+					question,
+					id: crypto.randomUUID(),
+					contextual: !batch && !remote,
+				}));
+				const run = async (item: Exchange) => {
+					try {
+						const response = await fetch(
+							remote ? "/api/v1/inference/distributed" : "/api/v1/inference",
+							{
+								method: "POST",
+								headers: { ...headers, "Content-Type": "application/json" },
+								body: JSON.stringify({
+									prompt: item.question,
+									...(item.contextual ? { history } : {}),
+									...(remote ? { scope: "trusted" } : {}),
+									...(remote && zone ? { zone } : {}),
+								}),
+								signal: AbortSignal.timeout(remote ? 200000 : 95000),
+							},
+						);
+						if (response.ok) item.answer = await response.json();
+						else
+							item.failure =
+								response.status === 429
+									? "busy"
+									: response.status === 422
+										? "shorten"
+										: response.status === 401
+											? "denied"
+											: remote
+												? "remoteFailure"
+												: "failed";
+					} catch (error) {
+						if (
+							!(
+								error instanceof TypeError ||
+								error instanceof DOMException ||
+								error instanceof SyntaxError
+							)
+						)
+							throw error;
+						item.failure = remote ? "remoteFailure" : "failed";
+					}
+				};
+				try {
+					const width =
+						remote && !zone ? Math.max(1, agents.data?.length ?? 0) : 1;
+					for (let i = 0; i < results.length; i += width) {
+						await Promise.all(results.slice(i, i + width).map(run));
+					}
+					setTurns((previous) => [...previous, ...results].slice(-20));
+					if (results.every((item) => item.answer)) setDraft("");
 				} finally {
 					setPending(false);
 					setRemotePending(false);
@@ -194,6 +271,20 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			<h2 className="text-xl font-bold">
 				{t("inference")} · {models.data[0]}
 			</h2>
+			<details>
+				<summary>{t("catalog")}</summary>
+				{catalog.isError && <p role="alert">{t("error")}</p>}
+				{catalog.data?.map((model) => (
+					<div className="my-2 break-all text-sm" key={model.digest}>
+						<strong>{model.label}</strong> ·{" "}
+						{model.ready && model.size != null
+							? `${model.device} · ${(model.size / 2 ** 30).toLocaleString(i18n.language, { maximumFractionDigits: 2 })} Gio`
+							: t("unloaded")}{" "}
+						· {model.replicas} {t("replicas")}
+						<p>SHA-256 · {model.digest}</p>
+					</div>
+				))}
+			</details>
 			<strong aria-live="polite">
 				{t(
 					(pending ? remotePending : share) ? "privateTrusted" : "privateLocal",
@@ -201,16 +292,36 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			</strong>
 			<p className="text-sm text-slate-400">{t("publicClosed")}</p>
 			<p className="text-sm text-slate-300">{t("disclaimer")}</p>
+			<label className="flex items-center gap-2">
+				<input
+					type="checkbox"
+					disabled={pending}
+					checked={batch}
+					onChange={(event) => {
+						setBatch(event.target.checked);
+						setShare(false);
+						setError("");
+					}}
+				/>
+				{t("batch")}
+			</label>
+			<p className="text-sm">{t(batch ? "batchHelp" : "chatMemory")}</p>
 			<label htmlFor="prompt">{t("prompt")}</label>
 			<textarea
 				className="rounded-lg border border-slate-500 p-3"
 				name="prompt"
 				id="prompt"
 				rows={3}
-				maxLength={1024}
+				maxLength={batch ? 4099 : 1024}
+				value={draft}
+				autoComplete="off"
+				spellCheck={false}
 				required
 				disabled={pending}
-				onChange={() => setShare(false)}
+				onChange={(event) => {
+					setDraft(event.target.value);
+					setShare(false);
+				}}
 			/>
 			{agents.isError && <p role="alert">{t("agentError")}</p>}
 			{!pending && (share || (!agents.isError && !!agents.data?.length)) && (
@@ -260,24 +371,59 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 							: "pending"
 						: share
 							? "remoteSend"
-							: "send",
+							: batch
+								? "batchSend"
+								: "send",
 				)}
 			</button>
 			{error && <p role="alert">{t(error)}</p>}
-			{answer && (
-				<div aria-live="polite" className="grid min-w-0 gap-2">
-					<p className="whitespace-pre-wrap break-words">{answer.text}</p>
-					{answer.truncated && <p>{t("truncated")}</p>}
-					<p className="text-sm text-teal-300">
-						{answer.agent
-							? `${t("agent")} ${answer.agent}${answer.attempts === 2 ? ` · ${t("reassigned")}` : ""}`
-							: t("local")}{" "}
-						· {answer.tokens} {t("tokens")} · {answer.latency_ms} ms
-						{answer.tokens_per_second !== null &&
-							` · ${answer.tokens_per_second.toLocaleString(i18n.language, { maximumFractionDigits: 1 })} ${t("speed")}`}
-					</p>
-				</div>
+			{(turns.length > 0 || draft) && (
+				<button
+					type="button"
+					disabled={pending}
+					className="justify-self-start"
+					onClick={() => {
+						setTurns([]);
+						setDraft("");
+						setShare(false);
+						setZone("");
+						setError("");
+					}}
+				>
+					{t("clear")}
+				</button>
 			)}
+			<div
+				ref={transcript}
+				aria-live="polite"
+				className="grid max-h-96 gap-3 overflow-auto"
+			>
+				{turns.map(({ id, question, answer, failure }) => (
+					<div
+						key={id}
+						className="grid min-w-0 gap-2 rounded-lg border border-slate-500 p-3"
+					>
+						<strong className="whitespace-pre-wrap break-words">
+							{t("you")} · {question}
+						</strong>
+						{failure && <p role="alert">{t(failure)}</p>}
+						{answer && (
+							<>
+								<p className="whitespace-pre-wrap break-words">{answer.text}</p>
+								{answer.truncated && <p>{t("truncated")}</p>}
+								<p className="text-sm text-teal-300">
+									{answer.agent
+										? `${t("agent")} ${answer.agent}${answer.attempts === 2 ? ` · ${t("reassigned")}` : ""}`
+										: t("local")}{" "}
+									· {answer.tokens} {t("tokens")} · {answer.latency_ms} ms
+									{answer.tokens_per_second !== null &&
+										` · ${answer.tokens_per_second.toLocaleString(i18n.language, { maximumFractionDigits: 1 })} ${t("speed")}`}
+								</p>
+							</>
+						)}
+					</div>
+				))}
+			</div>
 		</form>
 	);
 }

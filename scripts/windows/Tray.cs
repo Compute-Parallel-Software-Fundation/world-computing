@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.10.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.12.0.0")]
 
 internal sealed class Tray : ApplicationContext
 {

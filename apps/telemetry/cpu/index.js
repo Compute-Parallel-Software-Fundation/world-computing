@@ -12,7 +12,12 @@ async function work(table, device, command, now = Date.now()) {
 	const claim = command?.action === "claim";
 	if (!claim && command?.action !== "result") return { status: 400 };
 	if (
-		Object.keys(command).length !== (claim ? 1 : 3) ||
+		Object.keys(command).length !==
+			(claim ? (command.job === undefined ? 1 : 2) : 3) ||
+		(claim &&
+			command.job !== undefined &&
+			(typeof command.job !== "string" ||
+				!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(command.job))) ||
 		(!claim &&
 			(typeof command.lease !== "string" || !Number.isInteger(command.count)))
 	)
@@ -37,11 +42,26 @@ async function work(table, device, command, now = Date.now()) {
 			filter: "PartitionKey eq 'diagnostic' and state eq 'queued'",
 		},
 	});
+	const queue = [];
 	for await (const row of tasks) {
 		if (!row.parts || row.state !== "queued" || row.expires <= now) continue;
 		const parts = JSON.parse(row.parts);
+		if (claim && parts.some((p) => p?.device === device.id && p.until > now))
+			return { status: 200, body: { state: "idle" } };
+		queue.push({ row, parts });
+	}
+	// All jobs have the same TTL, so expiration order is submission order.
+	queue.sort(
+		(a, b) => a.row.expires - b.row.expires || a.row.id.localeCompare(b.row.id),
+	);
+	for (const { row, parts } of queue) {
+		const retry = parts.findIndex(
+			(p) => p && p.count === undefined && p.until <= now,
+		);
 		const index = claim
-			? parts.findIndex((p) => !p || (p.count === undefined && p.until <= now))
+			? retry >= 0
+				? retry
+				: parts.findIndex((p) => !p)
 			: parts.findIndex(
 					(p) =>
 						p?.lease === command.lease &&
@@ -54,9 +74,13 @@ async function work(table, device, command, now = Date.now()) {
 		let body;
 		let state = "queued";
 		if (claim) {
-			if (parts.some((p) => p?.device === device.id && p.until > now)) continue;
+			if (command.job && command.job !== row.id) break;
 			const lease = randomUUID();
+			const missed = parts[index]
+				? [...(parts[index].missed ?? []), parts[index].device]
+				: [];
 			parts[index] = {
+				missed,
 				device: device.id,
 				lease,
 				started: now,
@@ -66,13 +90,20 @@ async function work(table, device, command, now = Date.now()) {
 		} else {
 			if (command.count !== counts[index]) return { status: 422 };
 			parts[index] = {
+				missed: parts[index].missed ?? [],
 				device: device.id,
 				count: command.count,
 				started: parts[index].started ?? null,
 				finished: now,
 			};
 			if (parts.every((p) => p?.count !== undefined)) state = "completed";
-			body = { state: "accepted" };
+			// Faster verified workers can request the next lot sooner; old clients wait 3 s.
+			const elapsed = now - (parts[index].started ?? now);
+			body = {
+				state: "accepted",
+				delay: Math.min(3, Math.max(1, Math.ceil(elapsed / 500))),
+				completed: state === "completed",
+			};
 		}
 		if (!row.etag) throw new Error("ETag absent");
 		try {

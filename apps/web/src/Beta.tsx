@@ -1,5 +1,5 @@
 import { type AccountInfo, PublicClientApplication } from "@azure/msal-browser";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
 	Admin,
@@ -22,7 +22,21 @@ const client = new PublicClientApplication({
 	cache: { cacheLocation: "sessionStorage" },
 });
 const ready = client.initialize().then(() => client.handleRedirectPromise());
+export type CpuRegion = {
+	country: string | null;
+	ready: number;
+	working: number;
+};
 type Status = {
+	catalog: {
+		ready: number;
+		working: number;
+		queued: number;
+		pending: number;
+		position: number | null;
+		estimate: number | null;
+		regions: CpuRegion[];
+	};
 	admin?: Directory;
 	quota: number;
 	paused: boolean;
@@ -151,7 +165,11 @@ async function request(
 	return response.json();
 }
 
-export default function Beta() {
+export default function Beta({
+	renderFlows,
+}: {
+	renderFlows: (regions: CpuRegion[]) => ReactNode;
+}) {
 	const [status, setStatus] = useState<Status>();
 	const [busy, setBusy] = useState(true);
 	const [tab, setTab] = useState("Membres");
@@ -184,11 +202,7 @@ export default function Beta() {
 	const active =
 		(status?.job?.state === "queued" && status.job.cpu) ||
 		status?.admin?.jobs.some((job) => job.cpu && job.state === "queued");
-	const interval = active
-		? 3000
-		: status?.admin && tab !== "Membres"
-			? 15000
-			: 0;
+	const interval = active ? 3000 : status ? 15000 : 0;
 	useEffect(() => {
 		if (!interval || busy || !account) return;
 		let cancelled = false;
@@ -261,6 +275,7 @@ export default function Beta() {
 		}
 	}
 	const queued = status?.job?.state === "queued";
+	const catalog = status?.catalog;
 	return (
 		<article id="beta" className="chart">
 			{header &&
@@ -325,6 +340,32 @@ export default function Beta() {
 			</h2>
 			{error && <p role="alert">{error}</p>}
 			{syncError && <p role="alert">{syncError}</p>}
+			{catalog && (
+				<section aria-label="Catalogue CPU">
+					<h3>Réseau de calcul communautaire · CPU</h3>
+					<div className="cpu-summary">
+						<strong>{catalog.ready} PC disponibles</strong>
+						<span>{catalog.working} en calcul</span>
+						<span>
+							{catalog.queued} tâche(s) active(s) · {catalog.pending} lot(s)
+							restant(s)
+						</span>
+					</div>
+					<p>
+						{catalog.position &&
+							`Votre position : ${catalog.position}/${catalog.queued} · `}
+						{status?.paused
+							? "File suspendue"
+							: catalog.estimate == null
+								? "Durée inconnue : aucun agent CPU actif."
+								: `Nouvelle tâche : ≈ ${catalog.estimate} s, attente comprise${catalog.estimate >= 120 ? " · risque d’expiration" : ""}.`}
+					</p>
+					<details>
+						<summary>Flux CPU par pays déclaré</summary>
+						{renderFlows(catalog.regions)}
+					</details>
+				</section>
+			)}
 			{status?.admin && (
 				<Admin
 					data={status.admin}
@@ -336,7 +377,7 @@ export default function Beta() {
 				/>
 			)}
 			<p>
-				Bêta 0.10.0 · compter les nombres premiers jusqu’à 1 000 000 en quatre
+				Bêta 0.12.0 · compter les nombres premiers jusqu’à 1 000 000 en quatre
 				lots sur les PC volontaires. Aucun texte, document ou GPU. Le calcul et
 				la simulation partagent le quota. Sans PC actif, la tâche expire après
 				120 s.
@@ -351,6 +392,13 @@ export default function Beta() {
 				<p>
 					{status.job ? jobLabel(status.job) : "Aucune tâche"} ·{" "}
 					{status.remaining}/{status.quota} restants aujourd’hui (UTC).
+				</p>
+			)}
+			{status && (
+				<p>
+					IA privée : ouvrez le tableau de bord depuis l’icône OCN sur votre PC
+					pour discuter avec le modèle GGUF et traiter des lots indépendants. Ce
+					portail ne reçoit ni questions ni réponses.
 				</p>
 			)}
 			{status && (

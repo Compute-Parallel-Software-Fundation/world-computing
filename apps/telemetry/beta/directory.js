@@ -107,17 +107,110 @@ function gpuPreview(device, cards, probe, session, fresh, busy, now) {
 	};
 }
 
-async function overview(table, identity, network, now, paused) {
-	const [profiles, tasks, readings, access, presence, probes, sessions] =
-		await Promise.all([
-			partition(table, "member"),
-			partition(table, "diagnostic"),
-			network.readings(),
-			partition(table, "access"),
-			partition(table, "cpuPresence"),
-			partition(table, "gpuProbe"),
-			partition(table, "gpuSession"),
-		]);
+function cpuCatalog(devices, tasks, access, presence, now, paused) {
+	const stats = new Map();
+	const regions = new Map();
+	const queue = [];
+	let pending = 0;
+	for (const pc of devices.values()) {
+		if (!pc.cpu || pc.suspended || pc.revoked) continue;
+		const worker = presence.get(pc.id);
+		const online =
+			!!worker && worker.permission === pc.etag && now - worker.seen < 35000;
+		stats.set(pc.id, {
+			online,
+			busy: false,
+			verified: 0,
+			missed: 0,
+			times: [],
+			country: pc.country ?? null,
+		});
+	}
+	for (const row of tasks.values()) {
+		if (!row.parts || access.get(`user-${row.rowKey}`)?.suspended) continue;
+		const active = row.state === "queued" && row.expires > now;
+		if (active) queue.push(row);
+		for (const part of JSON.parse(row.parts)) {
+			if (active && part?.count === undefined) pending++;
+			if (!part) continue;
+			for (const id of part.missed ?? []) {
+				const previous = stats.get(id);
+				if (previous) previous.missed++;
+			}
+			const pc = stats.get(part.device);
+			if (!pc) continue;
+			if (part.count !== undefined) {
+				pc.verified++;
+				if (part.finished > part.started && part.started != null)
+					pc.times.push(part.finished - part.started);
+			} else if (active && part.until > now) pc.busy = true;
+			else if (row.state === "queued" && part.until <= now) pc.missed++;
+		}
+	}
+	queue.sort((a, b) => a.expires - b.expires || a.id.localeCompare(b.id));
+	const scores = new Map();
+	let ready = 0,
+		working = 0,
+		rate = 0;
+	for (const [id, pc] of stats) {
+		const samples = pc.verified + pc.missed;
+		const ms = pc.times.length
+			? Math.round(pc.times.reduce((a, b) => a + b, 0) / pc.times.length)
+			: null;
+		scores.set(id, {
+			samples,
+			reliability: samples ? Math.round((100 * pc.verified) / samples) : null,
+			ms,
+		});
+		if (paused || (!pc.online && !pc.busy)) continue;
+		const region = regions.get(pc.country) ?? {
+			country: pc.country,
+			ready: 0,
+			working: 0,
+		};
+		if (pc.busy) {
+			working++;
+			region.working++;
+		} else {
+			ready++;
+			region.ready++;
+		}
+		regions.set(pc.country, region);
+		const duration = ms ?? 1000;
+		rate += 1 / (duration / 1000 + Math.min(3, Math.ceil(duration / 500)));
+	}
+	return {
+		scores,
+		queue,
+		catalog: {
+			ready,
+			working,
+			pending,
+			queued: queue.length,
+			regions: [...regions.values()],
+			estimate: rate ? Math.ceil(8 + (pending + 4) / rate) : null,
+		},
+	};
+}
+
+async function overview(
+	table,
+	identity,
+	network,
+	now,
+	paused,
+	tasks,
+	devices,
+	access,
+	presence,
+	scores,
+) {
+	const [profiles, readings, probes, sessions] = await Promise.all([
+		partition(table, "member"),
+		network.readings(),
+		partition(table, "gpuProbe"),
+		partition(table, "gpuSession"),
+	]);
 	const jobs = Array.from(tasks, ([owner, row]) => ({
 		owner,
 		...currentJob(row, now, true),
@@ -129,7 +222,6 @@ async function overview(table, identity, network, now, paused) {
 				[],
 		),
 	);
-	const devices = await machines(table, network.agents, access);
 	const day = new Date(now).toISOString().slice(0, 10);
 	const members = Array.from(profiles, ([id, p]) => {
 		const policy = access.get(`user-${id}`);
@@ -171,6 +263,7 @@ async function overview(table, identity, network, now, paused) {
 							: "offline";
 		return {
 			id: device.id,
+			score: scores.get(device.id) ?? null,
 			owner: device.owner,
 			revoked: device.revoked,
 			cpu: device.cpu === true,
@@ -319,13 +412,38 @@ async function handle(table, identity, command, network, now = Date.now()) {
 		now,
 		policy?.quota ?? 20,
 	);
-	if (result.status === 200 && roles.includes("OCN.Admin")) {
+	if (result.status !== 200) return result;
+	const [tasks, access, presence] = await Promise.all([
+		partition(table, "diagnostic"),
+		partition(table, "access"),
+		partition(table, "cpuPresence"),
+	]);
+	const devices = await machines(table, network.agents, access);
+	const { scores, queue, catalog } = cpuCatalog(
+		devices,
+		tasks,
+		access,
+		presence,
+		now,
+		result.body.paused,
+	);
+	const position = queue.findIndex((row) => row.rowKey === owner);
+	result.body.catalog = {
+		...catalog,
+		position: position < 0 ? null : position + 1,
+	};
+	if (roles.includes("OCN.Admin")) {
 		result.body.admin = await overview(
 			table,
 			identity,
 			network,
 			now,
 			result.body.paused,
+			tasks,
+			devices,
+			access,
+			presence,
+			scores,
 		);
 	}
 	return result;

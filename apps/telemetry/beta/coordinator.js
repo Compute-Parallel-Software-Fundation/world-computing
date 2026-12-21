@@ -46,6 +46,7 @@ function currentJob(previous, now, includeParts = false) {
 			...(includeParts && {
 				parts: parts.map((p, index) => ({
 					number: index + 1,
+					retries: p?.missed?.length ?? 0,
 					device: p?.device ?? null,
 					state:
 						p?.count !== undefined

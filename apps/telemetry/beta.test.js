@@ -92,6 +92,69 @@ function memory() {
 const user = { owner: "fixture", roles: ["OCN.User"] };
 const admin = { owner: "operator", roles: ["OCN.Admin"] };
 const enqueue = { action: "enqueue" };
+test("CPU: FIFO across accounts, bounded claims, retries and private scores", async () => {
+	const table = memory();
+	const network = { agents: [], readings: async () => [] };
+	const another = { ...user, owner: "another" };
+	const primes = { action: "primes" };
+	const status = { action: "status" };
+	const claim = { action: "claim" };
+	const later = (await coordinate(table, another, primes, 200)).body.job;
+	const first = (await coordinate(table, user, primes, 100)).body.job;
+	for (const id of ["slow", "fast"])
+		await table.createEntity({
+			partitionKey: "access",
+			rowKey: `pc-${id}`,
+			owner: user.owner,
+			cpu: true,
+		});
+	const devices = await machines(table, []);
+	const fast = devices.get("fast"),
+		slow = devices.get("slow");
+	const view = async (who, now) =>
+		(await handle(table, who, status, network, now)).body;
+	assert.equal((await view(another, 201)).catalog.position, 2);
+	assert.equal((await view(user, 201)).catalog.estimate, null);
+	assert.equal(
+		(await work(table, fast, { ...claim, job: later.id }, 202)).body.state,
+		"idle",
+	);
+	const lease = (await work(table, slow, { ...claim, job: first.id }, 203))
+		.body;
+	assert.equal(lease.index, 0);
+	assert.equal((await work(table, slow, claim, 204)).body.state, "idle");
+	const live = await view(user, 205);
+	assert.deepEqual(live.catalog.regions, [
+		{ country: null, ready: 1, working: 1 },
+	]);
+	assert.ok(live.catalog.estimate > 0);
+	assert.equal(live.catalog.pending, 8);
+	assert.doesNotMatch(
+		JSON.stringify(live.catalog),
+		/fast|slow|reliability|fixture|another/,
+	);
+	const retry = (await work(table, fast, claim, 30203)).body;
+	assert.equal(retry.index, 0);
+	const result = await work(
+		table,
+		fast,
+		{ action: "result", lease: retry.lease, count: 22044 },
+		30500,
+	);
+	assert.equal(result.body.delay, 1);
+	const details = (await view(admin, 30501)).admin;
+	assert.equal(details.jobs.find((j) => j.id === first.id).parts[0].retries, 1);
+	assert.equal(
+		details.computers.find((pc) => pc.id === "slow").score.reliability,
+		0,
+	);
+	assert.deepEqual(details.computers.find((pc) => pc.id === "fast").score, {
+		reliability: 100,
+		samples: 1,
+		ms: 297,
+	});
+	assert.equal((await view(user, 65204)).catalog.estimate, null);
+});
 test("GPU preview ranks fresh diagnostics only, never dispatches or exposes them to users", async () => {
 	const table = memory();
 	const rows = [];

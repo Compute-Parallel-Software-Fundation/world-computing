@@ -138,7 +138,33 @@ un accès limité aux périphériques NVIDIA, 2 Gio de RAM et 30 s par agent.
 Ces limites ne plafonnent ni la VRAM ni la puissance et ne remplacent pas
 l'isolation entre VM. Le calcul GPU public reste désactivé.
 
-### Bêta Entra et client Windows 0.10.0 : disponibilité GPU simulée
+### Version 0.12.0 : IA privée
+
+Ouvrir le tableau de bord depuis l’icône Windows. Le [catalogue et la conversation](docs/inference-locale.md)
+restent sur le coordinateur privé. Le mode lot accepte deux à quatre questions
+indépendantes. L’envoi aux répliques privées exige un accord pour chaque envoi,
+jamais reconduit. L’inférence publique reste fermée.
+
+### Bêta Entra et client Windows : réseau de calcul communautaire
+
+Le catalogue CPU réservé aux membres Entra distingue les agents ayant demandé
+du travail depuis moins de 35 s des simples sondes. Il indique la file, votre
+position et une durée indicative avant soumission : lots en cours et à venir,
+débit des agents actifs (1 s par lot sans historique), délai de reprise et
+8 s d’attente initiale estimée. Aucun délai garanti. La carte regroupe les PC
+par pays déjà déclaré ; les flux sont schématiques, jamais déduits des IP.
+
+Le coordinateur sert les tâches CPU les plus anciennes ayant des lots libres,
+en reprenant d’abord leurs baux expirés. Après vérification, les clients 0.11.0
+redemandent un lot après 1 à 3 s selon la durée observée, réseau compris.
+Les anciens clients gardent leur délai de 3 s. Pour un test borné, le client
+`cpu_worker.py --job UUID` ne traite que cette tâche, sans passer devant
+les précédentes, et arrête les demandes après 120 s au maximum.
+La fiabilité par PC, réservée aux administrateurs, est le pourcentage de lots
+vérifiés parmi les tentatives vérifiées ou échues sur les dernières tâches
+conservées par compte. Ce n’est ni une réputation permanente ni une preuve de calcul.
+
+#### Disponibilité GPU simulée
 
 Dans la zone de notification, **Disponibilité GPU → Configurer et démarrer**
 ouvre les réglages pour cette session seulement. Par défaut : 22 h à 7 h locales,

@@ -9,6 +9,27 @@ Tailscale ou un agent. Le tableau de bord peut donc indiquer zéro nœud
 alors que le modèle fonctionne. Le registre PostgreSQL reste requis pour
 le tableau de bord. Ne pas lancer le collecteur pour ce test.
 
+## Conversation et lots (0.12.0)
+
+Le catalogue privé (`GET /api/v1/models/catalog`, authentification opérateur)
+regroupe les déclarations en ligne par empreinte et indique le modèle chargé,
+sa taille et le périphérique. Une déclaration n’est pas une autorisation.
+Seul le modèle chargé est utilisable ; les fichiers voisins ne sont pas analysés.
+
+Le navigateur affiche les 20 dernières entrées en mémoire. Une question locale
+peut reprendre jusqu’à quatre échanges locaux complets, du plus récent au plus
+ancien dans un budget de 2 800 octets UTF-8 incluant la question. La question
+courante reste entière. **Effacer les échanges** vide également le brouillon.
+
+En mode lot, saisir 2 à 4 questions indépendantes, une par ligne. Le moteur
+local a un seul créneau : il les traite successivement. Avec consentement,
+le navigateur envoie simultanément autant de questions qu’il y a d’agents
+libres, en série si une zone est imposée. Le coordinateur choisit la réplique
+compatible selon les performances et la charge, avec une seule réattribution.
+Les réponses apparaissent dans l’ordre de saisie. Ni les lots ni les questions
+distantes ne reprennent ou n’alimentent le contexte local. Aucun découpage
+du modèle entre GPU. Les courbes de puissance concernent les cartes entières.
+
 ## Profil Qwen3 14B sur GPU de 16 Gio
 
 Le profil utilise [Qwen3-14B-Q5_K_M.gguf d'Unsloth](https://huggingface.co/unsloth/Qwen3-14B-GGUF/tree/a04a82c4739b3ef5fa6da7d10261db2c67dd1985)

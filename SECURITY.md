@@ -2,7 +2,21 @@
 
 ## Conditions de sortie de la bêta
 
-En 0.10.0, une session volontaire peut déclarer la VRAM proposée et les Wh
+En 0.12.0, la conversation reste en mémoire dans le navigateur. Seule la route
+locale accepte des échanges antérieurs, sous forme de paires question/réponse.
+La route distribuée refuse l’historique, exige `scope: "trusted"` et ne reçoit
+que les questions autorisées pour cet envoi. Ne pas transmettre de contenu
+confidentiel aux agents : leur opérateur peut lire chaque question reçue.
+Le catalogue GGUF et les textes ne sont pas publiés dans Azure.
+
+En 0.11.0, les membres Entra non suspendus voient les effectifs CPU et les
+flux agrégés par pays volontairement déclaré, même pour un seul PC. Aucune IP
+ne sert à la carte. Les tentatives réattribuées conservent les identifiants
+pseudonymes sur la dernière tâche pour calculer les scores administratifs.
+L’identifiant de tâche facultatif du client de test ne remplace ni la clé de
+machine ni l’autorisation CPU ; il restreint uniquement les lots acceptés.
+
+Une session volontaire peut déclarer la VRAM proposée et les Wh
 mesurés sur 24 h. La partition privée `gpuSession` conserve le dernier couple
 par PC avec l’heure serveur. Sans offre de moins de 45 s, aucun lot simulé.
 L’offre peut indiquer indirectement une période d’activité. Horaires, tarif

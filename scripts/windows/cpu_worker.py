@@ -1,5 +1,6 @@
 """Calcul CPU volontaire : quatre intervalles fixes, sans code distant."""
 
+import argparse
 import json
 import threading
 from http.client import HTTPException, HTTPSConnection
@@ -48,10 +49,14 @@ def exchange(token: str, command: dict[str, object]) -> dict[str, object]:
         connection.close()
 
 
-def contribute(token: str, stop: threading.Event) -> None:
+def contribute(token: str, stop: threading.Event, job: str | None = None) -> None:
+    claim: dict[str, object] = {"action": "claim"}
+    if job is not None:
+        claim["job"] = str(UUID(job))
     while not stop.is_set():
-        reply = exchange(token, {"action": "claim"})
+        reply = exchange(token, claim)
         state = reply.get("state")
+        delay = 15
         if state == "work":
             index, lease = reply.get("index"), reply.get("lease")
             if (
@@ -66,9 +71,18 @@ def contribute(token: str, stop: threading.Event) -> None:
             for _ in range(3):
                 if stop.is_set():
                     return
-                state = exchange(
+                result = exchange(
                     token, {"action": "result", "lease": lease, "count": count}
-                ).get("state")
+                )
+                state = result.get("state")
+                if state == "accepted":
+                    wait = result.get("delay", 3)
+                    if type(wait) is not int or not 1 <= wait <= 3:
+                        raise ValueError("Délai de contribution invalide")
+                    delay = wait
+                    if job and result.get("completed") is True:
+                        print("Tâche vérifiée · arrêt du test", flush=True)
+                        return
                 if state != "conflict" or stop.wait(0.5):
                     break
         labels = {
@@ -80,18 +94,28 @@ def contribute(token: str, stop: threading.Event) -> None:
         if not isinstance(state, str) or state not in labels:
             raise ValueError("Statut CPU invalide")
         print(labels[state], flush=True)
-        stop.wait(3 if state == "accepted" else 15)
+        stop.wait(delay)
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--job", type=UUID, help="Limiter le test à une tâche CPU pendant 120 s maximum"
+    )
+    args = parser.parse_args()
     if not DEVICE.exists():
         raise SystemExit("Inscrire le PC avant de contribuer")
     stopped = threading.Event()
-    threading.Thread(
-        target=tray_commands, args=(stopped, threading.Event()), daemon=True
-    ).start()
+    if args.job:
+        timeout = threading.Timer(120, stopped.set)
+        timeout.daemon = True
+        timeout.start()
+    else:
+        threading.Thread(
+            target=tray_commands, args=(stopped, threading.Event()), daemon=True
+        ).start()
     try:
-        contribute(device(), stopped)
+        contribute(device(), stopped, str(args.job) if args.job else None)
     except (OSError, HTTPException, ValueError) as error:
         raise SystemExit(
             f"Communication CPU interrompue ({type(error).__name__})"

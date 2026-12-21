@@ -18,6 +18,7 @@ import {
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 import atlas from "world-atlas/countries-110m.json";
+import type { CpuRegion } from "./Beta";
 import "./community.css";
 
 type Stats = {
@@ -107,6 +108,68 @@ const countries = shapes.features.map((shape, index) => ({
 	d: path(shape) ?? "",
 	center: path.centroid(shape),
 }));
+
+function CpuFlows({
+	rows,
+	codes,
+}: {
+	rows: CpuRegion[];
+	codes: Record<string, string>;
+}) {
+	return (
+		<div className="cpu-flows">
+			<p>
+				Coordinateur → PC volontaires · tracés schématiques, sans localisation
+				IP.
+			</p>
+			<svg viewBox="0 0 950 510" aria-label="Flux CPU par pays déclaré">
+				{countries.map((c) => (
+					<path key={c.index} d={c.d} fill="#e0e4e9" stroke="white" />
+				))}
+				{rows.map((row) => {
+					if (!row.country) return null;
+					const code = codes[row.country];
+					const center = countries.find((c) => c.id === code)?.center;
+					if (!center) return null;
+					const [x, y] = center;
+					return (
+						<g key={row.country}>
+							{row.working > 0 && (
+								<path
+									d={`M475,490 Q${x},450 ${x},${y}`}
+									fill="none"
+									stroke="#e1051c"
+									strokeWidth={2}
+								/>
+							)}
+							<circle
+								cx={x}
+								cy={y}
+								r={6}
+								fill={row.working ? "#e1051c" : "#191b20"}
+							>
+								<title>
+									{nameOf(row.country)} · {row.ready} disponibles ·{" "}
+									{row.working} en calcul
+								</title>
+							</circle>
+						</g>
+					);
+				})}
+				<text x="475" y="505" textAnchor="middle">
+					Coordinateur OCN
+				</text>
+			</svg>
+			{!rows.length && <p>Aucun agent CPU actif.</p>}
+			{rows.map((row) => (
+				<p key={row.country ?? "unknown"}>
+					{row.country ? nameOf(row.country) : "Pays non déclaré"} : {row.ready}{" "}
+					disponibles · {row.working} en calcul
+				</p>
+			))}
+		</div>
+	);
+}
 
 function World({ stats: s }: { stats: Stats }) {
 	const [selected, select] = useState("");
@@ -595,7 +658,11 @@ function Dashboard() {
 				)}
 				{!localBuild && (
 					<Suspense fallback={<p>Chargement de la bêta…</p>}>
-						<Beta />
+						<Beta
+							renderFlows={(rows) => (
+								<CpuFlows rows={rows} codes={codes.data ?? {}} />
+							)}
+						/>
 					</Suspense>
 				)}
 			</main>

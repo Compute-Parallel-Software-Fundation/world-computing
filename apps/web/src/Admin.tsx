@@ -49,6 +49,11 @@ const gpuReasons = {
 	candidate: "Candidat pour la simulation",
 };
 type Computer = {
+	score: {
+		samples: number;
+		reliability: number | null;
+		ms: number | null;
+	} | null;
 	gpu: {
 		reason: keyof typeof gpuReasons;
 		free: number | null;
@@ -101,6 +106,7 @@ export type Directory = {
 		owner: string;
 		parts?: {
 			number: number;
+			retries: number;
 			device: string | null;
 			state: keyof typeof stages;
 			durationMs: number | null;
@@ -401,6 +407,14 @@ export function Admin({
 								<b className="cpu-state" data-state={pc.state}>
 									{presence[pc.state]}
 								</b>
+								{pc.score && (
+									<p>
+										Fiabilité CPU ·{" "}
+										{pc.score.reliability === null
+											? "Pas encore de mesure"
+											: `${pc.score.reliability} % sur ${pc.score.samples} tentative(s) · moyenne ${duration(pc.score.ms)} par lot`}
+									</p>
+								)}
 								<p>
 									{pc.last
 										? `${pc.gpus} GPU · ${(pc.vram / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} Gio VRAM · ${date(pc.last)}`
@@ -553,6 +567,8 @@ export function Admin({
 														<td>
 															<span className="cpu-state" data-state={p.state}>
 																{stages[p.state]}
+																{p.retries > 0 &&
+																	` · ${p.retries} réattribution(s)`}
 															</span>
 														</td>
 														<td>{duration(p.durationMs)}</td>
