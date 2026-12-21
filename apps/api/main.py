@@ -5,7 +5,7 @@ import logging
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Never, Self
+from typing import Annotated, Literal, Never, Self
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -88,6 +88,7 @@ async def agents(response: Response) -> list[str]:
 
 
 class RemotePrompt(Prompt):
+    scope: Literal["trusted"]
     zone: Zone | None = None
 
 

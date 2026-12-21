@@ -20,6 +20,10 @@ void i18n.use(initReactI18next).init({
 				...supervisionFr,
 				network: "Réseau privé",
 				inference: "Inférence · llama.cpp",
+				privateLocal: "Privé · ce PC uniquement",
+				privateTrusted: "Privé · agents approuvés en mTLS 1.3",
+				publicClosed:
+					"Public · indisponible. Aucune requête ne sera envoyée au réseau public.",
 				distribute:
 					"Autoriser l’envoi de cette question à un agent approuvé et, en cas d’échec, à un seul autre. Ces PC peuvent lire la question. Évitez toute donnée sensible.",
 				agents: "Agents de calcul libres",
@@ -29,15 +33,15 @@ void i18n.use(initReactI18next).init({
 				reassigned: "Réattribution effectuée",
 				remoteFailure:
 					"Aucune réponse complète des agents. Vérifiez leur disponibilité.",
-				remoteSend: "Envoyer aux agents",
+				remoteSend: "Envoyer aux agents approuvés",
 				remotePending: "Génération sur le réseau privé…",
 				local: "Local",
 				agentError: "Liste des agents indisponible. Mode local uniquement.",
 				prompt: "Votre question",
-				send: "Générer",
+				send: "Générer sur ce PC",
 				pending: "Génération en cours…",
 				disclaimer:
-					"Par défaut, le traitement reste sur ce PC. Le modèle peut se tromper. Vérifiez ses réponses.",
+					"Pour les documents confidentiels, restez sur ce PC. Un agent distant peut lire la question même si le transport est chiffré. Vérifiez les réponses du modèle.",
 				failed: "Le moteur local ne répond pas. Vérifiez son démarrage.",
 				busy: "Une génération est déjà en cours. Réessayez plus tard.",
 				shorten: "Demande refusée. Essayez une question plus courte.",
@@ -152,6 +156,7 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 							headers: { ...headers, "Content-Type": "application/json" },
 							body: JSON.stringify({
 								prompt,
+								...(remote ? { scope: "trusted" } : {}),
 								...(remote && zone ? { zone } : {}),
 							}),
 							signal: AbortSignal.timeout(remote ? 200000 : 95000),
@@ -189,6 +194,12 @@ function LocalInference({ token, nodes }: { token: string; nodes: Machine[] }) {
 			<h2 className="text-xl font-bold">
 				{t("inference")} · {models.data[0]}
 			</h2>
+			<strong aria-live="polite">
+				{t(
+					(pending ? remotePending : share) ? "privateTrusted" : "privateLocal",
+				)}
+			</strong>
+			<p className="text-sm text-slate-400">{t("publicClosed")}</p>
 			<p className="text-sm text-slate-300">{t("disclaimer")}</p>
 			<label htmlFor="prompt">{t("prompt")}</label>
 			<textarea

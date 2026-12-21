@@ -91,8 +91,9 @@ Sous `/api/v1`, JSON, authentification `Authorization: Bearer …` sauf santé :
   Appel sur le coordinateur, sans réservation ni persistance du contenu.
 - `GET /inference/agents` (opérateur) : alias libres sur le canal mTLS, liste
   vide quand il est désactivé. Un signal de télémétrie seul ne suffit pas.
-- `POST /inference/distributed` (opérateur) : même corps que `/inference`.
-  Choisir explicitement cette route autorise la transmission de cette seule
+- `POST /inference/distributed` (opérateur) : depuis 0.7.1, ajouter obligatoirement
+  `"scope": "trusted"` au corps de `/inference` (sinon 422, y compris pour
+  `"public"`). Cette autorisation concerne la transmission de cette seule
   question et une réattribution au maximum. Retour enrichi de `agent` et
   `attempts` (1 ou 2), latence totale des tentatives, débit du dernier moteur.
   Erreur 503 si aucun agent libre au départ, 502 après échec sans reprise

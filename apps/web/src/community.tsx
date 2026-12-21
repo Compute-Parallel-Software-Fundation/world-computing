@@ -525,6 +525,11 @@ function Dashboard() {
 						<h1>
 							Le réseau <em>en chiffres.</em>
 						</h1>
+						<p>
+							<strong>Réseau public · observation uniquement.</strong> Les
+							demandes de calcul sont désactivées. Les machines déclarées ne
+							sont pas automatiquement approuvées pour le calcul privé.
+						</p>
 						<div className="tiles">
 							<Tile
 								label="Membres"

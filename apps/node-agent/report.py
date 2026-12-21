@@ -10,7 +10,7 @@ from http.client import HTTPConnection, HTTPSConnection
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from agent import measure
+from agent import measure, telemetry_tls
 
 
 def submit(origin: str, token: str | None, code: str | None) -> str | None:
@@ -24,7 +24,9 @@ def submit(origin: str, token: str | None, code: str | None) -> str | None:
         raise ValueError("Adresse du portail invalide")
     connection: HTTPConnection
     if url.scheme == "https":
-        connection = HTTPSConnection(url.hostname, url.port, timeout=12)
+        connection = HTTPSConnection(
+            url.hostname, url.port, timeout=12, context=telemetry_tls()
+        )
     elif url.scheme == "http" and url.hostname == "127.0.0.1":
         connection = HTTPConnection(url.hostname, url.port, timeout=12)
     else:

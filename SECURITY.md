@@ -1,5 +1,25 @@
 # Sécurité du prototype
 
+## Confidentialité des calculs
+
+1. **Réseau public** : l’observatoire publie des agrégats. Seules les sondes
+   approuvées peuvent déposer des mesures. Ni requête de calcul ni accès au
+   coordinateur. Le calcul public reste fermé tant que l’identité et
+   l’isolation ne sont pas validées ; il devra exclure les données sensibles.
+2. **Coordinateur privé** : local par défaut. Toute distribution exige le
+   jeton opérateur et `scope: "trusted"` pour cette requête. Seuls les
+   agents mTLS approuvés sont éligibles, y compris pour l’unique reprise.
+   Une empreinte d’observatoire ne donne aucun droit de calcul.
+3. **Moteurs** : processus locaux liés à `127.0.0.1`, non publiés sur Internet.
+   Cette séparation réseau n’est ni un bac à sable ni une enclave matérielle.
+   Tout hôte exécutant une tâche peut lire ses entrées et sorties. Pour des
+   documents confidentiels, garder le calcul sur son propre poste de confiance.
+
+Les canaux privés utilisent mTLS 1.3. Depuis la version Windows 0.7.1,
+les clients HTTPS d’inventaire et de télémétrie exigent également TLS 1.3
+avec vérification du serveur. Cela ne modifie pas le minimum TLS des navigateurs
+ou des services Azure gérés. L’observation locale utilise la boucle locale.
+
 Le lanceur Windows réserve `%LOCALAPPDATA%\OCN\desktop` au compte Windows
 courant (ACL). Le mot de passe propriétaire PostgreSQL est protégé par DPAPI
 utilisateur ; les clés mTLS sont protégées par les permissions du dossier.

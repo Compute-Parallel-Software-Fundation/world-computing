@@ -66,8 +66,14 @@ def test_inference(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert client.post(path, json=body).status_code == 401
     assert client.post(path, json=body, headers=headers).status_code == 503
     assert client.post(path + "/distributed", json=body).status_code == 401
+    for unapproved in (body, {**body, "scope": "public"}, {**body, "scope": "local"}):
+        response = client.post(path + "/distributed", json=unapproved, headers=headers)
+        assert response.status_code == 422
+        assert body["prompt"] not in response.text
     assert (
-        client.post(path + "/distributed", json=body, headers=headers).status_code
+        client.post(
+            path + "/distributed", json={**body, "scope": "trusted"}, headers=headers
+        ).status_code
         == 503
     )
     assert client.get(path + "/agents", headers=headers).json() == []

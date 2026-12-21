@@ -43,7 +43,10 @@
       <p>Seuls les agents approuvés, connectés, libres et compatibles avec le modèle sont éligibles. Le coordinateur compare leur fiabilité, leur débit de génération observé, leur mémoire vidéo libre, leur latence et leur charge GPU.</p>
       <p>Vous pouvez limiter une question à une zone déclarée par les contributeurs. Aucun repérage par IP ou GPS. Ce filtre reste obligatoire en cas de réattribution ; il ne certifie pas la localisation physique.</p>
     </details>
-    <details><summary>Qui peut lire ma question ?</summary><p>Par défaut, le calcul reste local. Si vous autorisez l’envoi d’une question, les agents choisis peuvent en lire le contenu. Le chiffrement protège le transport, pas d’un participant malveillant. Ne partagez jamais de données sensibles.</p></details>
+    <details open><summary>Qui peut lire ma question ?</summary>
+      <p><b>Privé · par défaut sur ce PC.</b> Pour un document confidentiel, restez en local. Sur accord explicite pour chaque demande, le coordinateur peut choisir un agent approuvé et, en cas d’échec, un second. TLS 1.3 avec authentification mutuelle protège le transport, mais chaque agent sollicité peut lire le contenu.</p>
+      <p><b>Public · calcul désactivé.</b> L’observatoire affiche des statistiques agrégées. Inscrire un PC ne l’autorise pas à traiter des questions. Le futur calcul public sera réservé aux données non sensibles, après validation des identités et de l’isolation des moteurs.</p>
+    </details>
   </section>
   <section id="installer">
     <p class="tag">02 / Client Windows · v{{VERSION}}</p>

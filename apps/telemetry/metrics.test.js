@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { valid, aggregate } = require("./metrics");
+const { createHash, randomBytes } = require("node:crypto");
+const network = require("./network");
 const report = {
 	cpu: 7,
 	ram: 16000,
@@ -10,6 +12,44 @@ const report = {
 	runs: 3,
 	speed: 10,
 };
+test("an invitation permits telemetry only and can be revoked", async (t) => {
+	const token = randomBytes(32).toString("hex");
+	const digest = createHash("sha256").update(token).digest("hex");
+	const context = { log: { error: assert.fail } };
+	const storage = t.mock.method(
+		globalThis,
+		"fetch",
+		async () => new Response(null, { status: 204 }),
+	);
+	const headers = { "x-ocn-agent": token };
+	const original = {
+		agents: process.env.OCN_AGENTS,
+		sas: process.env.OCN_TABLE_SAS,
+	};
+	t.after(() => {
+		if (original.agents === undefined) delete process.env.OCN_AGENTS;
+		else process.env.OCN_AGENTS = original.agents;
+		if (original.sas === undefined) delete process.env.OCN_TABLE_SAS;
+		else process.env.OCN_TABLE_SAS = original.sas;
+	});
+	process.env.OCN_TABLE_SAS = "mock";
+	process.env.OCN_AGENTS = JSON.stringify([{ digest, owner: "a".repeat(32) }]);
+	await network(context, { method: "POST", headers: {}, body: report });
+	assert.equal(context.res.status, 401);
+	await network(context, {
+		method: "POST",
+		headers,
+		body: { ...report, prompt: "private" },
+	});
+	assert.equal(context.res.status, 422);
+	assert.equal(storage.mock.callCount(), 0);
+	await network(context, { method: "POST", headers, body: report });
+	assert.equal(context.res.status, 200);
+	process.env.OCN_AGENTS = "[]";
+	await network(context, { method: "POST", headers, body: report });
+	assert.equal(context.res.status, 401);
+	assert.equal(storage.mock.callCount(), 1);
+});
 test("strictly numerical reports, without identifying fields", () => {
 	assert.ok(valid(report));
 	assert.ok(valid({ ...report, runs: 0, speed: null }));

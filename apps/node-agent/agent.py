@@ -96,6 +96,12 @@ def measure(*, inventory: bool = False) -> dict[str, object]:
     }
 
 
+def telemetry_tls() -> ssl.SSLContext:
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    return context
+
+
 def send(host: str, ctx: ssl.SSLContext, sample: dict[str, object]) -> None:
     start = time.monotonic()
     with (

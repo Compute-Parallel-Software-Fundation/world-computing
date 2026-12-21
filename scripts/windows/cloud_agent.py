@@ -16,7 +16,7 @@ import win32crypt
 from launch import DB_PORT, HOME, HOST, ROOT, STATE, private_directory, tray_commands
 
 sys.path.insert(0, str(ROOT / "apps" / "node-agent"))
-from agent import measure
+from agent import measure, telemetry_tls
 
 DIRECTORY = HOME / "cloud-monitor"
 DEVICE = DIRECTORY / "agent.dpapi"
@@ -89,7 +89,7 @@ def payload(
 
 
 def send(token: str, body: dict[str, object]) -> None:
-    connection = HTTPSConnection(SITE, timeout=12)
+    connection = HTTPSConnection(SITE, timeout=12, context=telemetry_tls())
     try:
         connection.request(
             "POST",
