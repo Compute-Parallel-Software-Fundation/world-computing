@@ -1,10 +1,10 @@
 :root {
-	color-scheme: dark;
-	--ink: #f1f7ee;
-	--mint: #7ef5c0;
-	--line: #284244;
-	--muted: #b1c6c5;
-	background: #071416;
+	color-scheme: light;
+	--ink: #18191c;
+	--mint: #d4051c;
+	--line: #d9dce0;
+	--muted: #50555c;
+	background: #f6f7f8;
 	color: var(--ink);
 	font:
 		17px / 1.6 "Segoe UI",
@@ -17,7 +17,7 @@ body {
 	margin: auto;
 	max-width: 1440px;
 	padding: 0 6%;
-	background: radial-gradient(ellipse 50% 25% at 83% 12%, #103837, transparent);
+	border-top: 5px solid #e1051c;
 }
 header,
 nav,
@@ -71,7 +71,7 @@ summary:hover {
 	text-underline-offset: 0.35em;
 }
 :focus-visible {
-	outline: 3px solid #ffc674;
+	outline: 3px solid #ae0015;
 	outline-offset: 5px;
 }
 .hero,
@@ -126,7 +126,7 @@ h1 {
 }
 em {
 	font:
-		italic 1em Georgia,
+		700 1em "Segoe UI",
 		serif;
 	letter-spacing: -0.055em;
 }
@@ -148,7 +148,7 @@ b {
 }
 .button {
 	background: var(--mint);
-	color: #072521;
+	color: white;
 	border-radius: 6px;
 	padding: 0.9rem 1.25rem;
 	justify-content: space-between;
@@ -159,7 +159,7 @@ b {
 	font: 1.55rem / 1 monospace;
 }
 .button:hover {
-	background: #beffdd;
+	background: #ac0016;
 	text-decoration: none;
 }
 figure {
@@ -173,7 +173,7 @@ canvas {
 	display: block;
 }
 figcaption {
-	color: #93b8b6;
+	color: var(--muted);
 	font-size: 0.67rem;
 }
 blockquote {
@@ -184,7 +184,7 @@ blockquote {
 	margin: 0;
 	padding: 5rem 6%;
 	border-left: 2px solid var(--mint);
-	background: linear-gradient(100deg, #102e2e, transparent);
+	background: white;
 }
 blockquote em {
 	letter-spacing: inherit;
@@ -208,26 +208,26 @@ article,
 	padding: clamp(1.2rem, 3vw, 2.3rem);
 	border-radius: 12px;
 	border: 1px solid var(--line);
-	background: #0c2022;
+	background: white;
 	min-width: 0;
 }
 article:nth-child(2) small,
 article:nth-child(2) .diagram {
-	color: #ffd292;
+	color: var(--ink);
 }
 .diagram {
 	justify-content: center;
 	gap: 0.6rem;
 	margin: 1.7rem 0;
 	padding: 1.3rem 0.5rem;
-	background: radial-gradient(#213b3c 1px, transparent 1px) 0 0 / 10px 10px;
+	background: radial-gradient(#dde0e4 1px, transparent 1px) 0 0 / 10px 10px;
 	font-size: 0.84rem;
 }
 .diagram span {
 	border: 1px solid;
 	border-radius: 4px;
 	padding: 0.45em;
-	background: #071416;
+	background: white;
 }
 details {
 	border-top: 1px solid var(--line);

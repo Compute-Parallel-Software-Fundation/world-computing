@@ -47,9 +47,9 @@ PROFILE = ROOT / "station.json"
 NETWORK = STATE / "network"
 
 
-def private_directory() -> None:
-    STATE.mkdir(parents=True, exist_ok=True)
-    if STATE.is_junction() or STATE.is_symlink():
+def private_directory(state: Path = STATE) -> None:
+    state.mkdir(parents=True, exist_ok=True)
+    if state.is_junction() or state.is_symlink():
         raise RuntimeError("Le dossier de données ne doit pas être un lien.")
     user = win32security.GetTokenInformation(
         win32security.OpenProcessToken(
@@ -65,7 +65,7 @@ def private_directory() -> None:
         user,
     )
     win32security.SetNamedSecurityInfo(
-        str(STATE),
+        str(state),
         win32security.SE_FILE_OBJECT,
         win32security.DACL_SECURITY_INFORMATION
         | win32security.PROTECTED_DACL_SECURITY_INFORMATION,
@@ -152,10 +152,11 @@ def configure(role: str, host: str, model: str, zone: str = "") -> None:
     PROFILE.with_suffix(".tmp").replace(PROFILE)
 
 
-def initialize() -> str:
-    secret = STATE / "postgres.dpapi"
+def initialize(state: Path = STATE) -> str:
+    data = state / "postgres"
+    secret = state / "postgres.dpapi"
     if not secret.exists():
-        if DATA.exists():
+        if data.exists():
             raise RuntimeError(
                 "Clé PostgreSQL manquante. Base existante laissée intacte."
             )
@@ -167,8 +168,8 @@ def initialize() -> str:
     password = win32crypt.CryptUnprotectData(secret.read_bytes(), None, None, None, 1)[
         1
     ].decode()
-    if not DATA.exists():
-        with tempfile.TemporaryDirectory(dir=STATE) as work:
+    if not data.exists():
+        with tempfile.TemporaryDirectory(dir=state) as work:
             pw = Path(work) / "initial"
             pw.write_text(password + "\n", encoding="ascii")
             cluster = Path(work) / "data"
@@ -193,10 +194,10 @@ def initialize() -> str:
             # Un lecteur Windows peut encore tenir un fichier après initdb.
             for attempt in range(11):
                 try:
-                    cluster.rename(DATA)
+                    cluster.rename(data)
                     break
                 except PermissionError:
-                    if DATA.exists() or attempt == 10:
+                    if data.exists() or attempt == 10:
                         raise
                     time.sleep(0.25)
     return password
@@ -288,6 +289,13 @@ def run(tray: bool) -> None:
     else:
         profile = Station(role="coordinator", host="", model=MODEL)
         engine = (SERVER, "CUDA0")
+    if profile.role == "observer":
+        if not tray:
+            raise SystemExit("Observatoire : utilisez OpenCompute.exe.")
+        print("OCN_OBSERVER", flush=True)
+        while not stopping():
+            quit_requested.wait(0.25)
+        return
     coordinator = profile.role == "coordinator"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     peers = []

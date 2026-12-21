@@ -55,6 +55,24 @@ les postes de calcul approuvés. L'assistant ne configure pas le pare-feu.
    Vérifier avant lancement les empreintes de chaque original et de sa copie
    par un second canal fiable avec `Get-FileHash -Algorithm SHA256 <chemin>`.
    La présence de `beta.crt` ou `gamma.crt` vaut approbation de cette identité.
+   Pour automatiser ce contrôle **à la place de la copie manuelle**, depuis
+   les sources OCN avec Python et cryptography installés, laisser OCN fermé,
+   placer uniquement le certificat public reçu dans un dossier temporaire,
+   puis utiliser les commandes suivantes. L'empreinte à saisir est celle du
+   fichier original obtenue indépendamment auprès de son propriétaire.
+
+   ```powershell
+   # Sur B ou C : remplacer l'adresse par celle de A
+   .\.venv\Scripts\python.exe scripts\windows\invitation.py server .\server.crt --host 100.80.0.1
+   # Sur A pour B (gamma pour C)
+   .\.venv\Scripts\python.exe scripts\windows\invitation.py beta .\agent.crt
+   ```
+
+   L'outil ne remplace pas une identité existante. Pour révoquer B, fermer
+   OCN sur A, retirer `beta.crt` du dossier réseau, supprimer son autorisation
+   Tailscale et relancer. Renouveler l'échange avant expiration (30 jours).
+   Le portail n'intervient pas dans cette confiance. Suspendre un compte web
+   **ne révoque pas** une invitation privée et inversement.
 4. Ouvrir A, puis B et C. Vérifier les mesures sur A. L'icône d'un contributeur
    indique le mode activé, pas une garantie de connexion. Chaque distribution
    nécessite aussi le consentement dans le tableau de bord de A.

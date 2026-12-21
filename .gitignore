@@ -1,4 +1,6 @@
 .env
+.env.*
+.vercel/
 *.key
 *.crt
 .venv/
@@ -9,3 +11,5 @@ dist/
 /OpenCompute.exe
 *.gguf
 *.safetensors
+*.device
+apps/web/community-dist/

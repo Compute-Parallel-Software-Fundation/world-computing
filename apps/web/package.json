@@ -5,20 +5,26 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:community": "tsc --noEmit && vite build --config community.vite.mjs",
     "test": "node --test src/stats.test.ts",
     "lint": "biome lint src"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",
+    "d3-geo": "3.1.1",
     "i18next": "27.2.16",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.4",
     "react-is": "19.3.1",
-    "recharts": "3.11.3"
+    "recharts": "3.11.3",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
+    "@types/d3-geo": "^3.1.0",
+    "@types/topojson-client": "^3.1.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",

@@ -1,0 +1,47 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { valid, aggregate } = require("./metrics");
+const report = {
+	cpu: 7,
+	ram: 16000,
+	available: 8000,
+	cards: [{ total: 8000, free: 2000, load: 30, temp: 55, watts: 18 }],
+	tokens: 300,
+	runs: 3,
+	speed: 10,
+};
+test("strictly numerical reports, without identifying fields", () => {
+	assert.ok(valid(report));
+	assert.ok(valid({ ...report, runs: 0, speed: null }));
+	assert.ok(!valid({ ...report, runs: 0 }));
+	assert.ok(!valid({ ...report, prompt: "private" }));
+	assert.ok(!valid({ ...report, available: 18000 }));
+	assert.ok(
+		!valid({ ...report, cards: [{ ...report.cards[0], name: "private" }] }),
+	);
+});
+test("publish declared countries from one owner, without inferring missing countries", () => {
+	const pc = { ...report, owner: "alpha", country: "CH", at: 1000 };
+	assert.deepEqual(
+		aggregate([pc, pc, { ...pc, country: null }], 1000).countries,
+		[{ country: "CH", owners: 1, machines: 2 }],
+	);
+});
+test("online window, weighted generation speed and distinct owners", () => {
+	const a = { ...report, owner: "alpha", country: "CH", at: 1000 };
+	const b = { ...a, owner: "beta", speed: 2, runs: 1 };
+	const s = aggregate([a, b, { ...a, at: 0 }], 60000);
+	assert.deepEqual(s.countries, [{ country: "CH", owners: 2, machines: 3 }]);
+	assert.equal(s.members, 2);
+	assert.equal(s.online, 2);
+	assert.equal(s.gpus, 3);
+	assert.equal(s.free_mib, 4000);
+	assert.equal(s.speed, 8);
+	assert.equal(s.tokens, 600);
+	assert.ok(!JSON.stringify(s).includes("alpha"));
+	assert.equal(
+		aggregate([a, b, { ...a, owner: "gamma" }], 61000).countries[0].owners,
+		3,
+	);
+	assert.equal(aggregate([a], 61000).tokens, null);
+});

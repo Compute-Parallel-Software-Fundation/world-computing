@@ -1,0 +1,7 @@
+-r ../api/requirements.txt
+argon2-cffi
+email-validator
+pycountry
+pywin32 ; sys_platform == "win32"
+cryptography
+-r ../node-agent/requirements.txt

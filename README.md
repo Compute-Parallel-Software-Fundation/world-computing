@@ -1,4 +1,4 @@
-# OpenCompute Network · Prototype privé
+# OpenCompute Network · Calcul privé et réseau communautaire
 
 > « La puissance de calcul de demain ne devrait pas appartenir uniquement à ceux qui possèdent les plus grands centres de données. Elle devrait aussi pouvoir être construite et partagée par tous. »
 
@@ -8,6 +8,266 @@ non lucratif est un objectif, pas un statut acquis. Voir les [règles de
 gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
+
+### Vitrine Azure Static Web Apps Free
+
+La vitrine publique est indépendante des comptes et du calcul privé.
+Compiler avec `npm.cmd --prefix apps\web run build:community -- --mode showcase`
+sans démarrer le portail local. Seule la correspondance ISO des pays est
+statique. La page interroge `GET /api/network` toutes les 20 secondes ;
+le graphique conserve les 90 derniers relevés de la page en mémoire.
+`.\.venv\Scripts\python.exe scripts\portal.py --showcase` génère
+`dist\ocn-vitrine.zip`. Déployer uniquement son contenu décompressé dans
+un répertoire vide et la fonction dans un répertoire voisin séparé
+(copier `host.json`, `package.json`, `metrics.js` et `network` depuis
+`apps\telemetry`). Depuis leur parent, lancer
+`swa deploy .\site --api-location .\api --api-language node --api-version 22 --env production --no-use-keychain` après
+authentification sur la ressource définie dans [showcase.bicep](infra/showcase.bicep).
+Ne jamais publier le dossier `dist` complet. Aucun binaire, compte, SMTP
+ou serveur PostgreSQL n'est nécessaire pour cette version.
+
+### Télémétrie Azure volontaire (Windows)
+
+**Depuis le client 0.7.0**, aucun terminal n'est nécessaire pour contribuer :
+
+1. Choisir **Observatoire uniquement** pour participer sans modèle, réseau
+   privé ni calcul. Les autres rôles disposent aussi du menu Azure.
+2. Laisser les deux cases Azure décochées pour ne rien envoyer. La première
+   autorise le matériel ; la seconde ajoute les statistiques locales sur 24 h.
+   Ces choix sont indépendants du calcul privé et du démarrage avec Windows.
+3. Ouvrir OCN, clic droit près de l'horloge → **Observatoire public Azure**
+   → **Copier mon empreinte d'inscription**. Transmettre uniquement cette
+   empreinte à l'opérateur par un canal de confiance. La copie ne publie rien.
+4. Après approbation, choisir **Activer / réessayer** et confirmer les
+   mesures souhaitées. Une invitation non approuvée interrompt les envois.
+   Le sous-menu indique l'état et ouvre le tableau public via **Voir le réseau**.
+5. **Désactiver le partage** mémorise le refus. Quitter OCN arrête sa sonde
+   jusqu'au lancement suivant sans changer le choix. À chaque réinstallation,
+   confirmer à nouveau les options souhaitées. L'identité Windows est conservée.
+
+Pour migrer depuis la sonde autonome, utiliser sa commande `stop` avant
+d'activer le partage intégré. Un verrou empêche les envois concurrents.
+La sonde autonome n'est pas contrôlée par le menu OCN.
+
+Le stockage [Azure Tables](infra/telemetry.bicep) conserve uniquement le
+dernier rapport par invitation. La fonction accepte les écritures HTTPS
+authentifiées et ne publie que des agrégats. Après 60 s sans signal,
+l'inventaire reste enregistré mais les mesures actives sont exclues.
+Avec une seule sonde, les agrégats reflètent ses valeurs. Ni nom du PC,
+ni modèle, ni questions ou réponses dans les rapports. Aucun accès au calcul.
+
+Alternative autonome depuis la racine, avec les dépendances Windows installées :
+
+```powershell
+.\.venv\Scripts\python.exe scripts\windows\cloud_agent.py invite
+.\.venv\Scripts\python.exe scripts\windows\cloud_agent.py check --tokens
+.\.venv\Scripts\python.exe scripts\windows\cloud_agent.py once --tokens
+.\.venv\Scripts\python.exe scripts\windows\cloud_agent.py start --tokens
+.\.venv\Scripts\python.exe scripts\windows\cloud_agent.py stop
+```
+
+`invite` crée un secret DPAPI et affiche uniquement son empreinte à transmettre
+à l'opérateur. `check` reste local. Avant `once` ou `start`, l'opérateur
+exécute `.\scripts\windows\configure_metrics.ps1` (prévisualisation, première
+invitation locale) puis ajoute `-Apply` pour publier la liste complète et
+renouveler le SAS HTTPS lecture/ajout/mise à jour de `readings` avant 90 jours.
+Conserver le registre maître `%LOCALAPPDATA%\OCN\cloud-monitor\registry.json`
+sur ce même profil opérateur. Pour ajouter une sonde, ajouter à `agents`
+un objet `digest` (empreinte) et `owner` (GUID aléatoire au format N,
+identique pour les PC du même contributeur). `country` est facultatif,
+ISO à deux lettres, publié dès le premier propriétaire ayant déclaré un PC.
+Aucune localisation par IP. Ne renseigner le pays qu'avec son accord.
+Pour révoquer, retirer l'entrée puis réappliquer : le rapport est ignoré
+mais pas effacé du stockage. Ne jamais distribuer les paramètres Azure.
+
+`start` émet toutes les 20 s environ jusqu'à `stop` depuis un autre terminal
+du même compte, sans démarrage automatique. Omettre `--tokens` pour limiter
+la sonde au matériel. Cette option lit en transaction seule les générations
+locales terminées commencées depuis 24 h, hors calcul distribué : somme des
+tokens et moyenne des débits pondérée par le nombre de débits mesurés.
+Une base indisponible donne des statistiques absentes, pas zéro. Ces mesures
+déclaratives ne prouvent ni l'identité ni le travail effectué.
+
+À cadence continue sur 30 jours : environ 129 600 écritures par sonde et
+129 600 lectures par onglet actif hors reprises et pagination. Le trafic,
+les quotas Free et le stockage sont à surveiller : 5 €/mois est une cible,
+pas un plafond de facturation.
+
+### Observatoire ouvert pendant le développement
+
+Le portail Windows `start` affiche `/membres/` sans compte. Il interroge
+la sonde locale à la demande, au plus une fois toutes les quatre secondes,
+et la santé du coordinateur privé sans reprendre sa session. Les 720 derniers
+échantillons restent en mémoire. La sonde ne crée ni membre ni PC inscrit.
+Les tâches et les performances d'inférence restent dans l'application privée.
+Le registre n'accepte que les rapports des appareils déjà autorisés ;
+les parcours d'inscription, de connexion et d'administration sont suspendus.
+Les instructions de création de compte et d'association ci-dessous décrivent
+le parcours antérieur, pas une option disponible sur la vitrine.
+
+Pour la future application d'entreprise Microsoft Entra ID, conserver
+l'observatoire public séparé des routes membres. Valider côté API la signature,
+l'émetteur, le tenant autorisé, l'audience et l'expiration avant de rattacher
+le couple `tid` + `oid` à un membre. Exiger un rôle d'application distinct
+pour l'administration. Aucun en-tête fourni par le navigateur ne donne ce rôle.
+
+### Variante portail complet : Hetzner Cloud + Coolify + PostgreSQL
+
+Le poste Windows prépare les fichiers sans Docker. Seul le serveur Linux
+construit le conteneur. La variante Vercel reste disponible séparément.
+
+1. Obtenir la délégation DNS de `open.compute.org` auprès du propriétaire
+   de `compute.org`. Sinon choisir un domaine contrôlé et adapter l'origine
+   dans `apps/community/vercel_entry.py` et le Host de la sonde du Dockerfile
+   avant génération. Prévoir un serveur x86-64 Ubuntu LTS, par exemple
+   4 vCPU, 8 Go de RAM, avec sauvegardes hors site. Installer
+   [Coolify](https://coolify.io/docs/get-started/installation) et limiter
+   SSH et l'administration au réseau de gestion. Seuls 80 et 443 sont
+   publics pour le portail. Ne pas publier 5432, 8080 ou les ports OCN.
+2. Créer une ressource PostgreSQL 17 dédiée dans le même environnement
+   Coolify, stockage persistant, accès interne, TLS activé. Le certificat
+   doit contenir le nom DNS utilisé par le client dans ses SAN. Monter le
+   certificat **public** de l'autorité en lecture seule dans l'application
+   (lisible par UID 10001), par exemple `/run/ocn/ca.crt`. Si le certificat
+   généré ne correspond pas, le remplacer ou utiliser PostgreSQL managé ;
+   ne pas désactiver la vérification. Appliquer [schema.sql](apps/community/schema.sql)
+   via la console SQL avec un rôle de migration distinct. Donner au rôle web
+   non propriétaire uniquement CONNECT, USAGE sur le schéma et SELECT,
+   INSERT, UPDATE, DELETE sur les tables. Tester la restauration.
+3. Avec le client hors ligne construit et les dépendances web installées :
+
+   ```powershell
+   npm.cmd --prefix apps\web run build:community
+   .\.venv\Scripts\python.exe scripts\portal.py --coolify
+   ```
+
+   Utiliser **uniquement le contenu du dossier généré** `dist\ocn-coolify-…`
+   comme racine d'un dépôt de déploiement privé, sans secrets. Dans Coolify,
+   créer une application Git, build pack Dockerfile, chemin `/Dockerfile`,
+   port interne exposé `8080`, aucune correspondance de port hôte. Utiliser
+   le HEALTHCHECK intégré (`/ready` avec le Host du domaine). À chaque
+   mise à jour, régénérer le paquet et synchroniser aussi les suppressions.
+4. Dans les variables **d'exécution** Coolify : `OCN_COMMUNITY_ORIGIN=https://open.compute.org`,
+   `OCN_COMMUNITY_DSN` (URL interne du rôle web terminée par
+   `?sslmode=verify-full&sslrootcert=/run/ocn/ca.crt`), `OCN_SMTP_HOST`,
+   `OCN_SMTP_USER`, `OCN_SMTP_PASSWORD`, `OCN_SMTP_FROM` et
+   `OCN_SMTP_PORT=587` (STARTTLS obligatoire avant authentification).
+   Configurer SPF, DKIM et DMARC chez le fournisseur. Ne pas définir `VERCEL`.
+   Pour les quotas par client, définir `FORWARDED_ALLOW_IPS` avec l'IP
+   interne stable du seul proxy Coolify qui remplace les en-têtes entrants,
+   jamais `*`. Sans cette configuration, les utilisateurs partagent le quota
+   du proxy. Vérifier après chaque changement réseau.
+5. Pointer l'enregistrement A de `open` vers l'IPv4 publique du VPS
+   (AAAA seulement si IPv6 fonctionne). Renseigner le domaine HTTPS dans
+   Coolify, activer la redirection HTTPS et vérifier le certificat automatique.
+   Avant ouverture, vérifier la réponse `{"status":"ok"}` de `/ready`,
+   la livraison d'un code réel, la révocation d'un PC et la disponibilité
+   de l'installateur sur GitHub Releases avec le SHA-256 affiché. Le binaire
+   n'est pas inclus dans l'image et sa publication est une opération distincte.
+   Le [calcul privé sur invitation](docs/trois-pc.md) reste hors du VPS.
+
+### Préparation de la bêta HTTPS sur Vercel
+
+La cible `https://open.compute.org` est un **sous-domaine de compute.org**.
+Il faut contrôler sa zone DNS ou obtenir une délégation de son propriétaire.
+Cette configuration ne réserve aucun nom et ne publie rien.
+
+1. Créer une base PostgreSQL managée **neuve**, avec sauvegardes et un
+   point d'accès mutualisé (pooler) proche de la région Vercel choisie.
+   Appliquer [schema.sql](apps/community/schema.sql) dans cette base avec
+   le rôle de migration. N'accorder au rôle web que `CONNECT`, `USAGE`
+   sur le schéma et `SELECT, INSERT, UPDATE, DELETE` sur ses tables.
+   Ne pas importer les comptes locaux non vérifiés ni le registre privé.
+2. Préparer un expéditeur autorisé par le fournisseur SMTP, avec SPF,
+   DKIM et DMARC. Configurer uniquement dans les paramètres **Production**
+   du projet Vercel, jamais dans le dépôt ni côté Vite :
+   - `OCN_COMMUNITY_ORIGIN` : `https://open.compute.org` sans barre finale.
+   - `OCN_COMMUNITY_DSN` : URL PostgreSQL du rôle web avec
+     `sslmode=verify-full&sslrootcert=system` (certificat de confiance
+     publique, nom DNS du serveur et libpq 17+).
+   - `OCN_SMTP_HOST`, `OCN_SMTP_USER`, `OCN_SMTP_PASSWORD`, `OCN_SMTP_FROM`
+     (adresse seule). TLS implicite, port 465. Marquer les secrets sensibles.
+3. Depuis le dépôt, avec le client Windows déjà construit et les
+   dépendances installées, exécuter `npm.cmd --prefix apps\web run build:community`
+   puis `.\.venv\Scripts\python.exe scripts\portal.py --vercel`.
+   Le dossier `dist\ocn-vercel-…` affiché est la seule racine à déployer
+   avec le [préréglage FastAPI](https://vercel.com/docs/frameworks/backend/fastapi).
+   Pas de commande de build ni de dossier de sortie Vercel. Le ZIP AGPL
+   reste servi par le portail ; le gros exécutable doit être publié
+   séparément dans GitHub Releases sous le tag indiqué. **Avant ouverture**,
+   vérifier les droits de redistribution et comparer le SHA-256 de la
+   release téléchargée avec celui du portail. L'installateur est non signé.
+4. Après validation de l'hébergement et du budget, rattacher
+   `open.compute.org` dans **Settings → Domains**, puis utiliser la cible
+   CNAME exacte indiquée par Vercel pour `open` et tout TXT de vérification
+   demandé. Ne pas changer les autres services de `compute.org`. Déployer
+   le paquet en production uniquement après accord, contrôler le
+   certificat et la redirection HTTP → HTTPS. Les URL de prévisualisation
+   ne sont pas des origines autorisées. Ne pas placer un proxy non fiable
+   devant le service. Prévoir des limites de trafic et un plafond SMTP.
+5. Tester l'inscription depuis une adresse contrôlée : code envoyé avant
+   création du compte, valable 10 minutes, renouvelable après 60 secondes,
+   utilisation unique. Vérifier la livraison réelle et le refus d'un code
+   expiré. Contrôler la politique de confidentialité, la procédure de
+   suppression des données et la restauration des sauvegardes avant invitation.
+6. Sur un PC distant, lancer le compagnon 0.6.0, choisir **A**, saisir
+   `https://open.compute.org` puis le code d'association de 5 minutes.
+   Vérifier la remontée, l'expiration après arrêt et la révocation.
+   Ce code n'est **pas** celui de l'e-mail. Le calcul reste distinct :
+   [invitation privée mTLS](docs/trois-pc.md) sur Tailscale, jamais sur
+   Vercel. Ne pas rendre publics les ports du coordinateur.
+
+### Comptes et observatoire local (Windows, sans Docker)
+
+Le portail dynamique est indépendant du coordinateur privé. Depuis la racine,
+avec Python 3.12+, uv, Node et le client hors ligne construit **avant** le
+démarrage (la construction réinstalle les binaires PostgreSQL) :
+
+```powershell
+uv pip install --python .venv\Scripts\python.exe -r apps\community\requirements.txt
+npm.cmd ci --prefix apps\web
+npm.cmd --prefix apps\web run build:community
+.\.venv\Scripts\python.exe scripts\portal.py
+.\.venv\Scripts\python.exe scripts\windows\community_server.py start
+```
+
+Ouvrir [Réseau et comptes](http://127.0.0.1:58422/membres/). Pour arrêter
+uniquement le portail, utiliser `Ctrl+C` ou, dans une autre console,
+`.\.venv\Scripts\python.exe scripts\windows\community_server.py stop`.
+Relancer avec `start` : PostgreSQL conserve les données dans
+`%LOCALAPPDATA%\OCN\community` (port 54874). Pour promouvoir un compte
+existant, utiliser `admin` à la place de `stop` et saisir son adresse après
+avoir vérifié personnellement son identité. Aucune promotion automatique.
+Les e-mails ne sont pas vérifiés, sans envoi ni récupération. Mots de passe
+Argon2id, sessions révocables de 12 h, cookie HttpOnly SameSite strict
+(Secure en HTTPS). Le HTTP est réservé au poste local. Ce prototype n'est
+pas destiné à être exposé directement sur Internet.
+
+1. Créer un compte, puis **Mes PC → Générer un code**. Un seul code
+   valable 5 minutes par membre. Choisir un nom privé distinct par PC.
+2. Lancer `Inventaire-OCN.cmd` depuis le dépôt ou le raccourci **OCN -
+   Inventaire communautaire** du client 0.6.0. Choisir **A**, accepter
+   l'adresse locale sur ce poste et saisir le code. Choisir **S** pour
+   reprendre le suivi. Sur un autre poste il faudrait un portail HTTPS
+   accessible à distance ; 127.0.0.1 désigne toujours le PC courant.
+3. Le compagnon envoie CPU, RAM et cartes NVIDIA détectées par `nvidia-smi`
+   toutes les 15 s. Les capteurs absents restent indisponibles. `Ctrl+C`
+   arrête le suivi. Après 60 s le dernier inventaire subsiste hors ligne.
+   **Retirer ce PC** efface ses mesures et révoque son jeton (protégé par
+   DPAPI côté Windows). Retirer l'ancienne entrée avant de réassocier.
+   Aucun accès au calcul ni import des identités privées.
+
+Les totaux incluent tous les comptes non suspendus. Le pays du profil
+est facultatif, modifiable sans géolocalisation et publié dès le premier
+propriétaire avec un PC enregistré. Les déclarations ne prouvent
+pas l'unicité physique des PC. La suspension révoque les sessions et codes
+et bloque les jetons de machines jusqu'à réactivation.
+
+Avec pytest et httpx installés, `.\.venv\Scripts\python.exe scripts\windows\community_server.py test`
+utilise un cluster jetable sur 54879. `demo` sert une base temporaire sur
+58423 pour essais locaux ; `stop-demo` la ferme et la supprime.
+
+### Site statique
 
 Le [site statique](apps/portal/index.html) ne contacte pas le coordinateur.
 Après construction du client, lancer `python scripts\portal.py` (Python 3.12+)
@@ -63,6 +323,8 @@ non versionné. Aucun service Windows, droit administrateur, Docker ou WSL requi
 
 Prérequis : Windows 10/11 x64 avec .NET Framework 4.x. Pour l'inférence,
 fournir un GGUF de confiance et un pilote CUDA ou Vulkan compatible.
+La rubrique « Pilotes et modèle GGUF » de l'observatoire mène aux pilotes
+officiels NVIDIA, AMD et Intel et au téléchargement du Qwen3 14B testé (10,5 Go).
 L'assistant inventorie les processeurs logiques, la RAM et les GPU. Le lanceur
 privilégie un GPU avec assez de mémoire libre pour le fichier, puis CUDA,
 puis la mémoire disponible. Le contexte demande de la mémoire supplémentaire.
@@ -82,7 +344,8 @@ dépanner une erreur. La distribution est désactivée sans appairage.
 L'assistant installe l'application dans `%LOCALAPPDATA%\Programs\OpenCompute Network`
 pour le compte courant. Python, ses dépendances, PostgreSQL, l'interface et
 les deux moteurs sont inclus. Aucun téléchargement à l'installation ou au
-lancement. Le pilote, le modèle et le réseau privé ne sont pas fournis.
+lancement pour les composants. Le pilote, le modèle et le réseau privé
+ne sont pas fournis. Le partage Azure facultatif nécessite Internet.
 
 Le raccourci du Bureau est facultatif. Le démarrage à l'ouverture de session
 est **désactivé par défaut**. Si coché, un raccourci dans le dossier Démarrage

@@ -21,18 +21,17 @@ MIB = 1024**2
 logger = logging.getLogger("ocn.agent")
 
 
-def gpu_sample() -> dict[str, object]:
+def gpu_inventory() -> list[dict[str, object]]:
     smi = (
         Path(os.environ["SystemRoot"]) / "System32" / "nvidia-smi.exe"
         if os.name == "nt"
         else Path("/usr/bin/nvidia-smi")
     )
     if not smi.is_file():
-        return {"gpu": None, "vram_total_mib": 0, "vram_free_mib": 0}
+        return []
     output = subprocess.run(
         [
             str(smi),
-            "--id=0",
             "--query-gpu=name,memory.total,memory.free,utilization.gpu,temperature.gpu,power.draw",
             "--format=csv,noheader,nounits",
         ],
@@ -41,20 +40,37 @@ def gpu_sample() -> dict[str, object]:
         check=True,
         timeout=5,
     )
-    name, total, free, usage, temp, power = next(
-        csv.reader([output.stdout.strip()], skipinitialspace=True)
-    )
+    return [
+        {
+            "name": name,
+            "total_mib": int(total),
+            "free_mib": int(free),
+            "usage_percent": int(usage) if usage.isdigit() else None,
+            "temperature_c": int(temp) if temp.isdigit() else None,
+            "power_w": float(power) if power.replace(".", "", 1).isdigit() else None,
+        }
+        for name, total, free, usage, temp, power in csv.reader(
+            output.stdout.splitlines(), skipinitialspace=True
+        )
+    ]
+
+
+def gpu_sample() -> dict[str, object]:
+    cards = gpu_inventory()
+    if not cards:
+        return {"gpu": None, "vram_total_mib": 0, "vram_free_mib": 0}
+    first = cards[0]
     return {
-        "gpu": name,
-        "vram_total_mib": int(total),
-        "vram_free_mib": int(free),
-        "gpu_percent": int(usage) if usage.isdigit() else None,
-        "temperature_c": int(temp) if temp.isdigit() else None,
-        "power_w": float(power) if power.replace(".", "", 1).isdigit() else None,
+        "gpu": first["name"],
+        "vram_total_mib": first["total_mib"],
+        "vram_free_mib": first["free_mib"],
+        "gpu_percent": first["usage_percent"],
+        "temperature_c": first["temperature_c"],
+        "power_w": first["power_w"],
     }
 
 
-def measure() -> dict[str, object]:
+def measure(*, inventory: bool = False) -> dict[str, object]:
     ram = psutil.virtual_memory()
     cpu = platform.processor() or platform.machine()
     if os.name == "nt":
@@ -76,7 +92,7 @@ def measure() -> dict[str, object]:
         "ram_mib": ram.total // MIB,
         "available_mib": ram.available // MIB,
         "disk_free_mib": psutil.disk_usage(os.getcwd()).free // MIB,
-        **gpu_sample(),
+        **({"cards": gpu_inventory()} if inventory else gpu_sample()),
     }
 
 

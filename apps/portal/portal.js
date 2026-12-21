@@ -6,9 +6,9 @@ ctx.rotate(-0.26);
 const tau = 2 * Math.PI;
 const radius = 393;
 const halo = ctx.createRadialGradient(0, 0, 90, 0, 0, 536);
-halo.addColorStop(0, "#0b2023");
-halo.addColorStop(0.72, "#15504b");
-halo.addColorStop(1, "#0d393500");
+halo.addColorStop(0, "#16171a");
+halo.addColorStop(0.72, "#37393e");
+halo.addColorStop(1, "#37393e00");
 ctx.fillStyle = halo;
 ctx.fillRect(-540, -540, 1080, 1080);
 for (let i = 0; i < 9600; i++) {
@@ -21,7 +21,7 @@ for (let i = 0; i < 9600; i++) {
 		Math.sin(11 * x + 3 * y) +
 		Math.cos(14 * y - 2 * z) +
 		Math.sin(9 * z + 7 * x);
-	ctx.fillStyle = `rgba(128,255,211,${wave > 0 ? 0.72 : 0.23})`;
+	ctx.fillStyle = `rgba(255,255,255,${wave > 0 ? 0.72 : 0.23})`;
 	ctx.beginPath();
 	ctx.arc(x * radius, y * radius, wave > 0 ? 2.8 : 1.7, 0, tau);
 	ctx.fill();
@@ -29,7 +29,7 @@ for (let i = 0; i < 9600; i++) {
 for (let i = 0; i < 3; i++) {
 	ctx.beginPath();
 	ctx.ellipse(0, 0, 498, 137 + i * 32, i * 0.95, 0, tau);
-	ctx.strokeStyle = "#77f5c070";
+	ctx.strokeStyle = "#ffffff70";
 	ctx.lineWidth = 1.6;
 	ctx.stroke();
 }
@@ -62,7 +62,7 @@ for (const [i, j] of [
 	ctx.beginPath();
 	ctx.moveTo(x, y);
 	ctx.quadraticCurveTo((x + u) / 2 + 60, (y + v) / 2 - 108, u, v);
-	ctx.strokeStyle = "#afffe0";
+	ctx.strokeStyle = "#ff4559";
 	ctx.lineWidth = 2.3;
 	ctx.stroke();
 }
@@ -74,7 +74,7 @@ for (const [x, y] of nodes) {
 	ctx.arc(x, y, 10, 0, tau);
 	ctx.fillStyle = "#fff7d7";
 	ctx.shadowBlur = 26;
-	ctx.shadowColor = "#86ffd7";
+	ctx.shadowColor = "#e1051c";
 	ctx.fill();
 	ctx.shadowBlur = 0;
 }

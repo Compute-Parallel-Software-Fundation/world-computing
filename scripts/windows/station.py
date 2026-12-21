@@ -17,13 +17,17 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 class Station(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    role: Literal["coordinator", "agent", "worker"]
+    role: Literal["coordinator", "agent", "worker", "observer"]
     host: str
     zone: str | None = Field(default=None, pattern=r"^[A-Z]{2}(-[A-Z0-9]{1,8})?$")
     model: Path | None
 
     @model_validator(mode="after")
     def validate_profile(self) -> Self:
+        if self.role == "observer":
+            if self.host or self.zone or self.model is not None:
+                raise ValueError("Observatoire sans réseau privé, zone ni modèle")
+            return self
         if (self.host or self.role != "coordinator") and ipaddress.IPv4Address(
             self.host
         ) not in ipaddress.IPv4Network("100.64.0.0/10"):

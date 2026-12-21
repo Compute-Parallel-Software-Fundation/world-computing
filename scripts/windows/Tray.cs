@@ -8,6 +8,8 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyFileVersion("0.7.0.0")]
+
 internal sealed class Tray : ApplicationContext
 {
     private readonly NotifyIcon icon = new NotifyIcon();
@@ -16,6 +18,13 @@ internal sealed class Tray : ApplicationContext
     private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     private readonly Icon logo = CreateLogo();
     private Process launcher;
+    private Process cloud;
+    private ToolStripItem cloudStatus, activate, disable;
+    private volatile string cloudMessage;
+    private volatile bool observer;
+    private bool cloudInitialized;
+    private static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
+    private static readonly string Consent = Path.Combine(Root, "cloud-consent.txt");
     private volatile bool ready;
     private volatile bool contributor;
     private volatile bool compute;
@@ -65,6 +74,22 @@ internal sealed class Tray : ApplicationContext
         status.Enabled = false;
         menu.Items.Add(new ToolStripSeparator());
         open = menu.Items.Add("Ouvrir le tableau de bord", null, delegate { Send("o"); });
+        if (File.Exists(Path.Combine(Root, "python", "python.exe")))
+        {
+            var azure = new ToolStripMenuItem("Observatoire public Azure");
+            menu.Items.Add(azure);
+            cloudStatus = azure.DropDownItems.Add("Partage désactivé");
+            cloudStatus.Enabled = false;
+            azure.DropDownItems.Add("Copier mon empreinte d’inscription", null, delegate { CopyInvitation(); });
+            activate = azure.DropDownItems.Add("Activer / réessayer…", null, delegate { SetSharing(true); });
+            disable = azure.DropDownItems.Add("Désactiver le partage", null, delegate { SetSharing(false); });
+            disable.Enabled = false;
+            azure.DropDownItems.Add("Voir le réseau", null, delegate
+            {
+                try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"); }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "Observatoire Azure"); }
+            });
+        }
         var report = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "detection.txt");
         if (File.Exists(report))
             menu.Items.Add("Matériel détecté à l’installation", null, delegate
@@ -87,15 +112,109 @@ internal sealed class Tray : ApplicationContext
     private void SetStatus(string message, bool available)
     {
         icon.Text = status.Text = "OCN · " + message;
-        open.Enabled = available && !contributor;
+        open.Enabled = available && !contributor && !observer;
         restart.Enabled = available;
         quit.Enabled = !stopping;
+    }
+
+    private static ProcessStartInfo CloudCommand(string action)
+    {
+        return new ProcessStartInfo(Path.Combine(Root, "python", "python.exe"),
+            "-B -X utf8 -u scripts\\windows\\cloud_agent.py " + action)
+        {
+            WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+        };
+    }
+
+    private void CopyInvitation()
+    {
+        try
+        {
+            using (var invite = Process.Start(CloudCommand("invite")))
+            {
+                if (!invite.WaitForExit(10000))
+                {
+                    invite.Kill();
+                    throw new IOException("Délai de création de l’empreinte dépassé.");
+                }
+                string digest = invite.StandardOutput.ReadToEnd().Trim();
+                if (invite.ExitCode != 0 || !System.Text.RegularExpressions.Regex.IsMatch(digest, "^[a-f0-9]{64}$"))
+                    throw new IOException("Empreinte indisponible. Vérifiez votre profil Windows.");
+                Clipboard.SetText(digest);
+                MessageBox.Show("Empreinte copiée. Envoyez-la à l’opérateur, puis choisissez Activer / réessayer après approbation. Ne partagez jamais le fichier agent.dpapi.", "Inscription OCN");
+            }
+        }
+        catch (ExternalException error) { MessageBox.Show(error.Message, "Inscription OCN"); }
+        catch (IOException error) { MessageBox.Show(error.Message, "Inscription OCN"); }
+    }
+
+    private void SetSharing(bool enable)
+    {
+        string mode = "off";
+        if (enable)
+        {
+            if (MessageBox.Show("À chaque lancement d’OCN, publier sur Azure toutes les 20 s les charges CPU/GPU, RAM, VRAM, température et puissance ? Le dernier rapport est conservé. Les agrégats publics peuvent refléter votre seul PC. Aucun nom, pays, question ou réponse.",
+                "Consentement matériel", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            mode = MessageBox.Show("Inclure aussi le total des tokens et le débit moyen des générations locales terminées sur 24 h ?",
+                "Statistiques facultatives", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes ? "tokens" : "hardware";
+        }
+        StopCloud();
+        try { File.WriteAllText(Consent, mode); }
+        catch (IOException error) { MessageBox.Show("Choix non enregistré : " + error.Message, "Azure"); return; }
+        catch (UnauthorizedAccessException error) { MessageBox.Show("Choix non enregistré : " + error.Message, "Azure"); return; }
+        StartCloud();
+    }
+
+    private void StartCloud()
+    {
+        cloudInitialized = true;
+        string mode;
+        try { mode = File.Exists(Consent) ? File.ReadAllText(Consent) : "off"; }
+        catch (IOException error) { cloudStatus.Text = error.Message; return; }
+        catch (UnauthorizedAccessException error) { cloudStatus.Text = error.Message; return; }
+        disable.Enabled = mode != "off";
+        activate.Enabled = true;
+        cloudStatus.Text = "Partage désactivé";
+        if (mode == "off") return;
+        if (mode != "hardware" && mode != "tokens") { cloudStatus.Text = "Consentement invalide — envoi bloqué"; return; }
+        cloudMessage = "Connexion…";
+        var child = new Process { StartInfo = CloudCommand(mode == "tokens" ? "tray --tokens" : "tray") };
+        child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
+        {
+            if (e.Data == "OCN_CLOUD_OK") cloudMessage = mode == "tokens" ? "Actif · matériel et tokens" : "Actif · matériel seul";
+            if (e.Data == "OCN_CLOUD_RETRY") cloudMessage = "Réseau indisponible · nouvel essai prévu";
+            if (e.Data == "OCN_CLOUD_HARDWARE") cloudMessage = "Actif · statistiques locales indisponibles";
+        };
+        child.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+        {
+            if (!String.IsNullOrWhiteSpace(e.Data)) cloudMessage = e.Data;
+        };
+        try { child.Start(); }
+        catch (Win32Exception error) { child.Dispose(); cloudStatus.Text = error.Message; return; }
+        cloud = child;
+        activate.Enabled = false;
+        child.BeginOutputReadLine();
+        child.BeginErrorReadLine();
+    }
+
+    private void StopCloud()
+    {
+        if (cloud == null) return;
+        cloud.StandardInput.Close();
+        if (!cloud.WaitForExit(2000)) cloud.Kill();
+        cloud.WaitForExit();
+        cloud.Dispose();
+        cloud = null;
+        activate.Enabled = true;
+        cloudStatus.Text = "Sonde arrêtée";
     }
 
     private void Start()
     {
         lastError = null;
-        ready = stopping = restarting = contributor = compute = false;
+        ready = stopping = restarting = contributor = compute = observer = false;
         SetStatus("Démarrage…", false);
         var python = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "python", "python.exe");
         bool installed = File.Exists(python);
@@ -113,6 +232,7 @@ internal sealed class Tray : ApplicationContext
         launcher.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
         {
             if (e.Data == "OCN_READY") ready = true;
+            if (e.Data == "OCN_OBSERVER") { observer = true; ready = true; }
             if (e.Data == "OCN_AGENT" || e.Data == "OCN_WORKER")
             {
                 contributor = true;
@@ -166,6 +286,21 @@ internal sealed class Tray : ApplicationContext
 
     private void Update()
     {
+        if (cloudStatus != null && !cloudInitialized) StartCloud();
+        if (cloud != null)
+        {
+            if (cloud.HasExited)
+            {
+                bool failed = cloud.ExitCode != 0;
+                StopCloud();
+                if (failed)
+                {
+                    cloudStatus.Text = "Arrêt · " + cloudMessage;
+                    icon.ShowBalloonTip(6000, "Observatoire Azure", cloudMessage, ToolTipIcon.Warning);
+                }
+            }
+            else cloudStatus.Text = cloudMessage;
+        }
         if (launcher == null) { Start(); return; }
         if (launcher.HasExited)
         {
@@ -177,7 +312,7 @@ internal sealed class Tray : ApplicationContext
         }
         else if (stopping && quit.Enabled) SetStatus("Arrêt en cours…", false);
         else if (ready && !stopping && !restart.Enabled)
-            SetStatus(contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
+            SetStatus(observer ? "Observatoire uniquement" : contributor ? (compute ? "Sonde et calcul activés" : "Sonde activée") : "En service", true);
     }
 
     protected override void Dispose(bool disposing)
@@ -185,6 +320,7 @@ internal sealed class Tray : ApplicationContext
         if (disposing)
         {
             timer.Dispose();
+            StopCloud();
             icon.Visible = false;
             icon.Dispose();
             menu.Dispose();

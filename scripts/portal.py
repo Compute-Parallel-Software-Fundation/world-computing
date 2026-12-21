@@ -2,8 +2,10 @@
 
 import argparse
 import hashlib
+import json
 import re
 import shutil
+import tempfile
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -23,6 +25,13 @@ def sources(output: Path) -> None:
         "compose.yaml",
         ".github/workflows/portal.yml",
         "infrastructure/init.sql",
+        "infra/*.bicep",
+        "scripts/windows/configure_metrics.ps1",
+        "apps/telemetry/*.js",
+        "apps/telemetry/host.json",
+        "apps/telemetry/package.json",
+        "apps/telemetry/network/index.js",
+        "apps/telemetry/network/function.json",
         "docs/*.md",
         "scripts/portal.py",
         "scripts/windows/*.py",
@@ -34,6 +43,10 @@ def sources(output: Path) -> None:
         "apps/portal/*.html",
         "apps/portal/*.css",
         "apps/portal/*.js",
+        "apps/community/*.py",
+        "apps/community/schema.sql",
+        "apps/community/Dockerfile",
+        "apps/community/requirements.*",
         "apps/api/*.py",
         "apps/api/alembic.ini",
         "apps/api/migrations/**/*.py",
@@ -51,6 +64,8 @@ def sources(output: Path) -> None:
         "apps/web/*.json",
         "apps/web/nginx.conf",
         "apps/web/index.html",
+        "apps/web/community.html",
+        "apps/web/community.vite.mjs",
         "apps/web/vite.config.mjs",
         "apps/web/src/*.ts",
         "apps/web/src/*.tsx",
@@ -69,7 +84,87 @@ def sources(output: Path) -> None:
                 archive.write(path, path.relative_to(ROOT))
 
 
-def build(release: bool) -> None:
+def showcase() -> None:
+    """La vitrine ne publie ni installateur, ni archive du dépôt, ni API."""
+    import pycountry
+
+    page = (SOURCE / "index.html").read_text(encoding="utf-8")
+    start = page.index('<div class="package">')
+    end = page.index("</div>", start)
+    page = (
+        page[:start]
+        + """<div class="package">
+        <h3>Prototype en phase de test</h3>
+        <p>Les inscriptions et le téléchargement du client Windows ne sont pas encore ouverts au public.</p>
+        <a class="button" href="#collectif">Découvrir le collectif ↓</a>
+      """
+        + page[end:]
+    )
+    page = page.replace("Télécharger ↓", "Client Windows ↓").replace(
+        "Obtenir le client", "Découvrir le client"
+    )
+    page = (
+        page.replace(" · v{{VERSION}}", "")
+        .replace("{{SOURCE}}", "LICENSE.txt")
+        .replace("Sources de cette version ↓", "Lire la licence ↗")
+    )
+    if "{{" in page:
+        raise ValueError("Variable de vitrine non résolue")
+    page = page.replace(
+        "<!-- community -->", '<a href="/membres/">Observatoire ↗</a>'
+    ).replace(
+        'href="#calcul">Explorer le réseau', 'href="/membres/">Explorer le réseau'
+    )
+    dashboard = ROOT / "apps" / "web" / "dist" / "showcase"
+    codes = {c.alpha_2: c.numeric for c in pycountry.countries}
+    DIST.mkdir(exist_ok=True)
+    with ZipFile(DIST / "ocn-vitrine.zip", "w", ZIP_DEFLATED) as archive:
+        archive.writestr("index.html", page)
+        archive.write(dashboard / "community.html", "membres/index.html")
+        archive.writestr("membres/codes.json", json.dumps(codes))
+        for asset in (dashboard / "assets").iterdir():
+            if asset.suffix in {".css", ".js"} and not asset.is_symlink():
+                archive.write(asset, "membres/assets/" + asset.name)
+        for name in ("portal.css", "portal.js"):
+            archive.write(SOURCE / name, name)
+        for src, dst in (
+            ("LICENSE", "LICENSE.txt"),
+            ("CONTRIBUTING.md", "contribuer.txt"),
+            ("SECURITY.md", "securite.txt"),
+            ("docs/trois-pc.md", "guide.txt"),
+            ("docs/modele-partage.md", "split.txt"),
+        ):
+            archive.write(ROOT / src, dst)
+
+
+def build(release: bool, vercel: bool = False, coolify: bool = False) -> None:
+    site = SITE
+    hosted = vercel or coolify
+    if hosted:
+        prefix_name = "ocn-coolify-" if coolify else "ocn-vercel-"
+        folder = Path(tempfile.mkdtemp(prefix=prefix_name, dir=DIST))
+        if coolify:
+            shutil.copyfile(
+                ROOT / "apps" / "community" / "Dockerfile", folder / "Dockerfile"
+            )
+        site = folder / "portal"
+        for name in ("community.py", "schema.sql"):
+            shutil.copyfile(ROOT / "apps" / "community" / name, folder / name)
+        shutil.copyfile(
+            ROOT / "apps" / "community" / "vercel_entry.py", folder / "main.py"
+        )
+        shutil.copyfile(
+            ROOT / "apps" / "community" / "requirements.txt",
+            folder / "requirements.txt",
+        )
+        web = ROOT / "apps" / "web" / "community-dist"
+        target = folder / "members"
+        target.mkdir(parents=True)
+        shutil.copyfile(web / "community.html", target / "community.html")
+        (target / "assets").mkdir()
+        for asset in (web / "assets").iterdir():
+            if asset.suffix in {".css", ".js"} and not asset.is_symlink():
+                shutil.copyfile(asset, target / "assets" / asset.name)
     script = (ROOT / "scripts/windows/installer.iss").read_text(encoding="utf-8")
     match = re.search(r'#define Version "(\d+\.\d+\.\d+)"', script)
     if not match:
@@ -77,22 +172,22 @@ def build(release: bool) -> None:
     version = match[1]
     with CLIENT.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    SITE.mkdir(exist_ok=True)
-    assets = DIST if release else SITE
+    site.mkdir(parents=True, exist_ok=True)
+    assets = DIST if release else site
     prefix = (
         f"https://github.com/OpenSource4Manufacturing/world-computing/releases/download/v{version}/"
-        if release
+        if release or hosted
         else "./"
     )
-    if not release:
-        shutil.copyfile(CLIENT, SITE / CLIENT.name)
-    elif (SITE / CLIENT.name).exists():
+    if not release and not hosted:
+        shutil.copyfile(CLIENT, site / CLIENT.name)
+    elif (site / CLIENT.name).exists():
         raise ValueError("Créer la version Pages dans un dossier de sortie neuf")
     archive = assets / "OpenCompute-source.zip"
     sources(archive)
     (assets / "SHA256SUMS").write_text(f"{digest}  {CLIENT.name}\n", encoding="ascii")
     for name in ("portal.css", "portal.js"):
-        shutil.copyfile(SOURCE / name, SITE / name)
+        shutil.copyfile(SOURCE / name, site / name)
     for src, dst in (
         ("LICENSE", "LICENSE.txt"),
         ("CONTRIBUTING.md", "contribuer.txt"),
@@ -100,22 +195,32 @@ def build(release: bool) -> None:
         ("docs/trois-pc.md", "guide.txt"),
         ("docs/modele-partage.md", "split.txt"),
     ):
-        shutil.copyfile(ROOT / src, SITE / dst)
+        shutil.copyfile(ROOT / src, site / dst)
     page = (SOURCE / "index.html").read_text(encoding="utf-8")
     values = {
         "SHA256": digest,
         "VERSION": version,
         "SIZE": str(round(CLIENT.stat().st_size / 1e6)),
-        "SOURCE": prefix + archive.name,
+        "SOURCE": ("./" if hosted else prefix) + archive.name,
         "DOWNLOAD": prefix + CLIENT.name,
     }
-    (SITE / "index.html").write_text(
+    (site / "index.html").write_text(
         re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], page), encoding="utf-8"
     )
     print(f"v{version}")
+    if hosted:
+        print(folder)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--release", action="store_true")
-    build(parser.parse_args().release)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--release", action="store_true")
+    mode.add_argument("--vercel", action="store_true")
+    mode.add_argument("--coolify", action="store_true")
+    mode.add_argument("--showcase", action="store_true")
+    options = parser.parse_args()
+    if options.showcase:
+        showcase()
+    else:
+        build(options.release, options.vercel, options.coolify)

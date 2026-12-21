@@ -64,7 +64,7 @@ def assemble(dest: Path) -> None:
         check=True,
     )
     (runtime / "python314._pth").write_text(
-        "python314.zip\n.\n../apps/api\n../scripts/windows\nimport site\n",
+        "python314.zip\n.\n../apps/api\n../apps/node-agent\n../scripts/windows\nimport site\n",
         encoding="ascii",
     )
     for backend, name, digest in (

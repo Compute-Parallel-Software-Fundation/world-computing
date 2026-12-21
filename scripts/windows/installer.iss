@@ -1,5 +1,5 @@
 #define Name "OpenCompute Network"
-#define Version "0.5.0"
+#define Version "0.7.0"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
@@ -41,9 +41,11 @@ Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\cuda"
 Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\vulkan"
 Source: "{#Runtime}\python\*140*.dll"; DestDir: "{app}\scripts\windows\{#PG}\native\bin"
 Source: "station.py"; DestDir: "{app}\scripts\windows"
-Source: "..\..\OpenCompute.exe"; DestDir: "{app}"
+Source: "cloud_agent.py"; DestDir: "{app}\scripts\windows"
+Source: "..\..\OpenCompute.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\Demarrer-OCN.cmd"; DestDir: "{app}"
 Source: "..\..\Arreter-OCN.cmd"; DestDir: "{app}"
+Source: "..\..\Inventaire-OCN.cmd"; DestDir: "{app}"
 Source: "launch.py"; DestDir: "{app}\scripts\windows"
 Source: "requirements.txt"; DestDir: "{app}\scripts\windows"
 Source: "{#PG}\native\*"; DestDir: "{app}\scripts\windows\{#PG}\native"; Flags: recursesubdirs
@@ -62,11 +64,13 @@ Source: "..\..\apps\api\alembic.ini"; DestDir: "{app}\apps\api"
 Source: "..\..\apps\api\migrations\env.py"; DestDir: "{app}\apps\api\migrations"
 Source: "..\..\apps\api\migrations\versions\*.py"; DestDir: "{app}\apps\api\migrations\versions"
 Source: "..\..\apps\node-agent\agent.py"; DestDir: "{app}\apps\node-agent"
+Source: "..\..\apps\node-agent\report.py"; DestDir: "{app}\apps\node-agent"
 Source: "..\..\apps\web\dist\index.html"; DestDir: "{app}\apps\web\dist"
 Source: "..\..\apps\web\dist\assets\*"; DestDir: "{app}\apps\web\dist\assets"
 
 [Icons]
 Name: "{userprograms}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{app}"
+Name: "{userprograms}\OCN - Inventaire communautaire"; Filename: "{app}\Inventaire-OCN.cmd"; WorkingDir: "{app}"
 Name: "{userdesktop}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 Name: "{userstartup}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{app}"; Tasks: autostart
 
@@ -76,12 +80,13 @@ Type: files; Name: "{userstartup}\{#Name}.lnk"; Tasks: not autostart; Check: IsU
 Type: files; Name: "{userdesktop}\{#Name}.lnk"; Tasks: not desktopicon; Check: IsUpgrade
 
 [UninstallDelete]
+Type: files; Name: "{app}\cloud-consent.txt"
 Type: files; Name: "{app}\station.json"
 Type: files; Name: "{app}\detection.txt"
 
 [Code]
 var
-  RolePage, ConsentPage: TInputOptionWizardPage;
+  RolePage, ConsentPage, CloudPage: TInputOptionWizardPage;
   AddressPage, ZonePage: TInputQueryWizardPage;
   ModelPage: TInputFileWizardPage;
 
@@ -91,7 +96,10 @@ begin
     'Choisissez une seule fonction.', 'Le coordinateur conserve le tableau de bord et les données. Un contributeur ne publie aucun port.', True, False);
   RolePage.Add('Coordinateur : tableau de bord, sonde et inférence locale');
   RolePage.Add('Contributeur : partager les mesures matérielles avec le coordinateur');
+  RolePage.Add('Observatoire uniquement : sans modèle, Tailscale ni calcul privé');
   RolePage.SelectedValueIndex := 0;
+  if WizardSilent and (ExpandConstant('{param:OCNROLE|}') = 'observer') then
+    RolePage.SelectedValueIndex := 2;
   ConsentPage := CreateInputOptionPage(RolePage.ID, 'Participation au calcul',
     'Par défaut, seules les mesures matérielles sont transmises.',
     'Si vous acceptez, le coordinateur approuvé pourra envoyer des requêtes au modèle local tant que cette application est active. Cela consomme de la mémoire GPU et de l’électricité.', False, False);
@@ -108,6 +116,15 @@ begin
     'Choisissez un GGUF de confiance sur cet ordinateur.',
     'Le modèle ne sera ni copié ni téléchargé. Pour distribuer les calculs, tous les postes de calcul doivent utiliser exactement le même fichier.');
   ModelPage.Add('Fichier GGUF :', 'Modèles GGUF|*.gguf', '.gguf');
+  CloudPage := CreateInputOptionPage(ModelPage.ID, 'Observatoire public Azure (facultatif)',
+    'Aucun envoi par défaut. Modifiable depuis l’icône OCN.',
+    'À chaque lancement, envoi toutes les 20 s : charge CPU/GPU, RAM, VRAM, température et puissance. Les agrégats publics peuvent refléter un seul PC. Dernier rapport conservé. Aucun nom, pays, question ou réponse. Pour inscrire ce PC, copiez son empreinte depuis le menu OCN et transmettez-la à l’opérateur.', False, False);
+  CloudPage.Add('J’autorise la publication des mesures matérielles');
+  CloudPage.Add('J’autorise aussi les tokens et le débit locaux sur 24 h');
+  if WizardSilent then begin
+    CloudPage.Values[1] := ExpandConstant('{param:OCNCONSENT|}') = 'tokens';
+    CloudPage.Values[0] := CloudPage.Values[1] or (ExpandConstant('{param:OCNCONSENT|}') = 'hardware');
+  end;
   if FileExists('D:\OCN\models\Qwen3-14B-Q5_K_M.gguf') then
     ModelPage.Values[0] := 'D:\OCN\models\Qwen3-14B-Q5_K_M.gguf';
 end;
@@ -115,13 +132,15 @@ end;
 function Role: String;
 begin
   if RolePage.SelectedValueIndex = 0 then Result := 'coordinator'
+  else if RolePage.SelectedValueIndex = 2 then Result := 'observer'
   else if ConsentPage.Values[0] then Result := 'worker'
   else Result := 'agent';
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (((PageID = ConsentPage.ID) or (PageID = ZonePage.ID)) and (Role = 'coordinator')) or
+  Result := ((Role = 'observer') and ((PageID = ConsentPage.ID) or (PageID = AddressPage.ID) or (PageID = ZonePage.ID) or (PageID = ModelPage.ID))) or
+    (((PageID = ConsentPage.ID) or (PageID = ZonePage.ID)) and (Role = 'coordinator')) or
     ((PageID = ModelPage.ID) and (Role = 'agent'));
 end;
 
@@ -161,6 +180,10 @@ begin
   Result := True;
   Address := Trim(AddressPage.Values[0]);
   Model := ModelPage.Values[0];
+  if (PageID = CloudPage.ID) and CloudPage.Values[1] and not CloudPage.Values[0] then begin
+    MsgBox('Le partage des statistiques nécessite le consentement matériel.', mbError, MB_OK);
+    Result := False;
+  end;
   if (PageID = ZonePage.ID) and not ValidZone(Uppercase(Trim(ZonePage.Values[0]))) then begin
     MsgBox('Utilisez deux lettres, puis éventuellement un tiret et 1 à 8 lettres ou chiffres.', mbError, MB_OK);
     Result := False;
@@ -177,17 +200,26 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 var
-  Args, Model, Address: String;
+  Args, Model, Address, Sharing, ConsentFile: String;
   ExitCode: Integer;
 begin
   if CurStep <> ssPostInstall then exit;
   Address := Trim(AddressPage.Values[0]);
   Model := '';
-  if Role <> 'agent' then Model := ModelPage.Values[0];
+  if Role = 'observer' then Address := ''
+  else if Role <> 'agent' then Model := ModelPage.Values[0];
   Args := '-B -X utf8 scripts\windows\launch.py --configure ' + Role + ' "' + Address + '" "' + Model + '"';
-  if Role <> 'coordinator' then Args := Args + ' "' + Uppercase(Trim(ZonePage.Values[0])) + '"';
+  if (Role = 'worker') or (Role = 'agent') then Args := Args + ' "' + Uppercase(Trim(ZonePage.Values[0])) + '"';
   if not Exec(ExpandConstant('{app}\python\python.exe'), Args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ExitCode) or (ExitCode <> 0) then
     RaiseException('Configuration impossible. Vérifiez le pilote, le GGUF et le rapport : ' + ExpandConstant('{app}\detection.txt'));
+  ConsentFile := ExpandConstant('{app}\cloud-consent.txt');
+  Sharing := 'off';
+  if CloudPage.Values[0] then begin
+    Sharing := 'hardware';
+    if CloudPage.Values[1] then Sharing := 'tokens';
+  end;
+  if not SaveStringToFile(ConsentFile, Sharing, False) then
+    RaiseException('Impossible de mémoriser le choix Azure.');
   if Address <> '' then
     SuppressibleMsgBox('Avant le démarrage, échangez uniquement les certificats publics (.crt) après vérification. Dossier : ' + ExpandConstant('{localappdata}\OCN\desktop\network') + #13#10 +
       'Sur le coordinateur : ajouter les agent.crt approuvés sous beta.crt ou gamma.crt. Sur chaque contributeur : ajouter server.crt. Ne partagez jamais les .key.', mbInformation, MB_OK, IDOK);
