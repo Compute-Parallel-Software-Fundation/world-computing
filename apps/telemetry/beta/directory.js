@@ -1,0 +1,220 @@
+const { createHash } = require("node:crypto");
+const { read, currentJob, coordinate } = require("./coordinator");
+
+const machineId = (digest) => createHash("sha256").update(digest).digest("hex");
+const validId = (id) => typeof id === "string" && /^[a-f0-9]{64}$/.test(id);
+
+async function partition(table, name) {
+	const rows = new Map();
+	for await (const row of table.listEntities({
+		queryOptions: { filter: `PartitionKey eq '${name}'` },
+	}))
+		rows.set(row.rowKey, row);
+	return rows;
+}
+
+async function machines(table, configured, access = null) {
+	const devices = new Map(
+		configured.map((agent) => {
+			const id = machineId(agent.digest);
+			return [
+				id,
+				{
+					id,
+					owner: agent.owner,
+					country: agent.country,
+					legacy: true,
+					revoked: false,
+				},
+			];
+		}),
+	);
+	access ??= await partition(table, "access");
+	for (const row of access.values()) {
+		if (!row.rowKey.startsWith("pc-")) continue;
+		const id = row.rowKey.slice(3);
+		const original = devices.get(id);
+		if (row.legacy && !original && !row.revoked) continue;
+		devices.set(id, {
+			...original,
+			id,
+			owner: row.owner,
+			revoked: row.revoked,
+			etag: row.etag,
+			legacy: row.legacy,
+		});
+	}
+	for (const device of devices.values())
+		device.suspended = access.get(`user-${device.owner}`)?.suspended === true;
+	return devices;
+}
+
+async function save(table, record, etag) {
+	try {
+		if (etag) await table.updateEntity(record, "Replace", { etag });
+		else await table.createEntity(record);
+		return { status: 200, body: { saved: true } };
+	} catch (error) {
+		if ([409, 412].includes(error.statusCode)) return { status: 409 };
+		throw error;
+	}
+}
+
+async function overview(table, identity, network, now) {
+	const [profiles, tasks, readings, access] = await Promise.all([
+		partition(table, "member"),
+		partition(table, "diagnostic"),
+		network.readings(),
+		partition(table, "access"),
+	]);
+	const devices = await machines(table, network.agents, access);
+	const day = new Date(now).toISOString().slice(0, 10);
+	const members = Array.from(profiles, ([id, p]) => {
+		const policy = access.get(`user-${id}`);
+		const task = tasks.get(id);
+		return {
+			id,
+			name: p.name,
+			email: p.email,
+			roles: p.roles.split(" "),
+			self: id === identity.owner,
+			quota: policy?.quota ?? 20,
+			suspended: policy?.suspended ?? false,
+			version: policy?.etag ?? "",
+			used: task?.day === day ? task.used : 0,
+		};
+	});
+	const computers = Array.from(devices.values(), (device) => {
+		const row = readings.find(
+			(r) => r.RowKey === device.id && r.PartitionKey === "live",
+		);
+		const cards = row ? JSON.parse(row.report).cards : [];
+		return {
+			id: device.id,
+			owner: device.owner,
+			revoked: device.revoked,
+			suspended: device.suspended,
+			unlinked: device.legacy && !profiles.has(device.owner),
+			version: device.etag ?? "",
+			last: row?.Timestamp ?? null,
+			online:
+				!!row &&
+				!device.revoked &&
+				!device.suspended &&
+				now - Date.parse(row.Timestamp) < 60000,
+			gpus: cards.length,
+			vram: cards.reduce((total, card) => total + card.total, 0),
+		};
+	});
+	const jobs = Array.from(tasks, ([owner, row]) => ({
+		owner,
+		...currentJob(row, now),
+	}));
+	return { status: 200, body: { members, computers, jobs } };
+}
+
+async function manage(table, identity, command, network, now) {
+	if (!identity.roles.includes("OCN.Admin")) return { status: 403 };
+	const { operation, member, id, version } = command;
+	if (typeof version !== "string") return { status: 400 };
+	if (operation === "revoke" || operation === "link") {
+		const device = (await machines(table, network.agents)).get(id);
+		if (!device || device.revoked || version !== (device.etag ?? ""))
+			return { status: 409 };
+		if (operation === "link" && (!device.legacy || device.etag))
+			return { status: 409 };
+		return save(
+			table,
+			{
+				partitionKey: "access",
+				rowKey: `pc-${id}`,
+				legacy: !!device.legacy,
+				owner: operation === "link" ? identity.owner : device.owner,
+				revoked: operation === "revoke",
+			},
+			device.etag,
+		);
+	}
+	if (!validId(member)) return { status: 400 };
+	const profile = await read(table, "member", member);
+	if (!profile) return { status: 404 };
+	const key = `user-${member}`;
+	const previous = await read(table, "access", key);
+	if (version !== (previous?.etag ?? "")) return { status: 409 };
+	if (operation === "approve") {
+		if (!validId(command.digest)) return { status: 400 };
+		if (previous?.suspended) return { status: 403 };
+		const devices = await machines(table, network.agents);
+		const pc = machineId(command.digest);
+		if (
+			devices.has(pc) ||
+			(await read(table, "access", `pc-${pc}`)) ||
+			[...devices.values()].filter((d) => !d.revoked).length >= 100
+		)
+			return { status: 409 };
+		return save(table, {
+			partitionKey: "access",
+			rowKey: `pc-${pc}`,
+			owner: member,
+			legacy: false,
+			revoked: false,
+		});
+	}
+	if (
+		operation !== "member" ||
+		!Number.isInteger(command.quota) ||
+		command.quota < 0 ||
+		command.quota > 100 ||
+		typeof command.suspended !== "boolean"
+	)
+		return { status: 400 };
+	if (command.suspended && member === identity.owner) return { status: 403 };
+	return save(
+		table,
+		{
+			partitionKey: "access",
+			rowKey: key,
+			quota: command.quota,
+			suspended: command.suspended,
+		},
+		previous?.etag,
+	);
+}
+
+async function handle(table, identity, command, network, now = Date.now()) {
+	const { owner, name, email, roles } = identity;
+	const policy = await read(table, "access", `user-${owner}`);
+	if (policy?.suspended) return { status: 403 };
+	if (command?.action === "admin") {
+		const result = await manage(table, identity, command, network, now);
+		if (result.status !== 200) return result;
+		command = { action: "status" };
+	}
+	if (command?.action === "status") {
+		const profile = await read(table, "member", owner);
+		const roleList = roles.join(" ");
+		if (
+			!profile ||
+			profile.name !== name ||
+			profile.email !== email ||
+			profile.roles !== roleList
+		)
+			await table.upsertEntity(
+				{ partitionKey: "member", rowKey: owner, name, email, roles: roleList },
+				"Replace",
+			);
+	}
+	const result = await coordinate(
+		table,
+		identity,
+		command,
+		now,
+		policy?.quota ?? 20,
+	);
+	if (result.status === 200 && roles.includes("OCN.Admin")) {
+		result.body.admin = (await overview(table, identity, network, now)).body;
+	}
+	return result;
+}
+
+module.exports = { handle, machines, machineId };

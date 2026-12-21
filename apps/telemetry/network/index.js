@@ -1,5 +1,7 @@
 const { createHash } = require("node:crypto");
 const { aggregate, valid } = require("../metrics");
+const { storage } = require("../beta/coordinator");
+const directory = require("../beta/directory");
 
 const endpoint = "https://stocnmetricschn001.table.core.windows.net/readings";
 const headers = {
@@ -7,59 +9,24 @@ const headers = {
 	"x-ms-version": "2020-12-06",
 };
 
-module.exports = async function network(context, req) {
-	function reply(status, body) {
-		context.res = {
-			status,
-			headers: {
-				"Cache-Control": "no-store",
-				"Content-Type": "application/json",
-			},
-			body,
-		};
-	}
-	try {
-		const agents = JSON.parse(process.env.OCN_AGENTS);
-		const sas = process.env.OCN_TABLE_SAS;
-		if (
-			!sas ||
-			!Array.isArray(agents) ||
-			agents.length > 100 ||
-			new Set(agents.map((a) => a.digest)).size !== agents.length ||
-			agents.some(
-				(a) =>
-					!/^[a-f0-9]{64}$/.test(a.digest) ||
-					!/^[a-f0-9]{32}$/.test(a.owner) ||
-					(a.country != null && !/^[A-Z]{2}$/.test(a.country)),
-			)
+function registry() {
+	const agents = JSON.parse(process.env.OCN_AGENTS);
+	const sas = process.env.OCN_TABLE_SAS;
+	if (
+		!sas ||
+		!Array.isArray(agents) ||
+		agents.length > 100 ||
+		new Set(agents.map((a) => a.digest)).size !== agents.length ||
+		agents.some(
+			(a) =>
+				!/^[a-f0-9]{64}$/.test(a.digest) ||
+				!/^[a-f0-9]{32}$/.test(a.owner) ||
+				(a.country != null && !/^[A-Z]{2}$/.test(a.country)),
 		)
-			throw new Error("config");
+	)
+		throw new Error("config");
+	async function readings() {
 		const options = { signal: AbortSignal.timeout(6000), redirect: "error" };
-		if (req.method === "POST") {
-			const token = req.headers["x-ocn-agent"];
-			if (!token || !/^[a-f0-9]{64}$/.test(token))
-				return reply(401, { error: "agent" });
-			const digest = createHash("sha256").update(token).digest("hex");
-			const agent = agents.find((a) => a.digest === digest);
-			if (!agent) return reply(401, { error: "agent" });
-			if (!valid(req.body)) return reply(422, { error: "mesures" });
-			const row = createHash("sha256").update(digest).digest("hex");
-			const result = await fetch(
-				`${endpoint}(PartitionKey='live',RowKey='${row}')?${sas}`,
-				{
-					...options,
-					method: "PUT",
-					headers: { ...headers, "Content-Type": "application/json" },
-					body: JSON.stringify({
-						PartitionKey: "live",
-						RowKey: row,
-						report: JSON.stringify(req.body),
-					}),
-				},
-			);
-			if (!result.ok) throw new Error(`write ${result.status}`);
-			return reply(200, { accepted: true });
-		}
 		const rows = [];
 		let continuation = "";
 		do {
@@ -79,9 +46,64 @@ module.exports = async function network(context, req) {
 					})
 				: "";
 		} while (continuation);
-		const fleet = agents.flatMap((agent) => {
-			const key = createHash("sha256").update(agent.digest).digest("hex");
-			const row = rows.find((r) => r.RowKey === key);
+		return rows;
+	}
+	return { agents, readings };
+}
+
+module.exports = async function network(context, req) {
+	function reply(status, body) {
+		context.res = {
+			status,
+			headers: {
+				"Cache-Control": "no-store",
+				"Content-Type": "application/json",
+			},
+			body,
+		};
+	}
+	try {
+		const token = req.headers?.["x-ocn-agent"];
+		if (req.method === "POST" && (!token || !/^[a-f0-9]{64}$/.test(token)))
+			return reply(401, { error: "agent" });
+		const { agents, readings } = registry();
+		const devices = await directory.machines(
+			storage(process.env.OCN_BETA_SAS),
+			agents,
+		);
+		if (req.method === "POST") {
+			const digest = createHash("sha256").update(token).digest("hex");
+			const row = directory.machineId(digest);
+			const device = devices.get(row);
+			if (!device) return reply(401, { error: "pending" });
+			if (device.revoked) return reply(403, { error: "revoked" });
+			if (device.suspended) return reply(403, { error: "suspended" });
+			if (!valid(req.body)) return reply(422, { error: "mesures" });
+			const result = await fetch(
+				`${endpoint}(PartitionKey='live',RowKey='${row}')?${process.env.OCN_TABLE_SAS}`,
+				{
+					signal: AbortSignal.timeout(6000),
+					redirect: "error",
+					method: "PUT",
+					headers: { ...headers, "Content-Type": "application/json" },
+					body: JSON.stringify({
+						PartitionKey: "live",
+						RowKey: row,
+						report: JSON.stringify(req.body),
+					}),
+				},
+			);
+			if (!result.ok) throw new Error(`write ${result.status}`);
+			return reply(200, { accepted: true });
+		}
+		const rows = await readings();
+		const allowed = [...devices.values()].filter(
+			(d) => !d.revoked && !d.suspended,
+		);
+		const fleet = allowed.flatMap((agent) => {
+			const row = rows.find(
+				(r) => r.RowKey === agent.id && r.PartitionKey === "live",
+			);
 			return row
 				? [
 						{
@@ -103,3 +125,4 @@ module.exports = async function network(context, req) {
 		reply(503, { error: "service indisponible" });
 	}
 };
+module.exports.registry = registry;

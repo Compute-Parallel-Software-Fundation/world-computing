@@ -1,5 +1,34 @@
 # Sécurité du prototype
 
+## Conditions de sortie de la bêta
+
+La bêta Entra ne traite que des diagnostics prédéfinis. Le simulateur change
+un état sans exécuter de contenu. Aucun lien avec les agents privés. Les
+identifiants de ligne dérivés de `tid` et `oid` restent des données pseudonymes.
+Les rôles n’activent jamais l’inférence publique.
+
+L’API bêta réserve au rôle `OCN.Admin` la gestion des quotas, suspensions
+et empreintes ainsi que la lecture des profils (nom, e-mail, rôles) et des
+derniers diagnostics. L’identifiant stable est dérivé de `tid` et `oid`,
+jamais de l’e-mail. La table `ocnbeta` contient donc des données personnelles.
+Ne pas publier ses sauvegardes. La route publique exclut les machines
+révoquées ou suspendues et ne renvoie ni profils ni identifiants. Si les
+politiques de contrôle sont indisponibles, la télémétrie est indisponible
+plutôt que de réautoriser une ancienne invitation.
+
+Le profil [diagnostic.wsb](scripts/windows/diagnostic.wsb) est une base de
+test hors ligne sans réseau, GPU, partage de fichiers, presse-papiers ni
+commande au démarrage. [check_isolation.ps1](scripts/windows/check_isolation.ps1)
+vérifie sa configuration sans installer ou lancer de VM. Ce n’est ni un
+moteur GPU isolé ni une preuve d’isolation à l’exécution.
+
+Avant toute ouverture : obtenir un rapport indépendant sur les identités,
+la séparation des tâches et les quotas ; valider sur une machine dédiée
+l’isolation effective des fichiers, secrets, sorties réseau et ressources
+GPU ; documenter la suppression des données et les procédures d’incident ;
+vérifier le consentement distinct du contributeur et l’arrêt d’urgence.
+Le passage en production nécessite une décision explicite après ces contrôles.
+
 ## Confidentialité des calculs
 
 1. **Réseau public** : l’observatoire publie des agrégats. Seules les sondes

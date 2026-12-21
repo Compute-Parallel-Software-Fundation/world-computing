@@ -4,7 +4,7 @@ import {
 	useQuery,
 } from "@tanstack/react-query";
 import { geoNaturalEarth1, geoPath } from "d3-geo";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
 	Area,
@@ -62,6 +62,7 @@ type Reading = {
 	}[];
 };
 const localBuild = import.meta.env.MODE !== "showcase";
+const Beta = lazy(() => import("./Beta"));
 const fmt = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const gib = (n: number) => `${fmt.format(n / 1024)} Gio`;
 const regions = new Intl.DisplayNames("fr", { type: "region" });
@@ -500,9 +501,11 @@ function Dashboard() {
 				</a>
 				<nav>
 					<a href="#carte">Carte mondiale</a>
+					{!localBuild && <a href="#beta">Bêta Entra</a>}
 					<a href="/#prerequis">Pilotes et modèle GGUF</a>
 					<a href="/">Projet ↗</a>
 				</nav>
+				{!localBuild && <div id="account" />}
 			</header>
 			<main>
 				{(codes.isError || query.isError) && (
@@ -589,6 +592,11 @@ function Dashboard() {
 						{localBuild && s.local && <Local />}
 						{!localBuild && <Performance stats={s} points={query.data ?? []} />}
 					</>
+				)}
+				{!localBuild && (
+					<Suspense fallback={<p>Chargement de la bêta…</p>}>
+						<Beta />
+					</Suspense>
 				)}
 			</main>
 			<footer>

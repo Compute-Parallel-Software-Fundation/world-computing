@@ -1,15 +1,60 @@
 @import "tailwindcss";
 
+@theme {
+  --color-slate-950: #f6f7f8;
+  --color-slate-900: #fff;
+  --color-slate-800: #edeff1;
+  --color-slate-700: #d9dce0;
+  --color-slate-600: #838990;
+  --color-slate-500: #737980;
+  --color-slate-400: #50555c;
+  --color-slate-300: #35393e;
+  --color-slate-100: #18191c;
+  --color-teal-300: #d4051c;
+  --color-teal-200: #ad0417;
+  --color-amber-200: #875100;
+  --color-rose-300: #ad0417;
+}
+
 body {
   min-height: 100vh;
-  background: radial-gradient(ellipse at top left, #10303b, transparent 55%);
+  accent-color: var(--color-teal-300);
 }
 button {
-  @apply cursor-pointer rounded-lg bg-teal-300 px-4 py-2 font-semibold text-slate-950 hover:bg-teal-200;
+  @apply cursor-pointer rounded-lg bg-teal-300 px-4 py-2 font-semibold text-white hover:bg-teal-200;
 }
 button[aria-pressed="false"] {
   @apply bg-transparent text-slate-300 hover:bg-slate-800;
 }
 article, form {
-  @apply rounded-2xl border border-slate-700 bg-slate-900/80 p-5;
+  @apply rounded-2xl border border-slate-700 bg-slate-900 p-5;
+}
+
+.recharts-wrapper [stroke="#5eead4"] {
+  stroke: var(--color-teal-300);
+}
+.recharts-wrapper [fill="#5eead4"] {
+  fill: var(--color-teal-300);
+}
+.recharts-wrapper [stroke="#a5b4fc"] {
+  stroke: var(--color-slate-300);
+}
+.recharts-wrapper [fill="#a5b4fc"] {
+  fill: var(--color-slate-300);
+}
+.recharts-cartesian-grid line {
+  stroke: var(--color-slate-700);
+}
+.recharts-cartesian-axis-tick text {
+  fill: var(--color-slate-400);
+}
+.recharts-default-tooltip {
+  /* biome-ignore lint/complexity/noImportantStyles: Recharts sets the background inline. */
+  background: white !important;
+  /* biome-ignore lint/complexity/noImportantStyles: Recharts sets the border inline. */
+  border-color: var(--color-slate-700) !important;
+}
+.recharts-tooltip-item {
+  /* biome-ignore lint/complexity/noImportantStyles: Recharts sets the series color inline. */
+  color: var(--color-slate-100) !important;
 }

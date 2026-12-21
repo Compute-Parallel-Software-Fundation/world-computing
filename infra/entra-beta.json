@@ -1,0 +1,47 @@
+{
+  "identifierUris": ["api://c0abbad2-467e-4c85-819d-bb9836016952"],
+  "spa": {
+    "redirectUris": ["https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"]
+  },
+  "api": {
+    "requestedAccessTokenVersion": 2,
+    "oauth2PermissionScopes": [
+      {
+        "id": "94324c38-5ac6-4d34-b275-e26f0eb6ca30",
+        "value": "beta.access",
+        "type": "User",
+        "isEnabled": true,
+        "adminConsentDisplayName": "Accéder à la bêta OCN",
+        "adminConsentDescription": "Accéder à la bêta OCN selon les rôles attribués.",
+        "userConsentDisplayName": "Accéder à la bêta OCN",
+        "userConsentDescription": "Accéder à la bêta OCN avec mes permissions."
+      }
+    ]
+  },
+  "appRoles": [
+    {
+      "id": "0b8ce108-db1d-4eec-8a12-3a2322a131bc",
+      "value": "OCN.User",
+      "displayName": "OCN - Utilisateur",
+      "description": "Soumettre et suivre ses diagnostics.",
+      "allowedMemberTypes": ["User"],
+      "isEnabled": true
+    },
+    {
+      "id": "5f7f48ac-6e44-4003-9b06-514ff9ed6252",
+      "value": "OCN.Contributor",
+      "displayName": "OCN - Contributeur",
+      "description": "Consulter les conditions de participation à la bêta.",
+      "allowedMemberTypes": ["User"],
+      "isEnabled": true
+    },
+    {
+      "id": "2ccea879-109f-4c62-975c-7205203f55ea",
+      "value": "OCN.Admin",
+      "displayName": "OCN - Administrateur",
+      "description": "Suspendre ou rétablir les diagnostics de la bêta.",
+      "allowedMemberTypes": ["User"],
+      "isEnabled": true
+    }
+  ]
+}

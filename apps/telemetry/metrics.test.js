@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { valid, aggregate } = require("./metrics");
 const { createHash, randomBytes } = require("node:crypto");
 const network = require("./network");
+const directory = require("./beta/directory");
 const report = {
 	cpu: 7,
 	ram: 16000,
@@ -13,6 +14,24 @@ const report = {
 	speed: 10,
 };
 test("an invitation permits telemetry only and can be revoked", async (t) => {
+	const machines = directory.machines;
+	const policies = [];
+	t.mock.method(directory, "machines", (_, agents) =>
+		machines(
+			{
+				async *listEntities() {
+					yield* policies;
+				},
+			},
+			agents,
+		),
+	);
+	const oldBeta = process.env.OCN_BETA_SAS;
+	process.env.OCN_BETA_SAS = "mock";
+	t.after(() => {
+		if (oldBeta === undefined) delete process.env.OCN_BETA_SAS;
+		else process.env.OCN_BETA_SAS = oldBeta;
+	});
 	const token = randomBytes(32).toString("hex");
 	const digest = createHash("sha256").update(token).digest("hex");
 	const context = { log: { error: assert.fail } };
@@ -48,6 +67,20 @@ test("an invitation permits telemetry only and can be revoked", async (t) => {
 	process.env.OCN_AGENTS = "[]";
 	await network(context, { method: "POST", headers, body: report });
 	assert.equal(context.res.status, 401);
+	assert.deepEqual(context.res.body, { error: "pending" });
+	const owner = "b".repeat(64);
+	const pc = {
+		rowKey: `pc-${directory.machineId(digest)}`,
+		owner,
+		revoked: false,
+	};
+	policies.push(pc, { rowKey: `user-${owner}`, suspended: true });
+	for (const error of ["suspended", "revoked"]) {
+		pc.revoked = error === "revoked";
+		await network(context, { method: "POST", headers, body: report });
+		assert.equal(context.res.status, 403);
+		assert.deepEqual(context.res.body, { error });
+	}
 	assert.equal(storage.mock.callCount(), 1);
 });
 test("strictly numerical reports, without identifying fields", () => {

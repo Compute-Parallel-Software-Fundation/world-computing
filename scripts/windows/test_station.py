@@ -19,6 +19,28 @@ def test_observer_excludes_private_configuration(tmp_path: Path) -> None:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (401, b'{"error":"pending"}', "En attente"),
+        (403, b'{"error":"suspended"}', "suspendu"),
+        (403, b'{"error":"revoked"}', "révoqué"),
+        (401, b"invalid", "Accès refusé"),
+    ],
+)
+def test_cloud_refusal(status: int, body: bytes, message: str) -> None:
+    from cloud_agent import send
+
+    with patch("cloud_agent.HTTPSConnection") as connection:
+        response = connection.return_value.getresponse.return_value
+        response.status = status
+        response.read.return_value = body
+        with pytest.raises(SystemExit, match=message):
+            send("test", {})
+        connection.return_value.close.assert_called_once()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DPAPI")
 def test_cloud_hardware_only_and_stop_before_send(tmp_path: Path) -> None:
     from cloud_agent import publish
 

@@ -1,11 +1,12 @@
 #define Name "OpenCompute Network"
-#define Version "0.7.1"
+#define Version "0.7.2"
 #define PG "node_modules\@embedded-postgres\windows-x64"
 
 [Setup]
 AppId=OpenComputeNetwork
 AppName={#Name}
 AppVersion={#Version}
+VersionInfoVersion={#Version}.0
 DefaultDirName={localappdata}\Programs\OpenCompute Network
 DisableDirPage=yes
 DisableProgramGroupPage=yes
@@ -48,8 +49,8 @@ Source: "..\..\Arreter-OCN.cmd"; DestDir: "{app}"
 Source: "..\..\Inventaire-OCN.cmd"; DestDir: "{app}"
 Source: "launch.py"; DestDir: "{app}\scripts\windows"
 Source: "requirements.txt"; DestDir: "{app}\scripts\windows"
-Source: "{#PG}\native\*"; DestDir: "{app}\scripts\windows\{#PG}\native"; Flags: recursesubdirs
-Source: "{#PG}\LICENSE.md"; DestDir: "{app}\scripts\windows\{#PG}"
+Source: "{#Runtime}\{#PG}\native\*"; DestDir: "{app}\scripts\windows\{#PG}\native"; Flags: recursesubdirs
+Source: "{#Runtime}\{#PG}\LICENSE.md"; DestDir: "{app}\scripts\windows\{#PG}"
 Source: "..\..\apps\api\collector.py"; DestDir: "{app}\apps\api"
 Source: "..\..\apps\api\database.py"; DestDir: "{app}\apps\api"
 Source: "..\..\apps\api\desktop.py"; DestDir: "{app}\apps\api"
@@ -75,7 +76,9 @@ Name: "{userdesktop}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{
 Name: "{userstartup}\{#Name}"; Filename: "{app}\OpenCompute.exe"; WorkingDir: "{app}"; Tasks: autostart
 
 [InstallDelete]
-Type: files; Name: "{app}\station.json"
+Type: files; Name: "{app}\station.json"; Check: not PreserveProfile
+Type: files; Name: "{app}\apps\web\dist\assets\index-*.css"; Check: IsUpgrade
+Type: files; Name: "{app}\apps\web\dist\assets\index-*.js"; Check: IsUpgrade
 Type: files; Name: "{userstartup}\{#Name}.lnk"; Tasks: not autostart; Check: IsUpgrade
 Type: files; Name: "{userdesktop}\{#Name}.lnk"; Tasks: not desktopicon; Check: IsUpgrade
 
@@ -89,9 +92,24 @@ var
   RolePage, ConsentPage, CloudPage: TInputOptionWizardPage;
   AddressPage, ZonePage: TInputQueryWizardPage;
   ModelPage: TInputFileWizardPage;
+  PreserveExisting: Boolean;
+
+function PreserveProfile: Boolean;
+begin
+  Result := PreserveExisting;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := '';
+  if PreserveExisting and not (FileExists(ExpandConstant('{app}\station.json')) and
+    FileExists(ExpandConstant('{app}\cloud-consent.txt')) and FileExists(ExpandConstant('{app}\OpenCompute.exe'))) then
+    Result := 'Profil OCN existant introuvable. Mise à jour annulée.';
+end;
 
 procedure InitializeWizard;
 begin
+  PreserveExisting := WizardSilent and (ExpandConstant('{param:OCNPRESERVE|0}') = '1');
   RolePage := CreateInputOptionPage(wpWelcome, 'Rôle de cet ordinateur',
     'Choisissez une seule fonction.', 'Le coordinateur conserve le tableau de bord et les données. Un contributeur ne publie aucun port.', True, False);
   RolePage.Add('Coordinateur : tableau de bord, sonde et inférence locale');
@@ -118,7 +136,7 @@ begin
   ModelPage.Add('Fichier GGUF :', 'Modèles GGUF|*.gguf', '.gguf');
   CloudPage := CreateInputOptionPage(ModelPage.ID, 'Observatoire public Azure (facultatif)',
     'Aucun envoi par défaut. Modifiable depuis l’icône OCN.',
-    'À chaque lancement, envoi toutes les 20 s : charge CPU/GPU, RAM, VRAM, température et puissance. Les agrégats publics peuvent refléter un seul PC. Dernier rapport conservé. Aucun nom, pays, question ou réponse. Pour inscrire ce PC, copiez son empreinte depuis le menu OCN et transmettez-la à l’opérateur.', False, False);
+    'Envoi toutes les 20 s : charge CPU/GPU, RAM, VRAM, température et puissance. Dernier rapport conservé. Les agrégats publics peuvent refléter un seul PC. Aucun nom, pays, question ou réponse transmis par la sonde. L’administrateur OCN associe votre empreinte à votre compte Entra dans Administration → Ordinateurs.', False, False);
   CloudPage.Add('J’autorise la publication des mesures matérielles');
   CloudPage.Add('J’autorise aussi les tokens et le débit locaux sur 24 h');
   if WizardSilent then begin
@@ -139,6 +157,10 @@ end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
+  if PreserveExisting and (PageID >= RolePage.ID) and (PageID <= CloudPage.ID) then begin
+    Result := True;
+    exit;
+  end;
   Result := ((Role = 'observer') and ((PageID = ConsentPage.ID) or (PageID = AddressPage.ID) or (PageID = ZonePage.ID) or (PageID = ModelPage.ID))) or
     (((PageID = ConsentPage.ID) or (PageID = ZonePage.ID)) and (Role = 'coordinator')) or
     ((PageID = ModelPage.ID) and (Role = 'agent'));
@@ -203,7 +225,7 @@ var
   Args, Model, Address, Sharing, ConsentFile: String;
   ExitCode: Integer;
 begin
-  if CurStep <> ssPostInstall then exit;
+  if (CurStep <> ssPostInstall) or PreserveExisting then exit;
   Address := Trim(AddressPage.Values[0]);
   Model := '';
   if Role = 'observer' then Address := ''

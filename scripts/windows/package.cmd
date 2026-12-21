@@ -8,9 +8,11 @@ if not exist "%ISCC%" (
   exit /b 1
 )
 call scripts\windows\build.cmd || exit /b 1
-call npm.cmd ci --prefix scripts\windows --ignore-scripts --no-audit --no-fund || exit /b 1
 call npm.cmd --prefix apps\web run build || exit /b 1
 set "RUNTIME=%CD%\dist\runtime-%RANDOM%-%RANDOM%"
 uv run --no-project --python ">=3.12" python scripts\windows\runtime.py "%RUNTIME%" || exit /b 1
+copy /Y scripts\windows\package.json "%RUNTIME%\" >nul || exit /b 1
+copy /Y scripts\windows\package-lock.json "%RUNTIME%\" >nul || exit /b 1
+call npm.cmd ci --prefix "%RUNTIME%" --ignore-scripts --no-audit --no-fund || exit /b 1
 "%ISCC%" /Qp "/DRuntime=%RUNTIME%" scripts\windows\installer.iss
 exit /b %errorlevel%

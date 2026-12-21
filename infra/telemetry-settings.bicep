@@ -10,5 +10,6 @@ resource settings 'Microsoft.Web/staticSites/config@2025-05-01' = {
   properties: {
     OCN_AGENTS: string(registry.agents)
     OCN_TABLE_SAS: registry.sas
+    OCN_BETA_SAS: registry.beta
   }
 }

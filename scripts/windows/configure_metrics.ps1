@@ -1,4 +1,4 @@
-param([switch]$Apply)
+param([switch]$Apply, [switch]$BetaOnly)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot)
 $dir = Join-Path $env:LOCALAPPDATA 'OCN\cloud-monitor'
@@ -17,15 +17,23 @@ foreach ($agent in $registry.agents) {
 }
 $settings = az staticwebapp appsettings list --subscription subcr-sbx -g rg-ai-sbx-chn-001 -n swa-ocn-vitrine -o json | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or !$settings) { throw 'Paramètres Azure indisponibles' }
-if ($settings.properties.psobject.Properties.Name | Where-Object {$_ -and $_ -notin 'OCN_AGENTS','OCN_TABLE_SAS'}) {
+if ($settings.properties.psobject.Properties.Name | Where-Object {$_ -and $_ -notin 'OCN_AGENTS','OCN_TABLE_SAS','OCN_BETA_SAS'}) {
     throw 'Autres paramètres présents : fusion manuelle requise.'
 }
 $expiry = [datetime]::UtcNow.AddDays(90).ToString('yyyy-MM-ddTHH:mmZ')
-$sas = az storage table generate-sas --account-name stocnmetricschn001 -n readings --permissions rau --https-only --expiry $expiry --subscription subcr-sbx --only-show-errors -o tsv
-if ($LASTEXITCODE -ne 0 -or !$sas) { throw 'SAS indisponible' }
+if ($BetaOnly) {
+    $sas = $settings.properties.OCN_TABLE_SAS
+    if (!$sas -or !$settings.properties.OCN_AGENTS) { throw 'Registre Azure absent' }
+    $registry.agents = @(ConvertFrom-Json -InputObject $settings.properties.OCN_AGENTS)
+} else {
+    $sas = az storage table generate-sas --account-name stocnmetricschn001 -n readings --permissions rau --https-only --expiry $expiry --subscription subcr-sbx --only-show-errors -o tsv
+    if ($LASTEXITCODE -ne 0 -or !$sas) { throw 'SAS indisponible' }
+}
+$beta = az storage table generate-sas --account-name stocnmetricschn001 -n ocnbeta --permissions rau --https-only --expiry $expiry --subscription subcr-sbx --only-show-errors -o tsv
+if ($LASTEXITCODE -ne 0 -or !$beta) { throw 'SAS de diagnostic indisponible' }
 $temp = Join-Path $dir ([guid]::NewGuid().ToString('N')+'.json')
 try {
-@{agents=$registry.agents;sas=$sas} | ConvertTo-Json -Depth 5 | Set-Content $temp -Encoding ascii
+@{agents=$registry.agents;sas=$sas;beta=$beta} | ConvertTo-Json -Depth 5 | Set-Content $temp -Encoding ascii
 $common = @('--subscription','subcr-sbx','-g','rg-ai-sbx-chn-001','--template-file',"$root\infra\telemetry-settings.bicep",'--parameters',"registry=@$temp",'--only-show-errors')
 az deployment group what-if @common --result-format ResourceIdOnly --exclude-change-types Ignore
 if ($LASTEXITCODE -ne 0) { throw 'Validation Azure refusée' }

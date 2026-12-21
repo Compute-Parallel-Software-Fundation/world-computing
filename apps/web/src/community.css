@@ -1,6 +1,66 @@
 main {
 	padding-block: 2.5rem;
 }
+#account {
+	position: relative;
+	margin-left: auto;
+}
+#account .signin,
+.avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	border-radius: 2rem;
+}
+.account-menu,
+.account-menu summary {
+	padding: 0;
+	border: 0;
+	list-style: none;
+}
+.account-menu summary::-webkit-details-marker {
+	display: none;
+}
+.avatar {
+	height: 44px;
+	width: 44px;
+	background: var(--mint);
+	color: white;
+	overflow: hidden;
+}
+.avatar img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.account-menu > div {
+	position: absolute;
+	top: calc(100% + 0.6rem);
+	right: 0;
+	z-index: 5;
+	display: grid;
+	gap: 0.8rem;
+	width: min(17rem, 85vw);
+	overflow-wrap: anywhere;
+	padding: 1.2rem;
+	background: white;
+	border: 1px solid var(--line);
+	border-radius: 0.8rem;
+	box-shadow: 0 10px 28px #1112;
+}
+.account-menu a {
+	color: var(--mint);
+}
+@media (max-width: 1000px) {
+	header:has(#account) {
+		gap: 0.8rem;
+	}
+	header:has(#account) nav {
+		order: 1;
+		width: 100%;
+	}
+}
 h1 {
 	font-size: clamp(2.5rem, 6vw, 5rem);
 	margin: 1rem 0 2rem;
@@ -88,10 +148,6 @@ select {
 button:disabled {
 	opacity: 0.5;
 }
-button:hover:not(:disabled) {
-	color: white;
-	background: #d4051c;
-}
 .capacity label {
 	display: grid;
 	grid-template-columns: 9rem 1fr auto;
@@ -110,7 +166,72 @@ progress {
 .chart .tools {
 	margin-bottom: 1rem;
 }
+.admin-panel {
+	margin-block: 1.4rem;
+	padding-bottom: 1rem;
+	border-bottom: 2px solid var(--line);
+}
+.admin-tabs,
+.admin-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.75rem;
+	align-items: center;
+	margin-bottom: 1rem;
+}
+.admin-tabs button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 1rem;
+	font-weight: 600;
+}
+.admin-tabs strong {
+	font-size: 1.4rem;
+}
+.admin-tabs [aria-pressed="true"] {
+	color: white;
+	background: var(--mint);
+	border-color: var(--mint);
+}
+.admin-row {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 0.8fr);
+	border-top: 1px solid var(--line);
+	padding-top: 1rem;
+	font-size: 0.9rem;
+}
+.admin-row p {
+	margin: 0.3rem 0;
+}
+.admin-row > button {
+	justify-self: start;
+}
+.admin-panel input {
+	padding: 0.6rem;
+	max-width: 100%;
+	border: 1px solid #abb1b9;
+	border-radius: 3px;
+	font: inherit;
+}
+.admin-panel input[type="number"] {
+	width: 5rem;
+}
+.admin-panel input:not([type="number"]) {
+	flex: 1 1 14rem;
+	min-width: 0;
+}
+.admin-panel [role="status"] {
+	color: #006546;
+}
+button:hover:not(:disabled) {
+	color: white;
+	background: #d4051c;
+}
 @media (max-width: 780px) {
+	.admin-tabs,
+	.admin-row {
+		grid-template-columns: 1fr;
+	}
 	.world {
 		grid-template-columns: 1fr;
 	}

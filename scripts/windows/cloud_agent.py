@@ -99,7 +99,20 @@ def send(token: str, body: dict[str, object]) -> None:
         )
         response = connection.getresponse()
         if response.status in {401, 403}:
-            raise SystemExit("Invitation non approuvée ou révoquée.")
+            messages = {
+                "pending": "En attente d’approbation · transmettre l’empreinte à l’administrateur OCN",
+                "suspended": "Compte suspendu · réessayer après réactivation",
+                "revoked": "PC révoqué · contacter l’administrateur OCN",
+            }
+            refused = "Accès refusé · contacter l’administrateur OCN"
+            try:
+                reason = json.loads(response.read(1024))
+            except ValueError:
+                raise SystemExit(refused) from None
+            for code, message in messages.items():
+                if reason == {"error": code}:
+                    raise SystemExit(message)
+            raise SystemExit(refused)
         if response.status == 422:
             raise SystemExit(f"Envoi refusé ({response.status})")
         if response.status != 200 or json.loads(response.read(1024)) != {

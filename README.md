@@ -19,8 +19,9 @@ le graphique conserve les 90 derniers relevés de la page en mémoire.
 `.\.venv\Scripts\python.exe scripts\portal.py --showcase` génère
 `dist\ocn-vitrine.zip`. Déployer uniquement son contenu décompressé dans
 un répertoire vide et la fonction dans un répertoire voisin séparé
-(copier `host.json`, `package.json`, `metrics.js` et `network` depuis
-`apps\telemetry`). Depuis leur parent, lancer
+(copier `host.json`, `package.json`, `package-lock.json`, `metrics.js`, `beta`
+et `network` depuis `apps\telemetry`, puis exécuter `npm.cmd --prefix .\api ci
+--omit=dev --ignore-scripts` dans le dossier parent). Depuis ce parent, lancer
 `swa deploy .\site --api-location .\api --api-language node --api-version 22 --env production --no-use-keychain` après
 authentification sur la ressource définie dans [showcase.bicep](infra/showcase.bicep).
 Ne jamais publier le dossier `dist` complet. Aucun binaire, compte, SMTP
@@ -71,14 +72,14 @@ Alternative autonome depuis la racine, avec les dépendances Windows installées
 exécute `.\scripts\windows\configure_metrics.ps1` (prévisualisation, première
 invitation locale) puis ajoute `-Apply` pour publier la liste complète et
 renouveler le SAS HTTPS lecture/ajout/mise à jour de `readings` avant 90 jours.
-Conserver le registre maître `%LOCALAPPDATA%\OCN\cloud-monitor\registry.json`
-sur ce même profil opérateur. Pour ajouter une sonde, ajouter à `agents`
-un objet `digest` (empreinte) et `owner` (GUID aléatoire au format N,
-identique pour les PC du même contributeur). `country` est facultatif,
+Conserver le registre historique `%LOCALAPPDATA%\OCN\cloud-monitor\registry.json`
+sur ce même profil opérateur, y compris après rattachement du PC initial.
+Pour les nouveaux PC, utiliser uniquement **Administration → Ordinateurs**.
+Dans les entrées historiques, `country` est facultatif,
 ISO à deux lettres, publié dès le premier propriétaire ayant déclaré un PC.
 Aucune localisation par IP. Ne renseigner le pays qu'avec son accord.
-Pour révoquer, retirer l'entrée puis réappliquer : le rapport est ignoré
-mais pas effacé du stockage. Ne jamais distribuer les paramètres Azure.
+Pour révoquer, utiliser **Révoquer** : le dernier rapport est ignoré mais pas
+effacé du stockage. Ne jamais distribuer les paramètres Azure.
 
 `start` émet toutes les 20 s environ jusqu'à `stop` depuis un autre terminal
 du même compte, sans démarrage automatique. Omettre `--tokens` pour limiter
@@ -105,11 +106,69 @@ les parcours d'inscription, de connexion et d'administration sont suspendus.
 Les instructions de création de compte et d'association ci-dessous décrivent
 le parcours antérieur, pas une option disponible sur la vitrine.
 
-Pour la future application d'entreprise Microsoft Entra ID, conserver
-l'observatoire public séparé des routes membres. Valider côté API la signature,
-l'émetteur, le tenant autorisé, l'audience et l'expiration avant de rattacher
-le couple `tid` + `oid` à un membre. Exiger un rôle d'application distinct
-pour l'administration. Aucun en-tête fourni par le navigateur ne donne ce rôle.
+### Bêta Entra : diagnostic sans calcul
+
+La [bêta](https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta)
+est séparée de la télémétrie anonyme. L’application mono-tenant
+`sbz-sbx-ocn-app` utilise MSAL avec PKCE, cache de session de l’onglet, redirection
+SPA de production et portée déléguée `beta.access`. Voir les [paramètres
+Entra](infra/entra-beta.json) ; ne pas remplacer des rôles existants en bloc.
+L’API vérifie signature, émetteur, audience, dates, tenant, application cliente,
+portée et rôles. Aucun secret client dans le navigateur.
+Les fonctions managées reçoivent une autorisation de plateforme distincte.
+Le jeton délégué OCN voyage dans `X-OCN-Access: Bearer …` sur HTTPS, jamais
+dans l’URL. Ne pas journaliser cet en-tête. Le jeton Graph reste distinct.
+
+Le menu de compte en haut à droite utilise la permission déléguée Microsoft
+Graph `User.Read` pour afficher la photo de l’utilisateur connecté. Elle est
+chargée directement par le navigateur, sans envoi à OCN ni stockage dans la
+télémétrie. Les initiales remplacent une photo absente ou indisponible.
+« Quitter la session locale » efface le cache MSAL de l’onglet, sans déconnecter
+les autres applications Microsoft.
+
+Dans Entra → Applications d’entreprise → `sbz-sbx-ocn-app` → Utilisateurs et
+groupes, un administrateur habilité peut attribuer manuellement :
+
+- `OCN.User` : déposer, consulter, annuler et simuler son diagnostic fixe.
+- `OCN.Contributor` : consulter les conditions ; aucun droit d’exécution.
+- `OCN.Admin` : gérer les membres, quotas et PC, suivre le dernier diagnostic
+  de chaque compte et suspendre ou rétablir les diagnostics. Aucun droit
+  implicite de soumission ou de calcul privé.
+
+Dans **Mon compte → Administration**, cliquer sur **Actualiser la vue** pour
+relire l’état. Les membres sont les comptes ayant accédé à la bêta, pas
+l’annuaire entier. Nom, e-mail (ou identifiant Entra au format e-mail) et
+rôles proviennent du dernier jeton validé. Ces données sont réservées aux
+administrateurs et conservées dans `ocnbeta` jusqu’à suppression administrative.
+La suspension bloque l’accès bêta et la télémétrie des PC rattachés ; après
+réactivation, relancer les sondes. Impossible de se suspendre soi-même.
+
+Pour approuver une sonde, choisir son propriétaire actif, saisir son empreinte
+SHA-256 vérifiée hors bande et confirmer. Pour le PC historique, **Rattacher
+à mon compte** ne change ni son secret ni son historique. La révocation
+d’une empreinte est définitive et prioritaire sur le registre historique.
+Ces actions n’attribuent aucun rôle Microsoft. La supervision montre le
+dernier diagnostic par compte, pas l’historique des calculs privés.
+
+Sans rôle, accès refusé. Après modification, ouvrir une nouvelle session.
+Les jetons existants restent valables jusqu’à leur expiration. Aucun
+consentement global requis par le code ; les politiques du tenant prévalent.
+
+Déployer [la table ocnbeta](infra/beta.bicep) sur le compte existant avant
+`configure_metrics.ps1 -BetaOnly -Apply` (préserve le registre Azure).
+Renouveler le SAS de cette table avant 90 jours ; le renouvellement normal
+sans `-BetaOnly` renouvelle les deux SAS depuis le registre maître.
+`GET /api/beta` renvoie l’état personnel et, pour un administrateur uniquement,
+le registre. `POST /api/beta` accepte les opérations de gestion `admin`
+(`member`, `approve`, `link`, `revoke`) réservées au rôle `OCN.Admin` ou
+`action` (`enqueue`, `simulate`, `cancel`, `pause`, `resume`, `status`) et
+`id` pour simuler ou annuler. Quota : 20 créations par jour UTC par défaut,
+modifiable de 0 à 100 sans remettre la consommation à zéro, une place par
+utilisateur, expiration logique en 120 s, mises à jour conditionnelles par ETag.
+Une ligne pseudonymisée par compte conserve le dernier état jusqu’au
+remplacement ou à la suppression administrative, sans prompt ni résultat IA.
+L’arrêt bloque les nouveaux diagnostics et simulations, pas les annulations.
+Ce n’est pas une file de production ni une protection contre le déni de service.
 
 ### Variante portail complet : Hetzner Cloud + Coolify + PostgreSQL
 
@@ -353,6 +412,16 @@ de l'utilisateur lance le rôle choisi (y compris le calcul si autorisé).
 Pour modifier les options ou mettre à jour, quitter OCN et relancer l'assistant.
 Pour désinstaller : **Paramètres → Applications → Applications installées →
 OpenCompute Network**. La base, les clés et le GGUF sont conservés.
+
+Depuis la version 0.7.2, le menu **Observatoire public Azure** donne accès au
+compte Entra et affiche le statut reçu lors du dernier envoi. En attente,
+transmettre l’empreinte à l’administrateur. Après approbation ou réactivation,
+choisir **Activer / réessayer**. Une révocation nécessite une nouvelle identité.
+
+Pour mettre à jour sans reconfigurer un poste existant, quitter OCN puis
+exécuter `.\OpenCompute-Offline-x64.exe /SILENT /OCNPRESERVE=1` sous le même
+compte Windows. Ce mode conserve la configuration et le consentement Azure
+et refuse une installation neuve. Relancer OCN après l’installation.
 
 Pour créer `dist\OpenCompute-Offline-x64.exe` depuis les sources, installer `uv`, Node.js
 avec npm et Inno Setup 6 (`winget install --id JRSoftware.InnoSetup --exact --scope user`).

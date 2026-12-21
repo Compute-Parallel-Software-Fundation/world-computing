@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: System.Reflection.AssemblyFileVersion("0.7.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("0.7.2.0")]
 
 internal sealed class Tray : ApplicationContext
 {
@@ -84,6 +84,11 @@ internal sealed class Tray : ApplicationContext
             activate = azure.DropDownItems.Add("Activer / réessayer…", null, delegate { SetSharing(true); });
             disable = azure.DropDownItems.Add("Désactiver le partage", null, delegate { SetSharing(false); });
             disable.Enabled = false;
+            azure.DropDownItems.Add("Portail Azure · mon compte Entra", null, delegate
+            {
+                try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/#beta"); }
+                catch (Win32Exception error) { MessageBox.Show(error.Message, "Portail Azure"); }
+            });
             azure.DropDownItems.Add("Voir le réseau", null, delegate
             {
                 try { Process.Start("https://icy-mud-0a447fc03.3.azurestaticapps.net/membres/"); }
@@ -143,7 +148,7 @@ internal sealed class Tray : ApplicationContext
                 if (invite.ExitCode != 0 || !System.Text.RegularExpressions.Regex.IsMatch(digest, "^[a-f0-9]{64}$"))
                     throw new IOException("Empreinte indisponible. Vérifiez votre profil Windows.");
                 Clipboard.SetText(digest);
-                MessageBox.Show("Empreinte copiée. Envoyez-la à l’opérateur, puis choisissez Activer / réessayer après approbation. Ne partagez jamais le fichier agent.dpapi.", "Inscription OCN");
+                MessageBox.Show("Empreinte copiée. Connectez-vous au portail Azure avec votre compte Entra. Transmettez uniquement cette empreinte à l’administrateur OCN pour approbation dans Administration → Ordinateurs. Puis choisissez Activer / réessayer. Ne partagez jamais le fichier agent.dpapi.", "Inscription OCN");
             }
         }
         catch (ExternalException error) { MessageBox.Show(error.Message, "Inscription OCN"); }
@@ -183,9 +188,9 @@ internal sealed class Tray : ApplicationContext
         var child = new Process { StartInfo = CloudCommand(mode == "tokens" ? "tray --tokens" : "tray") };
         child.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
         {
-            if (e.Data == "OCN_CLOUD_OK") cloudMessage = mode == "tokens" ? "Actif · matériel et tokens" : "Actif · matériel seul";
+            if (e.Data == "OCN_CLOUD_OK") cloudMessage = mode == "tokens" ? "PC approuvé · matériel et tokens" : "PC approuvé · matériel seul";
             if (e.Data == "OCN_CLOUD_RETRY") cloudMessage = "Réseau indisponible · nouvel essai prévu";
-            if (e.Data == "OCN_CLOUD_HARDWARE") cloudMessage = "Actif · statistiques locales indisponibles";
+            if (e.Data == "OCN_CLOUD_HARDWARE") cloudMessage = "PC approuvé · statistiques locales indisponibles";
         };
         child.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
         {
