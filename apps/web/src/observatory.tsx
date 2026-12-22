@@ -2,6 +2,7 @@ import { QueryClient, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { countries } from "./countries";
 import type { DatabaseClient } from "./network";
+import { NetworkGlobe } from "./network-globe";
 
 const labels = {
 	cpu: "Cœurs CPU",
@@ -47,6 +48,125 @@ export function refreshStats() {
 	void query.invalidateQueries({ queryKey });
 }
 
+export type CountrySettings = {
+	country: string | null;
+	globe_visible: boolean;
+};
+
+export function CountryVisibility({
+	value,
+	busy,
+	save,
+}: {
+	value: CountrySettings & Pick<Capacities, "cpu">;
+	busy: boolean;
+	save: (value: CountrySettings) => void;
+}) {
+	const [country, setCountry] = useState(value.country ?? "");
+	const [visible, setVisible] = useState(value.globe_visible);
+	return (
+		<details>
+			<summary>Pays et visibilité sur le globe</summary>
+			<p>
+				Après accord, le pays est public dès un participant, sans nom, adresse
+				précise ni compteur. Le repère indique un pays déclaré, pas une machine
+				en ligne. Décochez pour retirer cet accord.
+			</p>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					save({
+						country: country || null,
+						globe_visible: !!country && visible,
+					});
+				}}
+			>
+				<label>
+					Pays déclaré (facultatif)
+					<select
+						value={country}
+						onChange={(event) => {
+							setCountry(event.target.value);
+							setVisible(false);
+						}}
+					>
+						<option value="">Non déclaré</option>
+						{options.map(({ code, name }) => (
+							<option key={code} value={code}>
+								{name}
+							</option>
+						))}
+					</select>
+				</label>
+				<label>
+					<input
+						type="checkbox"
+						checked={visible}
+						disabled={!country || value.cpu === null}
+						onChange={(event) => setVisible(event.target.checked)}
+					/>
+					J’accepte d’afficher mon pays sur le globe, même si je suis seul.
+				</label>
+				{value.cpu === null && <p>Activez d’abord le partage des capacités.</p>}
+				<button type="submit" disabled={busy || value.cpu === null}>
+					Enregistrer le pays et mon choix
+				</button>
+			</form>
+		</details>
+	);
+}
+
+export function HomeGlobe({ db }: { db: DatabaseClient }) {
+	const { data, isError, refetch } = useQuery(
+		{
+			queryKey: [...queryKey, "globe"],
+			queryFn: async ({ signal }) => {
+				const { data, error } = await db
+					.rpc("globe_countries", {})
+					.abortSignal(signal);
+				if (error) throw error;
+				return data;
+			},
+			refetchInterval: 60000,
+			retry: 1,
+		},
+		query,
+	);
+	const represented = new Set(data ?? []);
+	const markers = Array.from(codes, ([id, code]) => ({
+		id,
+		code,
+		name: regions.of(code) ?? code,
+	})).filter(({ code }) => represented.has(code));
+	return (
+		<>
+			<NetworkGlobe markers={markers} />
+			<figcaption>
+				{isError ? (
+					<span role="alert">
+						Pays indisponibles.{" "}
+						<button type="button" onClick={() => refetch()}>
+							Réessayer
+						</button>
+					</span>
+				) : !data ? (
+					"Chargement des pays…"
+				) : data.length ? (
+					<>
+						Pays représentés avec accord :{" "}
+						{data.map((code) => regions.of(code) ?? code).join(" · ")}
+					</>
+				) : (
+					"Aucun pays rendu visible avec accord pour le moment."
+				)}
+				<br />
+				Pays déclaré, sans géolocalisation individuelle.{" "}
+				<a href="#compte">Gérer mon accord</a>
+			</figcaption>
+		</>
+	);
+}
+
 export function Declaration({
 	value,
 	busy,
@@ -67,9 +187,10 @@ export function Declaration({
 			</summary>
 			<p>
 				Les totaux mondiaux sont publics dès le premier partage et peuvent
-				révéler vos capacités si vous êtes seul. Pays facultatif, affiché à
-				partir de trois membres. Le retrait supprime aussi votre participation
-				de l’historique.
+				révéler vos capacités si vous êtes seul. Pays facultatif : compteurs à
+				partir de trois membres, présence sur le globe uniquement avec votre
+				accord distinct. Le retrait supprime aussi votre participation de
+				l’historique.
 			</p>
 			<form
 				key={JSON.stringify(value)}

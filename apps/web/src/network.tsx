@@ -2,12 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { NetworkAdmin, type AdminFunctions, roles } from "./network-admin";
+import { type AdminFunctions, NetworkAdmin, roles } from "./network-admin";
 import {
+	type Capacities,
+	type CountrySettings,
+	CountryVisibility,
 	Declaration,
+	HomeGlobe,
 	Observatory,
 	refreshStats,
-	type Capacities,
 	type Snapshot,
 } from "./observatory";
 
@@ -16,6 +19,7 @@ const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const providers = ["google", "github"] as const;
 type Profile = { nickname: string; role: keyof typeof roles };
 type Device = Capacities & {
+	globe_visible: boolean;
 	windows: boolean;
 	last_seen: string | null;
 	id: string;
@@ -32,7 +36,10 @@ const client =
 						devices: {
 							Row: Device & { owner_id: string };
 							Insert: Pick<Device, "id" | "label">;
-							Update: { label?: string; revoked?: true } | Capacities;
+							Update:
+								| { label?: string; revoked?: true }
+								| Capacities
+								| CountrySettings;
 							Relationships: [];
 						};
 						profiles: {
@@ -49,6 +56,10 @@ const client =
 							Returns: string;
 						};
 						observatory: { Args: Record<never, never>; Returns: Snapshot };
+						globe_countries: {
+							Args: Record<never, never>;
+							Returns: string[];
+						};
 					};
 				};
 			}>(url, key, { auth: { flowType: "pkce", detectSessionInUrl: false } })
@@ -65,7 +76,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	const [editing, setEditing] = useState<string>();
 	const [pairing, setPairing] = useState<{ id: string; code: string }>();
 	const fields =
-		"id,label,revoked,created_at,country,cpu,gpu,ram,vram,windows,last_seen";
+		"id,label,revoked,created_at,country,cpu,gpu,ram,vram,windows,last_seen,globe_visible";
 	useEffect(() => {
 		if (!pairing) return;
 		const expiry = window.setTimeout(() => setPairing(undefined), 600000);
@@ -145,7 +156,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	async function change(
 		device?: Device,
 		label?: string,
-		declaration?: Capacities,
+		declaration?: Capacities | CountrySettings,
 	) {
 		if (!devices || busy) return;
 		setError("");
@@ -298,6 +309,12 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 									save={(values) => change(device, undefined, values)}
 								/>
 							)}
+							<CountryVisibility
+								key={`${device.country}:${device.globe_visible}`}
+								value={device}
+								busy={busy}
+								save={(values) => change(device, undefined, values)}
+							/>
 							<div className="device-actions">
 								<button
 									type="button"
@@ -827,6 +844,15 @@ function Account({ db }: { db: DatabaseClient }) {
 
 const container = document.getElementById("account");
 const metrics = document.getElementById("metrics");
+const globe = document.getElementById("home-globe");
+if (globe)
+	createRoot(globe).render(
+		client ? (
+			<HomeGlobe db={client} />
+		) : (
+			<p role="alert">Configuration du globe indisponible.</p>
+		),
+	);
 if (metrics)
 	createRoot(metrics).render(
 		client ? (

@@ -85,6 +85,17 @@ recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
 l’onglet visible, sans Edge Function ni géolocalisation.
 
+Le globe d’accueil utilise séparément `globe_countries()`, après application
+de la [migration de consentement](supabase/migrations/20261222130000_globe_consent.sql).
+Dans « Mon compte → Mes ordinateurs → Pays et visibilité sur le globe »,
+chaque participant peut autoriser explicitement la présence de son pays dès
+une personne, sans compteur ni position individuelle. Cette option est
+désactivée par défaut pour tous les appareils existants. Le retrait du partage
+ou la révocation efface cet accord ; un nouveau partage ne le réactive pas.
+Les compteurs de l’observatoire conservent le seuil de trois propriétaires.
+Le globe est actualisé chaque minute ; sa rotation respecte la réduction
+des animations. Le test SQL dédié est [globe.sql](supabase/tests/globe.sql).
+
 #### Paquets supplémentaires 2.5.0 — préversion 1
 
 **La branche de référence est la 2.5.0 LTS.** Les trois fichiers publiés

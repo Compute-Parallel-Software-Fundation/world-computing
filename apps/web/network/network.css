@@ -518,13 +518,15 @@ header nav a:hover {
 	min-height: 0;
 	padding: 1rem 0;
 }
-.hero canvas {
-	filter: sepia(1) hue-rotate(165deg) saturate(3);
+#home-globe svg {
+	display: block;
+	width: 100%;
 	max-height: 65vh;
-	object-fit: contain;
-	animation: globe-turn 38s linear infinite;
-	transform-origin: 50% 50%;
-	will-change: transform;
+}
+.network-globe figcaption {
+	font-size: 0.8rem;
+	line-height: 1.6;
+	padding: 0 1rem;
 }
 .network-globe {
 	position: relative;
@@ -540,11 +542,6 @@ header nav a:hover {
 	filter: blur(55px);
 	opacity: 0.14;
 	animation: globe-pulse 4.8s ease-in-out infinite;
-}
-@keyframes globe-turn {
-	to {
-		transform: rotate(360deg);
-	}
 }
 @keyframes globe-pulse {
 	50% {
@@ -716,7 +713,6 @@ main .values {
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	.hero canvas,
 	.network-globe::after {
 		animation: none;
 	}

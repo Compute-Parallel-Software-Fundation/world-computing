@@ -15,7 +15,7 @@ function isAtlas(
 }
 if (!isAtlas(atlas)) throw new Error("Atlas invalide");
 const topology: Topology<{ countries: GeometryCollection }> = atlas;
-const shapes = feature(topology, topology.objects.countries);
+export const shapes = feature(topology, topology.objects.countries);
 const path = geoPath(
 	geoNaturalEarth1().fitExtent(
 		[
