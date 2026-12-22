@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { NetworkAdmin, type AdminFunctions, roles } from "./network-admin";
 import {
 	Declaration,
 	Observatory,
@@ -12,12 +14,6 @@ import {
 const url = "https://xcskxczqvbpkureanrmc.supabase.co";
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const providers = ["google", "github"] as const;
-const roles = {
-	member: "Membre",
-	contributor: "Contributeur",
-	moderator: "Modérateur",
-	admin: "Administrateur",
-};
 type Profile = { nickname: string; role: keyof typeof roles };
 type Device = Capacities & {
 	windows: boolean;
@@ -47,7 +43,7 @@ const client =
 						};
 					};
 					Views: Record<never, never>;
-					Functions: {
+					Functions: AdminFunctions & {
 						register_windows: {
 							Args: { device_name: string; fingerprint: string };
 							Returns: string;
@@ -372,6 +368,27 @@ const emailLabels = {
 };
 const redirectTo = location.origin + location.pathname;
 
+function showPage() {
+	const sections = document.querySelectorAll<HTMLElement>("main > section");
+	const current =
+		Array.from(sections).find(
+			(section) => `#${section.id}` === location.hash,
+		) ?? document.getElementById("accueil");
+	if (!current) return;
+	for (const section of sections) section.hidden = section !== current;
+	for (const link of document.querySelectorAll<HTMLAnchorElement>("nav a")) {
+		if (link.hash === `#${current.id}`)
+			link.setAttribute("aria-current", "page");
+		else link.removeAttribute("aria-current");
+	}
+	document.title = `${current.querySelector("h1,h2")?.textContent} · World Computing Network`;
+	current.tabIndex = -1;
+	current.focus({ preventScroll: true });
+	window.scrollTo(0, 0);
+}
+showPage();
+window.addEventListener("hashchange", showPage);
+
 function Account({ db }: { db: DatabaseClient }) {
 	const [user, setUser] = useState<string>();
 	const [mode, setMode] = useState<EmailMode>("login");
@@ -381,6 +398,23 @@ function Account({ db }: { db: DatabaseClient }) {
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [saved, setSaved] = useState(false);
+	const [suspended, setSuspended] = useState(false);
+	const [adminPage, setAdminPage] = useState(location.hash === "#admin");
+	const isAdmin =
+		user && profile?.role === "admin" && !suspended && mode !== "update";
+	const adminRoot = document.getElementById("admin-content");
+
+	useEffect(() => {
+		const change = () => setAdminPage(location.hash === "#admin");
+		window.addEventListener("hashchange", change);
+		return () => window.removeEventListener("hashchange", change);
+	}, []);
+	useEffect(() => {
+		const link = document.querySelector<HTMLAnchorElement>(
+			'nav a[href="#admin"]',
+		);
+		if (link) link.hidden = !isAdmin;
+	}, [isAdmin]);
 
 	useEffect(() => {
 		const query = new URLSearchParams(location.search);
@@ -391,7 +425,8 @@ function Account({ db }: { db: DatabaseClient }) {
 			new URLSearchParams(location.hash.slice(1)).has("error");
 		if (code || denied) {
 			history.replaceState(null, "", `${location.pathname}#compte`);
-			document.getElementById("compte")?.scrollIntoView();
+			showPage();
+			setAdminPage(false);
 		}
 		async function setup() {
 			if (code && !denied) {
@@ -413,6 +448,7 @@ function Account({ db }: { db: DatabaseClient }) {
 		const {
 			data: { subscription },
 		} = db.auth.onAuthStateChange((event, session) => {
+			if (session?.user.id !== previousUser) setProfile(undefined);
 			setUser(session?.user.id);
 			if (event === "PASSWORD_RECOVERY") setMode("update");
 			if (
@@ -431,16 +467,25 @@ function Account({ db }: { db: DatabaseClient }) {
 	useEffect(() => {
 		let active = true;
 		setProfile(undefined);
+		setSuspended(false);
 		setSaved(false);
 		async function load() {
 			if (user) {
-				const { data, error } = await db
-					.from("profiles")
-					.select("nickname,role")
-					.eq("id", user)
-					.maybeSingle();
+				const [access, { data, error }] = await Promise.all([
+					db.rpc("portal_suspended"),
+					db
+						.from("profiles")
+						.select("nickname,role")
+						.eq("id", user)
+						.maybeSingle(),
+				]);
 				if (!active) return;
-				if (error) setError("Lecture du profil impossible. Rechargez la page.");
+				if (access.data) setSuspended(true);
+				else if (access.error?.code === "PGRST202" && !error) {
+					setNotice("Serveur 2.5.0 : administration non déployée.");
+					setProfile(data);
+				} else if (access.error || error)
+					setError("Lecture du profil impossible. Rechargez la page.");
 				else setProfile(data);
 				return;
 			}
@@ -585,6 +630,25 @@ function Account({ db }: { db: DatabaseClient }) {
 	}
 	return (
 		<>
+			{adminPage &&
+				adminRoot &&
+				createPortal(
+					isAdmin ? (
+						<NetworkAdmin key={user} db={db} />
+					) : (
+						<p>
+							Accès réservé aux administrateurs.{" "}
+							<a href="#compte">Mon compte →</a>
+						</p>
+					),
+					adminRoot,
+				)}
+			{suspended && (
+				<p role="alert">
+					Accès membre suspendu. Vos appareils ont été révoqués. Contactez un
+					administrateur.
+				</p>
+			)}
 			{error && <p role="alert">{error}</p>}
 			{notice && <p role="status">{notice}</p>}
 			{((mode === "update" && user) ||
@@ -739,7 +803,9 @@ if (metrics)
 		client ? (
 			<Observatory db={client} />
 		) : (
-			<p role="alert">Configuration Supabase manquante.</p>
+			<p role="alert">
+				Configuration de World Computing Network Server manquante.
+			</p>
 		),
 	);
 if (container)
@@ -748,7 +814,8 @@ if (container)
 			<Account db={client} />
 		) : (
 			<p role="alert">
-				Configuration Supabase manquante : clé publique requise.
+				Configuration de World Computing Network Server manquante : clé publique
+				requise.
 			</p>
 		),
 	);

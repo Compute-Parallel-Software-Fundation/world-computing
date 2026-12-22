@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#101216">
+  <meta name="theme-color" content="#081221">
   <meta name="referrer" content="no-referrer">
   <title>World Computing Network — Le calcul en commun</title>
   <link rel="stylesheet" href="../../portal/portal.css">
@@ -12,18 +12,21 @@
   <script type="module" src="../../portal/portal.js"></script>
   <script type="module" src="../src/network.tsx"></script>
 </head>
-<body id="accueil">
+<body>
   <header>
     <a class="brand" href="#accueil">World Computing <span>Network</span></a>
-    <nav aria-label="Navigation principale"><a href="#observatoire">Observatoire</a><a href="#windows">Windows</a><a href="#reseau">Le réseau</a><a href="#compte">Espace membre ↘</a></nav>
+    <nav aria-label="Navigation principale">
+      <a href="#accueil">Accueil</a><a href="#reseau">Concept</a><a href="#architecture">Architecture</a><a href="#securite">Sécurité</a>
+      <a href="#observatoire">Observatoire</a><a href="#windows">Windows</a><a href="#compte">Mon compte</a><a href="#admin" hidden>Administration</a>
+    </nav>
   </header>
   <main>
-    <section class="hero">
+    <section id="accueil" class="hero">
       <div>
         <p class="tag"><i></i> Version 2.5.0</p>
-        <h1>Le calcul,<br><em>en commun.</em></h1>
+        <h1>Le calcul, <br><em>en commun.</em></h1>
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
-        <div class="actions"><a class="button" href="#compte">Rejoindre le réseau ↓</a><a href="#reseau">Notre approche</a></div>
+        <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
       </div>
       <figure><canvas width="1100" height="1100" aria-hidden="true"></canvas><figcaption>Illustration du réseau · pas de données réelles</figcaption></figure>
     </section>
@@ -52,20 +55,105 @@
       <div>
         <small>03 / Espace membre</small>
         <h2>Votre profil privé.</h2>
-        <p>La connexion crée un compte auprès de Supabase Auth. Enregistrez un pseudonyme privé pour gérer vos ordinateurs. Aucun ordinateur n’est associé automatiquement.</p>
+        <p>Enregistrez un pseudonyme pour gérer vos ordinateurs. Aucun ordinateur n’est associé automatiquement. Les administrateurs peuvent consulter votre e-mail, vos appareils et votre historique de connexion. <a href="#securite">Données et sécurité →</a></p>
       </div>
       <article id="account"><noscript>Activez JavaScript pour accéder à votre profil.</noscript></article>
     </section>
     <section id="reseau">
-      <small>04 / Le réseau</small>
-      <h2>Participer à son rythme.</h2>
+      <small>Le concept · partager du temps de calcul</small>
+      <h2>Deux façons de calculer ensemble.</h2>
+      <div class="modes">
+        <article><small>01 / En parallèle · réseau public</small><h3>Des lots indépendants</h3>
+          <svg class="blueprint" viewBox="0 0 420 210" role="img" aria-label="Un million de nombres répartis en quatre lots de 250 000. Les résultats des lots sont additionnés : 78 498 nombres premiers.">
+            <defs>
+              <g id="processor"><rect x="-41" y="-21" width="82" height="51" rx="8"/><path d="M-27 -9h14v14h-14zM-24 -13v4m7 -4v4m-7 14v4m7 -4v4M-31 -6h4m-4 7h4m14 -7h4m-4 7h4"/></g>
+              <linearGradient id="pulse"><stop stop-color="#357eff"/><stop offset="1" stop-color="#62e5ff"/></linearGradient>
+            </defs>
+            <path class="wire" d="M210 39v19H54q-6 0-6 6v14m162-20h-54v20m54-20h54v20m-54-20h156q6 0 6 6v14"/>
+            <path class="return" d="M48 129v14q0 6 6 6h312q6 0 6-6v-14m-216 0v20m108-20v20m-54 0v16"/>
+            <rect class="hub" x="110" y="8" width="200" height="31" rx="15"/><text x="210" y="28">1 000 000 d’entiers</text>
+            <g transform="translate(48 99)"><use href="#processor"/><text x="13" y="3">Lot A</text><text class="value" y="22">22 044</text></g>
+            <g transform="translate(156 99)"><use href="#processor"/><text x="13" y="3">Lot B</text><text class="value" y="22">19 494</text></g>
+            <g transform="translate(264 99)"><use href="#processor"/><text x="13" y="3">Lot C</text><text class="value" y="22">18 700</text></g>
+            <g transform="translate(372 99)"><use href="#processor"/><text x="13" y="3">Lot D</text><text class="value" y="22">18 260</text></g>
+            <circle cx="210" cy="58" r="4"/><circle cx="210" cy="149" r="4"/>
+            <rect x="95" y="165" width="230" height="35" rx="8"/><text class="value" x="210" y="187">Σ  78 498 nombres premiers</text>
+          </svg>
+          <p>Chaque lot couvre 250 000 entiers. Quatre PC peuvent travailler en parallèle, ou un seul peut traiter les lots à la suite. <a href="#observatoire">Voir les résultats →</a></p>
+        </article>
+        <article><small>02 / En chaîne · principe expérimental</small><h3>Un travail en plusieurs étapes</h3>
+          <svg class="blueprint" viewBox="0 0 420 210" role="img" aria-label="Modèle IA en chaîne : le PC A reçoit le texte et traite les premières couches. Le PC B reçoit les activations et calcule la réponse.">
+            <defs>
+              <g id="layers">
+                <path d="M0 0L36 18 72 0M0 18 36 0 72 18M0 0 36 -18 72 0M0 -18 36 0 72 -18M0 -18H72M0 18H72M0 0H72"/>
+                <g id="neurons"><circle cy="-18" r="4"/><circle r="4"/><circle cy="18" r="4"/></g>
+                <use href="#neurons" x="36"/><use href="#neurons" x="72"/>
+              </g>
+            </defs>
+            <rect x="10" y="48" width="125" height="109" rx="12"/><rect x="285" y="48" width="125" height="109" rx="12"/>
+            <text x="72" y="69">PC A</text><text x="347" y="69">PC B</text>
+            <use href="#layers" x="36" y="103"/><use href="#layers" x="311" y="103"/>
+            <text class="value" x="72" y="144">Début du modèle</text><text class="value" x="347" y="144">Fin du modèle</text>
+            <path class="wire" d="M72 30v18m-5-6 5 6 5-6M135 103h150m-8-6 8 6-8 6M347 157v17m-5-6 5 6 5-6"/>
+            <text x="72" y="22">Texte initial</text><text x="347" y="192">Réponse</text>
+            <text x="210" y="79">Activations</text><path class="return" d="M170 94v18m10-23v28m10-17v6m10-13v20m10-29v38m10-23v8m10-18v28m10-22v16m10-21v26"/>
+            <text class="value" x="210" y="141">Étape 1 → 2</text>
+          </svg>
+          <p>Le second PC attend les valeurs du premier. Ces données intermédiaires peuvent révéler le texte d’origine. <strong>Ce mode IA n’est pas disponible sur le réseau public.</strong></p>
+        </article>
+      </div>
+      <details><summary>Participer à son rythme</summary>
       <div class="values">
         <article><small>Maintenant</small><h3>Découvrir</h3><p>Consultez le projet sans compte. Le code est ouvert sous licence AGPL-3.0.</p></article>
         <article><small>Espace membre</small><h3>Associer un PC</h3><p>Enregistrez ce navigateur sous un nom privé. Depuis votre compte, renommez ou révoquez chaque association sans installer de logiciel.</p></article>
         <article><small>Projets CPU et GPU</small><h3>Prêter du calcul</h3><p>Suivez les résultats dans l’observatoire. Les démonstrations terminées ne proposent plus de lots. Le calcul GPU nécessite une carte NVIDIA avec OpenCL et NVML.</p></article>
       </div>
+      </details>
+    </section>
+    <section id="architecture">
+      <small>Architecture · communications</small>
+      <h2>Qui échange quoi ?</h2>
+      <div class="topology">
+        <article>
+          <svg viewBox="0 0 64 52" aria-hidden="true"><rect x="5" y="6" width="54" height="38" rx="5"/><path d="M5 17h54M11 12h2m3 0h2m3 0h2M19 37q5-12 14 0m-7-15a4 4 0 1 0 .1 0M39 25h13m-13 7h10"/></svg>
+          <h3>Navigateur</h3><small>Portail web</small>
+          <ul><li>Compte et connexion</li><li>Code à usage unique · 10 min</li><li>Gestion des appareils</li></ul>
+          <a href="#compte">Mon compte →</a>
+        </article>
+        <div class="channel"><span>Empreinte</span><b>HTTPS · 443</b><span>Statistiques</span></div>
+        <article class="server">
+          <svg viewBox="0 0 64 52" aria-hidden="true"><rect x="6" y="4" width="52" height="19" rx="4"/><rect x="6" y="29" width="52" height="19" rx="4"/><path d="M13 14h12m13 0h3m4 0h4M13 39h12m13 0h3m4 0h4M32 23v6"/></svg>
+          <h3>World Computing Network Server</h3>
+          <ol><li>Authentification et droits</li><li>Réservation du lot · 60 s</li><li>Vérification du résultat</li></ol>
+          <a href="#observatoire">Totaux publics →</a>
+        </article>
+        <div class="channel"><span>Lot réservé</span><b>HTTPS · 443</b><span>Résultat</span></div>
+        <article>
+          <svg viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="4" width="56" height="35" rx="4"/><path d="M32 39v8M19 47h26M14 22h9l5-11 7 20 5-9h10"/></svg>
+          <h3>Client Windows</h3><small>Calcul local</small>
+          <ul><li>Clé protégée par DPAPI</li><li>Présence · toutes les 5 min</li><li>CPU ou GPU · un clic par lot</li></ul>
+          <a href="#windows">Client Windows →</a>
+        </article>
+      </div>
+      <p>Le navigateur et le client ouvrent chacun une connexion sortante. Aucun lien direct entre participants. Après accord, le PC envoie ses capacités puis, pour chaque lot demandé, un compte CPU ou 128 lignes de matrice GPU et la durée déclarée.</p>
+      <a href="#securite">Comprendre les protections et leurs limites →</a>
+    </section>
+    <section id="securite">
+      <small>Sécurité · consentement et confidentialité</small>
+      <h2>Vous gardez la main.</h2>
+      <div class="modes">
+        <article><h3>Un accord par lot</h3><p>Déclarer un PC n’autorise aucun calcul. Les deux démonstrations exécutent des algorithmes intégrés au client, sans téléchargement de code ou envoi de vos documents. Le calcul GPU s’arrête entre les tranches dès 80 °C ou si la sonde NVML manque.</p></article>
+        <article><h3>Du PC au serveur</h3><p>HTTPS protège le trajet, pas les données chez leur destinataire. Windows chiffre la clé de l’appareil pour votre session utilisateur avec DPAPI. Ne transmettez jamais votre code d’association. L’installateur n’est pas signé : vérifiez son empreinte et respectez les alertes de votre poste.</p></article>
+        <article><h3>Public ou privé ?</h3><p>L’observatoire publie des totaux, jamais votre e-mail. Avec peu de participants, une contribution peut être déduite. Un pays apparaît à partir de trois propriétaires. Les administrateurs voient les comptes, e-mails, dernières connexions et appareils. Le journal du portail couvre 30 jours, sans IP ni jetons.</p></article>
+        <article><h3>Interrompre ou retirer</h3><p>La croix masque la fenêtre. « Suspendre les envois » conserve les capacités publiées. « Arrêter et retirer » les efface. Révoquer une association est définitif. La suspension du compte retire tous les appareils du réseau ; après rétablissement il faut les associer à nouveau.</p><a href="#compte">Gérer mes appareils →</a></article>
+      </div>
+    </section>
+    <section id="admin" hidden>
+      <small>Administration · accès restreint</small>
+      <h2>Suivi du réseau</h2>
+      <div id="admin-content"></div>
     </section>
   </main>
-  <footer><b>World Computing Network · 2.5.0</b><a href="https://github.com/OpenSource4Manufacturing/world-computing/tree/suprabase">Dépôt du projet ↗</a><a href="#accueil">Retour en haut ↑</a></footer>
+  <footer><b>World Computing Network · 2.5.0</b><a href="https://github.com/OpenSource4Manufacturing/world-computing/tree/suprabase">Dépôt du projet ↗</a><a href="#accueil">Accueil</a></footer>
 </body>
 </html>

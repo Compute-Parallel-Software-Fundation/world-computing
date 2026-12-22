@@ -11,6 +11,37 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ### World Computing Network 2.5.0 — édition publique
 
+#### Aperçu local — navigation et administration
+
+Les liens `#accueil`, `#reseau`, `#architecture`, `#securite`, `#observatoire`,
+`#windows` et `#compte` affichent une vue à la fois, y compris lors d'un retour
+depuis Supabase Auth. `#admin` nécessite un profil `admin` attribué par un
+opérateur de confiance dans la base. Le navigateur ne peut pas attribuer ce rôle.
+
+L'interface reste en aperçu local. Sur le serveur public, la
+[migration d'administration](supabase/migrations/20261222090000_portal_admin.sql)
+est appliquée et la [purge horaire](supabase/portal-retention.sql) est
+planifiée à la minute 07 de chaque heure via Supabase Cron.
+Vérifier l'exécution du job `wcn-portal-retention` avant ouverture. Le journal
+masque les événements de plus de 30 jours ; la purge physique intervient au
+passage horaire suivant. Les [tests SQL](supabase/tests/portal_admin.sql) sont
+réservés à une base locale jetable, jamais à la production.
+
+L'administration affiche les comptes Supabase (y compris sans profil), leur
+e-mail actuel, leur dernière connexion, les associations et les compteurs
+agrégés. Actualisation toutes les minutes dans l'onglet actif. L'historique
+débute à l'installation du déclencheur sur `auth.users.last_sign_in_at` :
+connexions réussies uniquement, pas les tentatives ni les pages visitées.
+Le journal conserve les identifiants et dates, sans copie des e-mails,
+des adresses IP ni des jetons. La dernière connexion du compte provient
+de Supabase Auth et reste distincte de ce journal.
+
+La suspension bloque le profil et les associations au niveau du serveur et
+révoque tous les appareils du compte. Elle ne désactive pas Supabase Auth
+ni les pages publiques. Rétablir l'accès nécessite de nouvelles associations
+pour contribuer. Les administrateurs ne peuvent pas se suspendre ou cibler
+un autre administrateur via ces commandes.
+
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
 [migration des profils](supabase/migrations/20261221224000_public_profiles.sql)

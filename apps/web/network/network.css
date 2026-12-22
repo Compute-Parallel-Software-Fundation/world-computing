@@ -1,3 +1,145 @@
+main h2 {
+	font-size: clamp(1.95rem, 3.5vw, 3rem);
+	margin: 0.45rem 0 1.25rem;
+	max-width: none;
+}
+main article {
+	padding: 1.05rem;
+	min-width: 0;
+}
+main p {
+	margin: 0.65rem 0;
+	line-height: 1.45;
+}
+main summary {
+	cursor: pointer;
+	color: var(--mint);
+}
+main details[open] summary {
+	margin-bottom: 0.75rem;
+}
+.blueprint path,
+.topology svg {
+	fill: none;
+	stroke: var(--mint);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+.topology svg {
+	width: 3.3rem;
+	stroke-width: 2.3;
+	filter: drop-shadow(0 0 9px #328cff80);
+}
+.topology article {
+	background: linear-gradient(150deg, #142c49, #0a192c);
+	border-color: #30567e;
+}
+main > section[hidden],
+nav a[hidden] {
+	display: none;
+}
+main > section:focus {
+	outline: none;
+}
+header nav {
+	gap: 0.35rem;
+}
+header nav a,
+#admin button,
+#admin input {
+	padding: 0.55rem 0.85rem;
+	border-radius: 0.55rem;
+	color: var(--ink);
+	font: inherit;
+}
+header nav a[aria-current] {
+	background: var(--surface);
+	color: var(--mint);
+	box-shadow: inset 0 -2px var(--mint);
+}
+main > section:not(.hero) {
+	padding: 1.35rem 0;
+	overflow-wrap: anywhere;
+}
+.admin-tools {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+	margin: 0.5rem 0;
+}
+#admin {
+	font-size: 0.88rem;
+	font-variant-numeric: tabular-nums;
+}
+#admin h2 {
+	font-size: 1.7rem;
+	margin: 0.2rem 0 0.7rem;
+}
+#admin p {
+	max-width: none;
+	font-size: 0.83rem;
+}
+.admin-grid {
+	overflow: auto;
+	max-height: max(14rem, calc(100dvh - 28rem));
+	border: 1px solid var(--line);
+	border-radius: 10px;
+}
+.admin-grid table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: left;
+	line-height: 1.25;
+}
+.admin-grid th,
+.admin-grid td {
+	padding: 0.4rem 0.65rem;
+	border-bottom: 1px solid var(--line);
+}
+.admin-grid span {
+	display: block;
+	font-weight: 400;
+	color: var(--muted);
+}
+.admin-grid thead th {
+	position: sticky;
+	top: 0;
+	background: #173154;
+	color: #bfe3ff;
+}
+.admin-grid tbody tr:hover {
+	background: #173250;
+}
+.device-row {
+	background: #10253b;
+}
+#admin .admin-tools:last-child {
+	justify-content: flex-end;
+}
+#admin button {
+	background: var(--surface);
+}
+#admin input,
+#admin button {
+	padding: 0.35rem 0.65rem;
+	border: 1px solid var(--line);
+	max-width: 100%;
+}
+#admin input {
+	flex: 1 1 20rem;
+	min-width: 0;
+	background: var(--page);
+}
+@media (max-width: 650px) {
+	header nav a {
+		padding: 0.45rem 0.55rem;
+	}
+	.admin-grid table {
+		min-width: 650px;
+	}
+}
 #compte {
 	align-items: center;
 	scroll-margin-top: 1rem;
@@ -27,6 +169,11 @@
 #account button:enabled {
 	cursor: pointer;
 }
+#admin button[aria-pressed="true"] {
+	background: var(--action);
+	color: white;
+}
+#admin button:disabled,
 #account button:disabled {
 	color: var(--muted);
 	cursor: not-allowed;
@@ -94,5 +241,201 @@
 @media (min-width: 800px) {
 	.panels {
 		grid-template-columns: 1.6fr 1fr;
+	}
+}
+#admin button:enabled:hover {
+	cursor: pointer;
+	border-color: var(--mint);
+}
+#admin .admin-tools:first-child button:last-child {
+	margin-left: auto;
+}
+#admin .totals {
+	grid-template-columns: repeat(6, 1fr);
+	gap: 0.45rem;
+	margin: 0.65rem 0;
+}
+#admin .totals article {
+	padding: 0.45rem 0.75rem;
+	margin: 0;
+}
+#admin .totals strong {
+	font-size: 1.15rem;
+}
+@media (max-width: 650px) {
+	#admin .totals {
+		grid-template-columns: repeat(3, 1fr);
+	}
+}
+:root {
+	--page: #081221;
+	--surface: #101f34;
+	--line: #263e5c;
+	--mint: #75c6ff;
+	--action: #1460dc;
+	--muted: #b3c7de;
+	font-size: 16px;
+	accent-color: var(--action);
+}
+body {
+	border-top: 3px solid #318bff;
+	padding-inline: 4%;
+	background: radial-gradient(ellipse at 50% 0%, #102949, transparent 64%);
+}
+header,
+footer {
+	padding-block: 0.9rem;
+	gap: 0.75rem;
+}
+.button:hover {
+	background: #104ebc;
+}
+.hero {
+	min-height: 0;
+	padding: 1rem 0;
+}
+.hero canvas {
+	filter: sepia(1) hue-rotate(165deg) saturate(3);
+	max-height: 65vh;
+	object-fit: contain;
+}
+main h3 {
+	font-size: 1.28rem;
+	margin: 0.5rem 0;
+}
+main .modes,
+main .values {
+	gap: 1rem;
+	margin-bottom: 0.75rem;
+}
+.blueprint,
+.topology {
+	background:
+		radial-gradient(ellipse at center, #0c38666b, transparent 80%),
+		radial-gradient(#274467 0.85px, transparent 1px) 0 0 / 14px 14px #071425;
+	border: 1px solid var(--line);
+	border-radius: 12px;
+}
+.blueprint {
+	display: block;
+	width: 100%;
+	max-height: 32vh;
+	margin: 0.8rem 0;
+}
+.blueprint text {
+	text-anchor: middle;
+	fill: var(--ink);
+	font:
+		600 13px "Segoe UI",
+		sans-serif;
+}
+.blueprint rect {
+	fill: #102e50;
+	stroke: #327ed0;
+}
+.blueprint .hub {
+	fill: #175dd3;
+	stroke: #69c2fc;
+}
+.blueprint .wire {
+	stroke: url(#pulse);
+	stroke-width: 2.5;
+}
+.blueprint .return {
+	stroke: #64e3db;
+	stroke-width: 2;
+}
+.blueprint .value {
+	fill: #79f3e0;
+}
+.blueprint circle {
+	fill: #99ecff;
+	filter: drop-shadow(0 0 4px #248ffe);
+}
+.topology {
+	display: grid;
+	grid-template-columns: 1fr 0.53fr 1.2fr 0.53fr 1fr;
+	align-items: center;
+	padding: clamp(0.75rem, 2vw, 2rem);
+	text-align: center;
+}
+.topology .server {
+	background: linear-gradient(145deg, #154689, #0a2350);
+	border-color: #4eacff;
+	box-shadow: 0 0 32px #076aff38;
+	padding-block: 1.6rem;
+}
+.topology ul,
+.topology ol {
+	list-style: none;
+	padding: 0;
+	font-size: 0.9rem;
+}
+.topology li {
+	border-top: 1px solid #ffffff21;
+	padding: 0.35rem 0;
+}
+.channel {
+	display: grid;
+	gap: 0.5rem;
+	font:
+		0.8rem Consolas,
+		monospace;
+	color: #9cd1ff;
+}
+.channel span:first-child::after,
+.channel span:last-child::before {
+	content: "";
+	display: block;
+	height: 10px;
+	background: #409fff;
+	margin-block: 6px;
+	clip-path: polygon(0 42%, 92% 42%, 92% 0, 100% 50%, 92% 100%, 92% 58%, 0 58%);
+}
+.channel span:last-child::before {
+	transform: rotate(180deg);
+	background: #64e3db;
+}
+.channel b {
+	color: var(--ink);
+}
+#architecture > p {
+	max-width: 104ch;
+}
+@media (max-width: 900px) {
+	.topology {
+		grid-template-columns: 1fr;
+	}
+	.topology article {
+		padding: 0.75rem;
+	}
+	.topology svg {
+		width: 2rem;
+	}
+	.topology li {
+		display: inline-block;
+		border: 0;
+		padding: 0.15rem 0.5rem;
+	}
+	.topology ul,
+	.topology ol {
+		margin: 0.25rem 0;
+	}
+	.channel {
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		padding: 0.7rem 0;
+	}
+	.channel span:first-child::after,
+	.channel span:last-child::before {
+		display: inline;
+		background: none;
+		clip-path: none;
+	}
+	.channel span:first-child::after {
+		content: " ↓";
+	}
+	.channel span:last-child::before {
+		content: "↑ ";
 	}
 }
