@@ -14,7 +14,7 @@ gouvernance proposées](CONTRIBUTING.md).
 #### Aperçu local — navigation et administration
 
 Les liens `#accueil`, `#reseau`, `#architecture`, `#securite`, `#observatoire`,
-`#windows` et `#compte` affichent une vue à la fois, y compris lors d'un retour
+`#windows`, `#compte` et `#about` affichent une vue à la fois, y compris lors d'un retour
 depuis Supabase Auth. `#admin` nécessite un profil `admin` attribué par un
 opérateur de confiance dans la base. Le navigateur ne peut pas attribuer ce rôle.
 

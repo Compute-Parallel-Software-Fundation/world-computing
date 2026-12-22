@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#081221">
   <meta name="referrer" content="no-referrer">
   <title>World Computing Network — Le calcul en commun</title>
+  <link rel="icon" type="image/svg+xml" href="./cpsf.svg">
   <link rel="stylesheet" href="../../portal/portal.css">
   <link rel="stylesheet" href="./network.css">
   <script type="module" src="../../portal/portal.js"></script>
@@ -14,7 +15,7 @@
 </head>
 <body>
   <header>
-    <a class="brand" href="#accueil">World Computing <span>Network</span></a>
+    <a class="brand" href="#accueil"><img src="./cpsf.svg" width="36" height="36" alt="">World Computing <span>Network</span></a>
     <nav aria-label="Navigation principale">
       <a href="#accueil">Accueil</a><a href="#reseau">Concept</a><a href="#architecture">Architecture</a><a href="#securite">Sécurité</a>
       <a href="#observatoire">Observatoire</a><a href="#windows">Windows</a><a href="#compte">Mon compte</a><a href="#admin" hidden>Administration</a>
@@ -141,11 +142,53 @@
     <section id="securite">
       <small>Sécurité · consentement et confidentialité</small>
       <h2>Vous gardez la main.</h2>
-      <div class="modes">
-        <article><h3>Un accord par lot</h3><p>Déclarer un PC n’autorise aucun calcul. Les deux démonstrations exécutent des algorithmes intégrés au client, sans téléchargement de code ou envoi de vos documents. Le calcul GPU s’arrête entre les tranches dès 80 °C ou si la sonde NVML manque.</p></article>
-        <article><h3>Du PC au serveur</h3><p>HTTPS protège le trajet, pas les données chez leur destinataire. Windows chiffre la clé de l’appareil pour votre session utilisateur avec DPAPI. Ne transmettez jamais votre code d’association. L’installateur n’est pas signé : vérifiez son empreinte et respectez les alertes de votre poste.</p></article>
-        <article><h3>Public ou privé ?</h3><p>L’observatoire publie des totaux, jamais votre e-mail. Avec peu de participants, une contribution peut être déduite. Un pays apparaît à partir de trois propriétaires. Les administrateurs voient les comptes, e-mails, dernières connexions et appareils. Le journal du portail couvre 30 jours, sans IP ni jetons.</p></article>
-        <article><h3>Interrompre ou retirer</h3><p>La croix masque la fenêtre. « Suspendre les envois » conserve les capacités publiées. « Arrêter et retirer » les efface. Révoquer une association est définitif. La suspension du compte retire tous les appareils du réseau ; après rétablissement il faut les associer à nouveau.</p><a href="#compte">Gérer mes appareils →</a></article>
+      <ol class="security-flow" aria-label="Protection d’un lot de calcul">
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4 7 11v11q0 14 17 22 17-8 17-22V11Z"/><path class="return" d="m15 23 6 6 12-13"/></svg>
+          <strong>01 · Votre accord</strong>
+          <h3>Un clic par lot</h3>
+          Déclarer votre PC n’autorise aucun calcul. Vous choisissez quand lancer chaque lot CPU ou GPU.
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 10h28v28H10ZM17 4v6m7-6v6m7-6v6M17 38v6m7-6v6m7-6v6M4 17h6m-6 7h6m-6 7h6m28-14h6m-6 7h6m-6 7h6"/><path class="return" d="M17 17h14v14H17Z"/></svg>
+          <strong>02 · Sur votre PC</strong>
+          <h3>Calcul local</h3>
+          Les deux démonstrations utilisent le code intégré au client. Elles ne téléchargent pas de programme et n’envoient pas vos documents.
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 20h30v22H9ZM15 20v-7a9 9 0 0 1 18 0v7"/><path class="return" d="M24 31a3 3 0 1 0 0-6 3 3 0 0 0 0 6v5"/></svg>
+          <strong>03 · Vers le serveur</strong>
+          <h3>Envoi chiffré</h3>
+          Le client envoie le résultat au serveur pour vérification. HTTPS protège les données en transit, pas chez leur destinataire.
+        </li>
+        <li>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 6v36h37M12 21l10-9 8 3L42 5"/><path class="return" d="M15 35v-7m11 7V23m11 12V17"/></svg>
+          <strong>04 · Observatoire</strong>
+          <h3>Totaux publics</h3>
+          Votre e-mail n’apparaît pas. Un pays s’affiche dès trois propriétaires distincts. Si vous êtes peu nombreux, une contribution peut être déduite.
+        </li>
+      </ol>
+      <p>L’installateur n’est pas signé : vérifiez <a href="#windows">son empreinte</a> et respectez les alertes de votre poste. Ne transmettez jamais votre code d’association.</p>
+      <details>
+        <summary>Protection de la clé et température du GPU</summary>
+        <p>Windows chiffre la clé de l’appareil pour votre session utilisateur avec DPAPI. Le calcul GPU s’arrête entre les tranches dès 80 °C ou si la sonde NVML manque.</p>
+      </details>
+      <details>
+        <summary>Suspendre les envois, retirer un PC ou révoquer son accès</summary>
+        <p>La croix masque la fenêtre. « Suspendre les envois » conserve les capacités publiées. « Arrêter et retirer » les efface. Révoquer une association est définitif. La suspension du compte retire tous les appareils du réseau ; après rétablissement il faut les associer à nouveau.</p>
+        <a href="#compte">Gérer mes appareils →</a>
+      </details>
+    </section>
+    <section id="about" hidden>
+      <small>À propos · World Computing Network</small>
+      <div class="foundation">
+        <img src="./cpsf.svg" width="192" height="192" alt="Logo de Compute Parallel Server Foundation">
+        <div>
+          <small>Développé par</small>
+          <h2>Compute Parallel Server <span>Foundation</span></h2>
+          <p>World Computing Network permet à plusieurs ordinateurs de se partager un calcul. Chaque participant choisit les ressources qu’il souhaite mettre à disposition et les lots qu’il accepte de calculer.</p>
+          <div class="actions"><a href="#reseau">Découvrir le concept →</a><a href="#securite">Comprendre les protections →</a></div>
+        </div>
       </div>
     </section>
     <section id="admin" hidden>
@@ -154,6 +197,6 @@
       <div id="admin-content"></div>
     </section>
   </main>
-  <footer><b>World Computing Network · 2.5.0</b><a href="https://github.com/OpenSource4Manufacturing/world-computing/tree/suprabase">Dépôt du projet ↗</a><a href="#accueil">Accueil</a></footer>
+  <footer><b>World Computing Network · 2.5.0</b><a href="#about">À propos</a><a href="#accueil">Accueil</a></footer>
 </body>
 </html>
