@@ -95,8 +95,8 @@ Depuis la racine, pour générer les préversions sans remplacer les fichiers ex
 avec Python 3.12+ et Inno Setup 6 :
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\wcn\build_full.py "$env:LOCALAPPDATA\Programs\World Computing Network\WCN.exe"
-.\.venv\Scripts\python.exe scripts\wcn\build_full.py "$env:LOCALAPPDATA\Programs\World Computing Network\WCN.exe" --portable
+.\.venv\Scripts\python.exe scripts\wcn\build_full.py
+.\.venv\Scripts\python.exe scripts\wcn\build_full.py --portable
 .\.venv\Scripts\python.exe scripts\wcn\build_linux.py
 .\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn\linux
 npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
