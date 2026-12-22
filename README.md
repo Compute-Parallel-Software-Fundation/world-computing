@@ -29,7 +29,18 @@ réservés à une base locale jetable, jamais à la production.
 
 L'administration affiche les comptes Supabase (y compris sans profil), leur
 e-mail actuel, leur dernière connexion, les associations et les compteurs
-agrégés. Actualisation toutes les minutes dans l'onglet actif. L'historique
+agrégés. Pour révoquer un appareil, ouvrir « Voir et révoquer » sur la ligne
+du membre puis confirmer « Révoquer » sur l'appareil voulu. Pour ses propres
+appareils, passer par « Mon compte » puis « Mes ordinateurs ».
+Chaque ordinateur occupe une ligne. La participation d'un navigateur se
+modifie sur cette ligne ; celle d'un PC Windows se gère depuis son client.
+Les formulaires d'association se trouvent sous la liste.
+
+L'onglet « Graphiques » présente les nouvelles déclarations encore actives sur
+sept jours UTC et les relevés de présence et de capacités déclarées sur 5, 15
+ou 60 minutes. Ces relevés sont conservés en mémoire pendant la consultation
+de l'administration, sans historique de charge CPU/GPU. Actualisation toutes
+les minutes dans l'onglet actif. L'historique
 débute à l'installation du déclencheur sur `auth.users.last_sign_in_at` :
 connexions réussies uniquement, pas les tentatives ni les pages visitées.
 Le journal conserve les identifiants et dates, sans copie des e-mails,
@@ -73,6 +84,35 @@ compte les déclarations encore actives par date de premier partage, sans
 recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
 l’onglet visible, sans Edge Function ni géolocalisation.
+
+#### Paquets supplémentaires 2.5.0 — validation locale
+
+L'installateur léger est figé : `build.ps1` refuse de l'écraser. Les deux
+archives supplémentaires sont indépendantes du pilote privé. Depuis la racine,
+avec Python 3.12+ et Inno Setup 6 :
+
+```powershell
+.\.venv\Scripts\python.exe scripts\wcn\build_full.py "$env:LOCALAPPDATA\Programs\World Computing Network\WCN.exe"
+.\.venv\Scripts\python.exe scripts\wcn\build_linux.py
+.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn\linux
+npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
+```
+
+Le Full exige le client 2.5.0 d'origine et l'installateur léger vérifiés par
+SHA-256. Il ajoute Python embarqué et les moteurs locaux llama.cpp CUDA et
+Vulkan, sans modèle, service réseau IA ni base locale. Les deux éditions
+Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wcn/Full.txt).
+
+L'[archive Linux](scripts/wcn/linux/LISEZMOI.txt) requiert Python 3.10+ avec SSL.
+Elle utilise la clé **publiable** du portail et le protocole du client installé
+(`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
+distingue un client installé d'un navigateur, pas son système d'exploitation.
+Pas de modification SQL. Valider sur Linux x64 avant diffusion.
+
+L'aperçu local ajoute les deux fichiers de `dist\wcn` et leurs empreintes
+s'ils sont disponibles ensemble. Ne pas pousser le Full sur `gh-pages` :
+sa taille dépasse la limite GitHub par fichier. Prévoir un hébergement
+d'artefacts séparé et vérifier les licences de redistribution avant publication.
 
 #### Client Windows public 2.5.0
 

@@ -97,7 +97,7 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 			});
 			if (result.error) {
 				setError(
-					"Création du code Windows non confirmée. Vérifiez la liste après rechargement.",
+					"Création du code non confirmée. Vérifiez la liste après rechargement.",
 				);
 				return;
 			}
@@ -255,16 +255,88 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 	return (
 		<div className="devices">
 			<h3>Mes ordinateurs</h3>
-			<p>
-				Cette association mémorise un identifiant aléatoire dans ce navigateur.
-				Un autre navigateur ou l’effacement des données crée une identité
-				distincte. Aucune mesure ni autorisation de calcul.
-			</p>
 			{error && <p role="alert">{error}</p>}
-			{devices && !associated && nameForm()}
+			{devices?.length === 0 && <p>Aucun ordinateur associé.</p>}
+			{devices?.map((device) => (
+				<div className="device" key={device.id}>
+					<div>
+						<strong>{device.label}</strong>
+						<span>
+							Associé le{" "}
+							{new Date(device.created_at).toLocaleDateString("fr-FR")}
+						</span>
+					</div>
+					<div>
+						{device.windows
+							? "Client installé"
+							: device.id === current
+								? "Ce navigateur"
+								: "Navigateur"}
+						{device.windows && !device.revoked && (
+							<span>
+								{device.last_seen
+									? `Dernier signal : ${new Date(device.last_seen).toLocaleString("fr-FR")}`
+									: "Sans signal"}
+							</span>
+						)}
+					</div>
+					{device.revoked ? (
+						<span>Association révoquée</span>
+					) : editing === device.id ? (
+						nameForm(device)
+					) : (
+						<>
+							{device.windows ? (
+								<div>
+									{device.cpu === null ? "Sans partage" : "Capacités déclarées"}
+									<span>Gérer dans le client installé</span>
+								</div>
+							) : (
+								<Declaration
+									value={device}
+									busy={busy}
+									save={(values) => change(device, undefined, values)}
+								/>
+							)}
+							<div className="device-actions">
+								<button
+									type="button"
+									disabled={busy}
+									onClick={() => setEditing(device.id)}
+								>
+									Renommer
+								</button>
+								<button
+									type="button"
+									className="revoke"
+									disabled={busy}
+									onClick={() => change(device)}
+								>
+									Révoquer
+								</button>
+							</div>
+						</>
+					)}
+				</div>
+			))}
+			{devices && !associated && (
+				<details>
+					<summary>Associer ce navigateur</summary>
+					<p>
+						Cette association mémorise un identifiant aléatoire dans ce
+						navigateur. Un autre navigateur ou l’effacement des données crée une
+						identité distincte. Aucune mesure ni autorisation de calcul.
+					</p>
+					{nameForm()}
+				</details>
+			)}
 			{devices && (
-				<div className="device">
-					<h3>Client Windows</h3>
+				<details>
+					<summary>
+						{pairing
+							? "Afficher le code privé"
+							: "Ajouter un PC Windows ou Linux"}
+					</summary>
 					<p>
 						<a href="#windows">Télécharger le client x64</a>. Évitez de déclarer
 						aussi le même ordinateur par navigateur : les capacités seraient
@@ -283,8 +355,8 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 							</label>
 							<p>
 								Copiez ce code dans le client de ce PC uniquement, puis activez
-								le partage dans Windows. Ne transmettez ce code à personne. Si
-								le code expire, révoquez l’association inutilisée.
+								le partage. Ne transmettez ce code à personne. Si le code
+								expire, révoquez l’association inutilisée.
 							</p>
 							<button type="button" onClick={() => setPairing(undefined)}>
 								Masquer définitivement le code
@@ -300,61 +372,16 @@ function Devices({ db, user }: { db: DatabaseClient; user: string }) {
 							}}
 						>
 							<label>
-								Nom privé du PC Windows
+								Nom privé du PC
 								<input name="windows" required minLength={2} maxLength={40} />
 							</label>
 							<button type="submit" disabled={busy}>
-								Créer un code Windows
+								Créer un code d’association
 							</button>
 						</form>
 					)}
-				</div>
+				</details>
 			)}
-			{devices?.map((device) => (
-				<div className="device" key={device.id}>
-					<strong>{device.label}</strong>
-					<p>
-						{new Date(device.created_at).toLocaleDateString("fr-FR")} ·{" "}
-						{device.revoked
-							? "Association révoquée"
-							: device.windows
-								? device.last_seen
-									? `Windows · dernier signal au chargement : ${new Date(device.last_seen).toLocaleString("fr-FR")}`
-									: "Windows · sans signal"
-								: device.id === current
-									? "Ce navigateur"
-									: "Associé"}
-					</p>
-					{!device.revoked &&
-						(editing === device.id ? (
-							nameForm(device)
-						) : (
-							<>
-								<button
-									type="button"
-									disabled={busy}
-									onClick={() => setEditing(device.id)}
-								>
-									Renommer
-								</button>
-								<button
-									type="button"
-									disabled={busy}
-									onClick={() => change(device)}
-								>
-									Révoquer
-								</button>
-								{!device.windows && (
-									<Declaration
-										value={device}
-										busy={busy}
-										save={(values) => change(device, undefined, values)}
-									/>
-								)}
-							</>
-						))}
-				</div>
-			))}
 		</div>
 	);
 }
@@ -634,7 +661,7 @@ function Account({ db }: { db: DatabaseClient }) {
 				adminRoot &&
 				createPortal(
 					isAdmin ? (
-						<NetworkAdmin key={user} db={db} />
+						<NetworkAdmin key={user} db={db} userId={user} />
 					) : (
 						<p>
 							Accès réservé aux administrateurs.{" "}
@@ -739,40 +766,42 @@ function Account({ db }: { db: DatabaseClient }) {
 			)}
 			{user && mode !== "update" && (
 				<>
-					<h3>{profile ? roles[profile.role] : "Mon compte"}</h3>
-					{profile !== undefined && (
-						<form
-							key={user}
-							onSubmit={(event) => {
-								event.preventDefault();
-								void save(
-									String(
-										new FormData(event.currentTarget).get("nickname"),
-									).trim(),
-								);
-							}}
-						>
-							<label>
-								Pseudonyme privé
-								<input
-									name="nickname"
-									required
-									minLength={2}
-									maxLength={40}
-									defaultValue={profile?.nickname}
-									onChange={() => setSaved(false)}
-								/>
-							</label>
-							<button type="submit" disabled={busy}>
-								Enregistrer
-							</button>
-							{saved && <p role="status">Profil enregistré.</p>}
-						</form>
-					)}
+					<div className="profile-row">
+						<h3>{profile ? roles[profile.role] : "Mon compte"}</h3>
+						{profile !== undefined && (
+							<form
+								key={user}
+								onSubmit={(event) => {
+									event.preventDefault();
+									void save(
+										String(
+											new FormData(event.currentTarget).get("nickname"),
+										).trim(),
+									);
+								}}
+							>
+								<label>
+									Pseudonyme privé
+									<input
+										name="nickname"
+										required
+										minLength={2}
+										maxLength={40}
+										defaultValue={profile?.nickname}
+										onChange={() => setSaved(false)}
+									/>
+								</label>
+								<button type="submit" disabled={busy}>
+									Enregistrer
+								</button>
+								{saved && <p role="status">Profil enregistré.</p>}
+							</form>
+						)}
+						<button type="button" disabled={busy} onClick={logout}>
+							Se déconnecter
+						</button>
+					</div>
 					{profile && <Devices key={user} user={user} db={db} />}
-					<button type="button" disabled={busy} onClick={logout}>
-						Se déconnecter
-					</button>
 				</>
 			)}
 			{!user &&

@@ -1,6 +1,9 @@
 $ErrorActionPreference = 'Stop'
 Push-Location "$PSScriptRoot\..\.."
 try {
+    if (Test-Path dist\wcn\WCN-2.5.0-x64.exe) {
+        throw 'WCN 2.5.0 est figé. Utilisez une nouvelle version pour toute reconstruction.'
+    }
     $key = ((Get-Content apps\web\network\.env.local | Where-Object { $_ -like 'VITE_SUPABASE_PUBLISHABLE_KEY=*' }) -split '=',2)[1]
     if ($key -cnotmatch '^sb_publishable_[A-Za-z0-9_-]+$') { throw 'Clé publique requise' }
     New-Item dist\wcn -ItemType Directory -Force | Out-Null

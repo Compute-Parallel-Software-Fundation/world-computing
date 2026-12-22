@@ -1,0 +1,134 @@
+"""Build the independent Full installer from the approved WCN client."""
+
+import argparse
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parents[1] / "dist" / "wcn"
+sys.path.insert(0, str(HERE.parent / "windows"))
+from runtime import RELEASE, download
+
+LIGHT = OUT / "WCN-2.5.0-x64.exe"
+FULL = OUT / "WCN-Full-2.5.0-x64.exe"
+LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
+CLIENT_HASH = "e1189a26728660164ca19c8cbf041fad0d07f328efe392826f45e3442c319d7f"
+
+
+def digest(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def stage(folder: Path, client: Path) -> None:
+    app = folder / "WCN.exe"
+    shutil.copyfile(client, app)
+    if digest(app) != CLIENT_HASH:
+        raise ValueError("Client WCN 2.5.0 non conforme")
+    python = folder / "python"
+    with zipfile.ZipFile(
+        download(
+            "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+            "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+        )
+    ) as archive:
+        archive.extractall(python)
+    with zipfile.ZipFile(
+        download(
+            "https://files.pythonhosted.org/packages/57/99/0571bb13baed5596b7b941254a51ed1bb70fa81e6f8d2bac25b104a84aa3/msvc_runtime-14.51.36231-cp314-cp314-win_amd64.whl",
+            "55a017355394fa78f87dbab6967cf2131398671ca0a77f8c97dadfc6c6f3de38",
+        )
+    ) as archive:
+        for name, target in (
+            (".data/data/msvcp140.dll", "msvcp140.dll"),
+            (".dist-info/licenses/LICENSE", "LICENSE-msvc-runtime"),
+        ):
+            (python / target).write_bytes(
+                archive.read(next(n for n in archive.namelist() if n.endswith(name)))
+            )
+    shutil.copyfile(
+        download(
+            "https://raw.githubusercontent.com/ggml-org/llama.cpp/b13562/LICENSE",
+            "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+        ),
+        folder / "LICENSE-llama.cpp",
+    )
+    for backend, name, sha in (
+        (
+            "cuda",
+            "llama-b13562-bin-win-cuda-13.5-x64.zip",
+            "38c182fd3c3708a339a95328e4d303a041be77928f553689c6ad6d82289a4c50",
+        ),
+        (
+            "cuda",
+            "cudart-llama-bin-win-cuda-13.5-x64.zip",
+            "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+        ),
+        (
+            "vulkan",
+            "llama-b13562-bin-win-vulkan-x64.zip",
+            "5580b4be48f0246fcf0a02d63666f9916921253b6552f68f8cfed8d0d8d0d07e",
+        ),
+    ):
+        dest = folder / backend
+        dest.mkdir(exist_ok=True)
+        with zipfile.ZipFile(download(RELEASE + name, sha)) as archive:
+            for entry in archive.infolist():
+                file = Path(entry.filename).name
+                if (
+                    file.startswith("LICENSE")
+                    or file in ("llama-completion.exe", "llama-completion-impl.dll")
+                    or (
+                        file.endswith(".dll")
+                        and "-impl" not in file
+                        and file != "ggml-rpc.dll"
+                    )
+                ):
+                    with (
+                        archive.open(entry) as source,
+                        (dest / file).open("wb") as output,
+                    ):
+                        shutil.copyfileobj(source, output)
+    subprocess.run(
+        [python / "python.exe", "-I", "-c", "import subprocess, pathlib"], check=True
+    )
+    for backend in ("cuda", "vulkan"):
+        dest = folder / backend
+        for dll in python.glob("*140*.dll"):
+            shutil.copyfile(dll, dest / dll.name)
+        result = subprocess.run(
+            [dest / "llama-completion.exe", "--help"],
+            cwd=dest,
+            capture_output=True,
+            check=True,
+        )
+        if b"--offline" not in result.stdout + result.stderr:
+            raise RuntimeError(f"{backend}: mode hors ligne indisponible")
+        print(backend, "OK", flush=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("client", type=Path, help="WCN.exe 2.5.0 validé")
+    args = parser.parse_args()
+    if digest(LIGHT) != LIGHT_HASH:
+        raise ValueError("Installateur léger non conforme")
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        stage(Path(tmp), args.client)
+        compiler = Path(os.environ["LOCALAPPDATA"]) / "Programs/Inno Setup 6/ISCC.exe"
+        subprocess.run(
+            [compiler, "/Q", f"/DRuntime={tmp}", HERE / "full.iss"], check=True
+        )
+    if digest(LIGHT) != LIGHT_HASH:
+        raise ValueError("Installateur léger modifié")
+    print(FULL, FULL.stat().st_size, digest(FULL))
+
+
+if __name__ == "__main__":
+    main()

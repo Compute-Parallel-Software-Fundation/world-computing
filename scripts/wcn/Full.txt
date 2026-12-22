@@ -1,0 +1,15 @@
+World Computing Network Full 2.5.0 - Windows x64
+
+Le client public WCN est identique a l'edition legere. Les deux installations
+partagent l'identite locale et le tableau de bord. Ne declarez pas le PC deux
+fois. Ne lancez qu'une edition a la fois. Desinstaller l'edition legere efface
+l'identite commune. Full la conserve : retirez le partage et revoquez le PC
+dans Mon compte avant de quitter le reseau. Desactivez le demarrage avec
+Windows dans le client avant de desinstaller.
+
+Menu Demarrer > WCN - IA locale : choisissez cuda ou vulkan, puis un fichier
+GGUF local de confiance. Pilote compatible requis. Aucun modele fourni.
+L'outil utilise Python embarque et llama.cpp, sans serveur, ni envoi au reseau
+WCN. L'inference locale est independante des lots GPU communautaires.
+La limite thermique de ces lots ne s'applique pas a l'outil IA local.
+Ctrl+C interrompt l'inference.

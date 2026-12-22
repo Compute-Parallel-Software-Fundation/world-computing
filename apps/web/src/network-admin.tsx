@@ -1,6 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, lazy, Suspense, useEffect, useState } from "react";
 import type { DatabaseClient } from "./network";
+import type { Reading } from "./network-charts";
 import { refreshStats, type Snapshot } from "./observatory";
+
+const NetworkCharts = lazy(() => import("./network-charts"));
 
 export const roles = {
 	member: "Membre",
@@ -62,8 +65,17 @@ function date(value: string | null) {
 	return value ? new Date(value).toLocaleString("fr-FR") : "Jamais";
 }
 
-export function NetworkAdmin({ db }: { db: DatabaseClient }) {
-	const [view, setView] = useState<"accounts" | "events">("accounts");
+export function NetworkAdmin({
+	db,
+	userId,
+}: {
+	db: DatabaseClient;
+	userId: string;
+}) {
+	const [view, setView] = useState<"accounts" | "events" | "charts">(
+		"accounts",
+	);
+	const [readings, setReadings] = useState<Reading[]>([]);
 	const [query, setQuery] = useState({
 		account_page: 0,
 		event_page: 0,
@@ -90,6 +102,17 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 			} else {
 				setError("");
 				setData(result.data);
+				const { online, devices, cpu, gpu, ram, vram } = result.data.stats;
+				const at = Date.now();
+				const reading = { at, online, devices, cpu, gpu, ram, vram };
+				setReadings((previous) => [
+					...previous.filter(
+						(r) =>
+							r.at > at - 3600000 &&
+							Math.floor(r.at / 60000) !== Math.floor(at / 60000),
+					),
+					reading,
+				]);
 			}
 		}
 		void load();
@@ -146,10 +169,17 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 				</button>
 				<button
 					type="button"
-					aria-pressed={!listing}
+					aria-pressed={view === "events"}
 					onClick={() => setView("events")}
 				>
 					Journal · 30 jours
+				</button>
+				<button
+					type="button"
+					aria-pressed={view === "charts"}
+					onClick={() => setView("charts")}
+				>
+					Graphiques
 				</button>
 				<button type="button" onClick={reload}>
 					Actualiser
@@ -176,10 +206,16 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 						))}
 					</div>
 					<p>
-						Actualisation chaque minute · Présence Windows : signal depuis moins
-						de 12 minutes.
+						Actualisation chaque minute · Présence : signal depuis moins de 12
+						minutes.
 					</p>
-					{listing ? (
+					{view === "charts" ? (
+						<Suspense
+							fallback={<p role="status">Chargement des graphiques…</p>}
+						>
+							<NetworkCharts readings={readings} history={data.stats.history} />
+						</Suspense>
+					) : listing ? (
 						<>
 							<form
 								className="admin-tools"
@@ -201,6 +237,11 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 								/>
 								<button type="submit">Rechercher</button>
 							</form>
+							<p>
+								Ouvrez les appareils du membre, puis choisissez « Révoquer ».
+								Pour vos propres appareils :{" "}
+								<a href="#compte">Mon compte → Mes ordinateurs</a>.
+							</p>
 							{!data.accounts.length && <p>Aucun compte trouvé.</p>}
 							{data.accounts.length > 0 && (
 								<div className="admin-grid">
@@ -243,10 +284,23 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 																	)
 																}
 															>
-																{account.devices.filter((d) => d.online).length}
-																/{account.devices.length} en ligne{" "}
-																{expanded === account.id ? "−" : "+"}
+																{expanded === account.id
+																	? "Masquer"
+																	: account.role !== "admin" &&
+																			account.devices.some((d) => !d.revoked)
+																		? "Voir et révoquer"
+																		: "Voir"}{" "}
+																({account.devices.length})
 															</button>
+															{account.devices.length > 0 && (
+																<span>
+																	{
+																		account.devices.filter((d) => d.online)
+																			.length
+																	}{" "}
+																	en ligne
+																</span>
+															)}
 														</td>
 														<td>
 															{account.role !== "admin" ? (
@@ -266,6 +320,8 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 																		? "Rétablir"
 																		: "Suspendre"}
 																</button>
+															) : account.id === userId ? (
+																<a href="#compte">Mes appareils →</a>
 															) : (
 																"Protégé"
 															)}
@@ -274,9 +330,14 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 													{expanded === account.id &&
 														account.devices.map((device) => (
 															<tr className="device-row" key={device.id}>
-																<th scope="row">↳ {device.label}</th>
+																<th scope="row">
+																	↳ {device.label}
+																	<span>{device.id}</span>
+																</th>
 																<td>
-																	{device.windows ? "Windows" : "Navigateur"}
+																	{device.windows
+																		? "Client installé"
+																		: "Navigateur"}
 																</td>
 																<td>
 																	{device.windows
@@ -293,18 +354,23 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 																				: "Sans partage"}
 																</td>
 																<td>
-																	{!device.revoked &&
-																		account.role !== "admin" && (
-																			<button
-																				type="button"
-																				disabled={busy}
-																				onClick={() =>
-																					change("revoke", account, device)
-																				}
-																			>
-																				Révoquer
-																			</button>
-																		)}
+																	{device.revoked ? (
+																		"—"
+																	) : account.id === userId ? (
+																		<a href="#compte">Gérer dans Mon compte</a>
+																	) : account.role === "admin" ? (
+																		"Protégé"
+																	) : (
+																		<button
+																			type="button"
+																			disabled={busy}
+																			onClick={() =>
+																				change("revoke", account, device)
+																			}
+																		>
+																			Révoquer
+																		</button>
+																	)}
 																</td>
 															</tr>
 														))}
@@ -352,25 +418,29 @@ export function NetworkAdmin({ db }: { db: DatabaseClient }) {
 							)}
 						</>
 					)}
-					<div className="admin-tools">
-						<button
-							type="button"
-							disabled={!page}
-							onClick={() => turn(page - 1)}
-						>
-							Précédent
-						</button>
-						Page {page + 1}
-						<button
-							type="button"
-							disabled={
-								listing ? data.accounts.length <= 10 : data.events.length <= 20
-							}
-							onClick={() => turn(page + 1)}
-						>
-							Suivant
-						</button>
-					</div>
+					{view !== "charts" && (
+						<div className="admin-tools">
+							<button
+								type="button"
+								disabled={!page}
+								onClick={() => turn(page - 1)}
+							>
+								Précédent
+							</button>
+							Page {page + 1}
+							<button
+								type="button"
+								disabled={
+									listing
+										? data.accounts.length <= 10
+										: data.events.length <= 20
+								}
+								onClick={() => turn(page + 1)}
+							>
+								Suivant
+							</button>
+						</div>
+					)}
 				</>
 			)}
 		</>

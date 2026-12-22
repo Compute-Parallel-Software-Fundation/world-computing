@@ -1,0 +1,33 @@
+WCN Linux x64 2.5.0 - aperçu CPU, Python 3.10+ avec SSL et certificats système.
+Extraction et exécution dans votre dossier personnel, sans sudo.
+
+  tar -xzf WCN-Linux-2.5.0-x64.tar.gz
+  cd WCN-Linux-2.5.0-x64
+  ./wcn.py diagnostic
+
+Dans Mon compte > Mes ordinateurs, créez un code pour un nouveau poste avec
+un nom distinct. L'ancien portail appelle ce code « Windows ». Il est valable
+10 minutes. Ne l'utilisez pas sur un autre appareil, ne le transmettez pas.
+
+  ./wcn.py share
+
+Vérifiez les capacités et confirmez « oui ». Entrez le code au premier envoi.
+Partage au premier plan toutes les cinq minutes : CPU logiques accessibles,
+RAM du système en Gio, zéro GPU et VRAM partagés. Les totaux sont publics.
+Aucun calcul automatique. Pas de démarrage automatique. Pas de GPU ni d'IA.
+L'identité est conservée dans ~/.local/share/wcn/device (fichier privé 0600,
+non chiffré). Utilisez un compte personnel et un disque chiffré.
+
+Dans un autre terminal, depuis le même dossier :
+  ./wcn.py cpu
+
+Cette commande autorise un seul lot de comptage sur un thread, si disponible.
+Ctrl+C interrompt le calcul. Les lots déjà validés ne sont pas rejoués.
+Ctrl+C dans le terminal de partage suspend les envois, pas la déclaration.
+La présence expire après 12 minutes sans signal. Pour retirer les capacités :
+  ./wcn.py withdraw
+
+Pour supprimer l'association, révoquez le poste sur le portail puis supprimez
+le fichier device. En cas d'interruption pendant l'association, révoquez le
+poste sur le portail puis supprimez ~/.local/share/wcn/device.pending s'il
+existe avant de créer un nouveau code. Ne partagez aucun de ces fichiers.

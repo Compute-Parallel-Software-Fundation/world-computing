@@ -125,6 +125,15 @@ main > section:not(.hero) {
 .device-row {
 	background: #10253b;
 }
+.network-charts select {
+	color: var(--ink);
+	background: var(--page);
+	border: 1px solid var(--line);
+	border-radius: 0.55rem;
+	padding: 0.4rem;
+	max-width: 100%;
+	font: inherit;
+}
 #admin .admin-tools:last-child {
 	justify-content: flex-end;
 }
@@ -142,12 +151,33 @@ main > section:not(.hero) {
 	min-width: 0;
 	background: var(--page);
 }
-@media (max-width: 650px) {
+@media (max-width: 1024px) {
 	header nav a {
 		padding: 0.45rem 0.55rem;
 	}
+}
+@media (max-width: 650px) {
 	.admin-grid table {
 		min-width: 650px;
+	}
+}
+#windows:has(#preview-packages:not([hidden])) {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+	font-size: 0.9rem;
+}
+#windows > .download-intro {
+	grid-column: 1 / -1;
+}
+#preview-packages:not([hidden]) {
+	display: contents;
+}
+#windows code {
+	overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+	#windows:has(#preview-packages:not([hidden])) {
+		grid-template-columns: 1fr;
 	}
 }
 #compte {
@@ -179,6 +209,10 @@ main > section:not(.hero) {
 #account button:enabled {
 	cursor: pointer;
 }
+#admin .device-row button {
+	color: var(--rose);
+	border-color: var(--rose);
+}
 #admin button[aria-pressed="true"] {
 	background: var(--action);
 	color: white;
@@ -188,10 +222,12 @@ main > section:not(.hero) {
 	color: var(--muted);
 	cursor: not-allowed;
 }
-#account button:enabled:hover,
-#account button[type="submit"]:enabled {
-	background: var(--action);
-	color: white;
+#securite details {
+	padding: 0.6rem 0;
+}
+#securite > p,
+#architecture > p {
+	max-width: 104ch;
 }
 #account [role="alert"] {
 	color: var(--mint);
@@ -199,15 +235,133 @@ main > section:not(.hero) {
 #account p {
 	overflow-wrap: anywhere;
 }
-.devices,
-.device {
-	border-top: 1px solid var(--line);
-	margin-top: 1.5rem;
-	padding-top: 1rem;
-	overflow-wrap: anywhere;
+#compte:has(.profile-row) {
+	grid-template-columns: 1fr;
+	gap: 0.35rem;
+	padding-block: 0.4rem;
+	font-size: 0.86rem;
+	line-height: 1.35;
 }
-#account details {
-	margin-top: 1rem;
+#compte:has(.profile-row) > div {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+#compte:has(.profile-row) small {
+	display: none;
+}
+#compte:has(.profile-row) h2 {
+	flex: none;
+	font-size: 1.45rem;
+	margin: 0;
+}
+#compte:has(.profile-row) p {
+	max-width: none;
+	margin: 0.3rem 0;
+}
+#account:has(.profile-row) {
+	padding: 0.5rem 0.8rem;
+}
+.device > form,
+.device > span {
+	grid-column: 3 / -1;
+}
+.profile-row,
+.device-actions,
+#account .profile-row form,
+#account .devices form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+.profile-row {
+	justify-content: space-between;
+}
+#account .profile-row label {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+#account .profile-row input {
+	width: 11rem;
+}
+#account :is(.profile-row, .devices) :is(label, input, select, button) {
+	margin: 0;
+	min-width: 0;
+	max-width: 100%;
+}
+#account :is(.profile-row, .devices) :is(input, select, button) {
+	padding: 0.4rem 0.6rem;
+}
+#account :is(.profile-row, .devices) button {
+	width: auto;
+}
+#account .devices form {
+	align-items: end;
+}
+#account .devices label {
+	flex: 1 1 10rem;
+}
+#account .devices details {
+	padding: 0.55rem 0;
+}
+.device {
+	display: grid;
+	grid-template-columns: 1fr 1.2fr 1.25fr auto;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.55rem 0;
+	border-top: 1px solid var(--line);
+}
+.device span {
+	display: block;
+	color: var(--muted);
+}
+#account .device details {
+	border: 0;
+	padding: 0;
+}
+.device details[open] {
+	grid-column: 1 / -1;
+	grid-row: 2;
+}
+.device-actions {
+	grid-column: -2 / -1;
+}
+#account .device details form label {
+	flex-basis: 5rem;
+}
+#account .device details form label:first-child {
+	flex-basis: 8rem;
+}
+#account button:enabled:hover,
+#account button[type="submit"]:enabled {
+	background: var(--action);
+	color: white;
+}
+#account .revoke:enabled:not(:hover) {
+	color: var(--rose);
+	border-color: var(--rose);
+}
+@media (max-width: 760px) {
+	#compte:has(.profile-row) > div {
+		display: block;
+	}
+	.device {
+		grid-template-columns: 1fr 1fr;
+		gap: 0.45rem;
+	}
+	#account .device details form label:first-child {
+		flex-basis: 100%;
+	}
+	.device > form,
+	.device > span,
+	.device > details,
+	.device-actions {
+		grid-column: 1 / -1;
+	}
 }
 #metrics path:hover {
 	fill: var(--ink);
@@ -493,13 +647,6 @@ main .values {
 		calc(100% - 9px) 60%,
 		0 60%
 	);
-}
-#securite details {
-	padding: 0.6rem 0;
-}
-#securite > p,
-#architecture > p {
-	max-width: 104ch;
 }
 @media (max-width: 900px) {
 	.security-flow {

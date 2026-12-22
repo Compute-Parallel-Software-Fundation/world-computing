@@ -115,29 +115,27 @@ export function Declaration({
 				))}
 				{invalid && <p role="alert">Sans GPU, indiquez 0 Gio de VRAM.</p>}
 				<button type="submit" disabled={busy}>
-					{shared
-						? "Mettre à jour ma participation"
-						: "Partager dans les totaux publics"}
+					{shared ? "Mettre à jour" : "Partager dans les totaux publics"}
 				</button>
+				{shared && (
+					<button
+						type="button"
+						disabled={busy}
+						onClick={() => {
+							setInvalid(false);
+							save({
+								country: null,
+								cpu: null,
+								gpu: null,
+								ram: null,
+								vram: null,
+							});
+						}}
+					>
+						Retirer ma participation
+					</button>
+				)}
 			</form>
-			{shared && (
-				<button
-					type="button"
-					disabled={busy}
-					onClick={() => {
-						setInvalid(false);
-						save({
-							country: null,
-							cpu: null,
-							gpu: null,
-							ram: null,
-							vram: null,
-						});
-					}}
-				>
-					Retirer ma participation
-				</button>
-			)}
 		</details>
 	);
 }
@@ -172,7 +170,7 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 	const totals = {
 		members: "Membres participants",
 		devices: "Appareils déclarés",
-		online: "Clients Windows en ligne",
+		online: "Clients installés en ligne",
 		...labels,
 	};
 	const count = data.countries[selected];
@@ -215,9 +213,9 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 					<h3>Participer avec Windows</h3>
 					<p>
 						Le partage matériel ne démarre aucun calcul. Dans le{" "}
-						<a href="#windows">client 2.5.0</a>, autorisez un seul lot CPU à la fois
-						: un thread avec pauses, dix secondes de calcul maximum. Annulation
-						possible avant soumission.
+						<a href="#windows">client 2.5.0</a>, autorisez un seul lot CPU à la
+						fois : un thread avec pauses, dix secondes de calcul maximum.
+						Annulation possible avant soumission.
 					</p>
 					<p>
 						Aucun code téléchargé. Un lot CPU ne sollicite pas le GPU. Un lot
@@ -255,9 +253,9 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 				<article>
 					<h3>Accord GPU distinct</h3>
 					<p>
-						Dans le client 2.5.0, chaque clic sur le bouton GPU autorise un
-						lot de 128 lignes sur NVIDIA OpenCL. Le partage matériel et le
-						calcul CPU ne donnent aucun accord GPU.
+						Dans le client 2.5.0, chaque clic sur le bouton GPU autorise un lot
+						de 128 lignes sur NVIDIA OpenCL. Le partage matériel et le calcul
+						CPU ne donnent aucun accord GPU.
 					</p>
 					<p>
 						1,5 Mio de matrices. Contrôle NVML avant chaque tranche : arrêt à 80

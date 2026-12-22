@@ -18,7 +18,7 @@
     <a class="brand" href="#accueil"><img src="./cpsf.svg" width="36" height="36" alt="">World Computing <span>Network</span></a>
     <nav aria-label="Navigation principale">
       <a href="#accueil">Accueil</a><a href="#reseau">Concept</a><a href="#architecture">Architecture</a><a href="#securite">Sécurité</a>
-      <a href="#observatoire">Observatoire</a><a href="#windows">Windows</a><a href="#compte">Mon compte</a><a href="#admin" hidden>Administration</a>
+      <a href="#observatoire">Observatoire</a><a href="#windows">Clients</a><a href="#compte">Mon compte</a><a href="#admin" hidden>Administration</a>
     </nav>
   </header>
   <main>
@@ -34,23 +34,40 @@
     <section id="observatoire">
       <small>01 / Observatoire mondial</small>
       <h2>Le réseau en chiffres.</h2>
-      <p>Capacités volontaires non vérifiées, par navigateur ou client Windows. Un PC peut être compté plusieurs fois. En ligne : signal Windows reçu depuis moins de 12 minutes.</p>
+      <p>Capacités volontaires non vérifiées, par navigateur ou client installé. Un PC peut être compté plusieurs fois. En ligne : signal reçu depuis moins de 12 minutes.</p>
       <div id="metrics"><noscript>Activez JavaScript pour consulter les statistiques.</noscript></div>
     </section>
     <section id="windows" class="install">
-      <div>
-        <small>02 / Windows x64</small>
+      <div class="download-intro">
+        <small>02 / Clients x64 · 2.5.0</small>
         <h2>Votre PC, votre choix.</h2>
-        <p>Installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code Windows puis ouvrez World Computing Network depuis le menu Démarrer.</p>
-        <p>Après accord, le client envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
-        <p>La croix masque la fenêtre sans suspendre les envois. Pour les arrêter, faites un clic droit sur l’icône près de l’horloge et choisissez « Suspendre les envois » ou « Quitter ». Pour retirer les capacités, arrêtez le partage ou révoquez l’appareil avant désinstallation.</p>
+        <p>Sous Windows, installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code puis ouvrez World Computing Network depuis le menu Démarrer.</p>
+        <p>Après accord, le client Windows envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
+        <details>
+          <summary>Suspendre ou retirer le partage sous Windows</summary>
+          <p>La croix masque la fenêtre sans suspendre les envois. Pour les arrêter, faites un clic droit sur l’icône près de l’horloge et choisissez « Suspendre les envois » ou « Quitter ». Pour retirer les capacités, arrêtez le partage ou révoquez l’appareil avant désinstallation.</p>
+        </details>
       </div>
       <article>
-        <h3>Client 2.5.0 · Windows x64</h3>
+        <h3>Windows léger · version stable</h3>
         <p><strong>Installateur non signé.</strong> Windows SmartScreen peut afficher un avertissement. Vérifiez la provenance et l’empreinte avant exécution. En cas de doute, ne l’installez pas.</p>
         <a class="button" href="./WCN-2.5.0-x64.exe" download>Télécharger la 2.5.0 (.exe)</a>
-        <p>SHA-256<br><code style="overflow-wrap:anywhere">E14C522E8F190C9053863597AF1BC6A856713D55BA509F142D394DD812BF7A7F</code></p>
+        <details><summary>SHA-256</summary><code>E14C522E8F190C9053863597AF1BC6A856713D55BA509F142D394DD812BF7A7F</code></details>
       </article>
+      <div id="preview-packages" hidden>
+        <article>
+          <small>Aperçu local · Windows x64</small>
+          <h3>Windows Full · IA locale</h3>
+          <p>Même client et même identité que la version légère, avec Python et llama.cpp pour CUDA et Vulkan. Modèle GGUF non fourni. Pilote compatible requis. Installateur non signé.</p>
+          <!-- download-full -->
+        </article>
+        <article>
+          <small>Aperçu local · Linux x64</small>
+          <h3>Linux · terminal CPU</h3>
+          <p>Python 3.10+ requis. Extrayez l’archive sans sudo, puis lancez <code>./wcn.py diagnostic</code>. Utilisez <code>./wcn.py share</code> pour le partage et <code>./wcn.py cpu</code> pour un lot. Test natif Linux en attente.</p>
+          <!-- download-linux -->
+        </article>
+      </div>
     </section>
     <section id="compte" class="install">
       <div>
