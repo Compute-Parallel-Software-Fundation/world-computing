@@ -444,13 +444,20 @@ main > section:not(.hero) {
 	--mint: #75c6ff;
 	--rose: #ff93ca;
 	--action: #1460dc;
+	--green: #63e6be;
 	--muted: #b3c7de;
 	font-size: 16px;
 	accent-color: var(--action);
 }
 body {
 	border-top: 3px solid;
-	border-image: linear-gradient(90deg, #318bff 65%, var(--rose)) 1;
+	border-image: linear-gradient(
+			90deg,
+			#318bff 52%,
+			var(--green) 76%,
+			var(--rose)
+		)
+		1;
 	padding-inline: 4%;
 	background: radial-gradient(ellipse at 50% 0%, #102949, transparent 64%);
 }
@@ -470,7 +477,6 @@ main > section > small::before {
 	box-shadow: 0 0 12px #ff69b480;
 }
 .foundation h2 span,
-footer a[href="#about"],
 header nav a:hover {
 	color: var(--rose);
 }
@@ -516,6 +522,35 @@ header nav a:hover {
 	filter: sepia(1) hue-rotate(165deg) saturate(3);
 	max-height: 65vh;
 	object-fit: contain;
+	animation: globe-turn 38s linear infinite;
+	transform-origin: 50% 50%;
+	will-change: transform;
+}
+.network-globe {
+	position: relative;
+	isolation: isolate;
+}
+.network-globe::after {
+	content: "";
+	position: absolute;
+	inset: 18%;
+	z-index: -1;
+	border-radius: 50%;
+	background: #63e6be;
+	filter: blur(55px);
+	opacity: 0.14;
+	animation: globe-pulse 4.8s ease-in-out infinite;
+}
+@keyframes globe-turn {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes globe-pulse {
+	50% {
+		opacity: 0.27;
+		transform: scale(1.08);
+	}
 }
 main h3 {
 	font-size: 1.28rem;
@@ -547,6 +582,144 @@ main .values {
 	font:
 		600 13px "Segoe UI",
 		sans-serif;
+}
+#windows > .version-evolution {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: minmax(13rem, 0.8fr) minmax(0, 2.4fr);
+	align-items: center;
+	gap: 1rem;
+	padding: 1rem;
+	background:
+		linear-gradient(110deg, #0b243c, #0d2a31),
+		radial-gradient(circle at 90% 20%, #63e6be33, transparent 30%);
+	border: 1px solid #2b6d72;
+	border-radius: 12px;
+}
+.version-evolution h3 {
+	color: #b8ffea;
+	margin-bottom: 0.35rem;
+}
+#windows .version-evolution p {
+	margin: 0;
+	font-size: 0.88rem;
+	color: var(--muted);
+}
+.version-evolution ol {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.55rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.version-evolution li {
+	position: relative;
+	min-width: 0;
+	min-height: 4.6rem;
+	padding: 0.65rem 0.65rem 0.6rem 1.25rem;
+	border-left: 2px solid #387e82;
+	background: #0a1a2dc9;
+	border-radius: 0 8px 8px 0;
+}
+.version-evolution li::before {
+	content: "";
+	position: absolute;
+	left: -0.36rem;
+	top: 0.72rem;
+	width: 0.62rem;
+	height: 0.62rem;
+	background: var(--mint);
+	border: 2px solid #0b243c;
+	border-radius: 50%;
+	box-shadow: 0 0 10px #75c6ff80;
+}
+.version-evolution b {
+	display: block;
+	color: var(--version-color, var(--mint));
+	font-size: 0.88rem;
+}
+.version-evolution .evolution-copy {
+	display: block;
+	margin-top: 0.25rem;
+	color: var(--ink);
+	font-size: 0.76rem;
+	line-height: 1.25;
+}
+.version-evolution .lts::before {
+	background: var(--rose);
+}
+.version-evolution .current {
+	border-color: var(--green);
+	background: #0f302f;
+	--version-color: var(--green);
+}
+.version-evolution .current::before {
+	background: var(--green);
+	box-shadow: 0 0 14px var(--green);
+}
+.concept-actions {
+	justify-content: flex-start;
+	margin: -0.3rem 0 1rem;
+}
+.site-footer {
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+	align-items: center;
+	margin-top: 1rem;
+	padding: 1.2rem 0;
+	border-top: 1px solid #2c5260;
+	color: var(--muted);
+}
+.footer-brand,
+.footer-status {
+	display: flex;
+	align-items: center;
+	gap: 0.65rem;
+}
+#site-footer.site-footer .footer-brand .footer-wordmark {
+	display: grid;
+	gap: 0.08rem;
+}
+.site-footer .brand-name {
+	color: var(--ink);
+}
+#site-footer.site-footer .footer-copy,
+#site-footer.site-footer .footer-note {
+	font-size: 0.76rem;
+}
+.footer-status {
+	color: #b8ffea;
+	padding: 0.45rem 0.7rem;
+	background: #0f2b2d;
+	border: 1px solid #2d6a68;
+	border-radius: 999px;
+	font-size: 0.76rem;
+}
+.footer-status i {
+	margin: 0;
+	background: var(--green);
+	box-shadow: 0 0 10px var(--green);
+}
+@media (max-width: 900px) {
+	.version-evolution {
+		grid-template-columns: 1fr;
+	}
+	.site-footer {
+		grid-template-columns: 1fr;
+		justify-items: start;
+	}
+}
+@media (max-width: 650px) {
+	.version-evolution ol {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.hero canvas,
+	.network-globe::after {
+		animation: none;
+	}
 }
 .blueprint rect {
 	fill: #102e50;
