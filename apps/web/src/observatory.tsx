@@ -215,7 +215,7 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 					<h3>Participer avec Windows</h3>
 					<p>
 						Le partage matériel ne démarre aucun calcul. Dans le{" "}
-						<a href="#windows">client 2.4.0</a>, autorisez un seul lot à la fois
+						<a href="#windows">client 2.5.0</a>, autorisez un seul lot CPU à la fois
 						: un thread avec pauses, dix secondes de calcul maximum. Annulation
 						possible avant soumission.
 					</p>
@@ -255,7 +255,7 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 				<article>
 					<h3>Accord GPU distinct</h3>
 					<p>
-						Client 2.5.0 en validation, non distribué. Chaque clic autorise un
+						Dans le client 2.5.0, chaque clic sur le bouton GPU autorise un
 						lot de 128 lignes sur NVIDIA OpenCL. Le partage matériel et le
 						calcul CPU ne donnent aucun accord GPU.
 					</p>

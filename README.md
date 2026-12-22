@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.4.0 — édition publique
+### World Computing Network 2.5.0 — édition publique
 
 La branche `suprabase` ajoute un portail indépendant, sans connexion au pilote
 Azure. Le projet Supabase `world-computing-network` utilise Francfort. La
@@ -43,12 +43,12 @@ recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
 l’onglet visible, sans Edge Function ni géolocalisation.
 
-#### Client Windows public 2.4.0
+#### Client Windows public 2.5.0
 
 La [migration Windows](supabase/migrations/20261221234000_windows.sql) est
 appliquée après celle de l’observatoire sur le projet public. Ne pas les rejouer.
 [Télécharger et vérifier le SHA-256](https://opensource4manufacturing.github.io/world-computing/#windows)
-avec `Get-FileHash .\WCN-2.4.0-x64.exe`. Installateur **non signé** par
+avec `Get-FileHash .\WCN-2.5.0-x64.exe`. Installateur **non signé** par
 utilisateur, indépendant du pilote. Aucun lancement automatique.
 
 Depuis un profil enregistré, créer un code Windows dans « Mes ordinateurs ».
@@ -62,7 +62,7 @@ associations inutilisées ou perdues avant de créer un nouveau code.
 Toutes les cinq minutes : cœurs physiques, nombre de contrôleurs vidéo PCI
 actifs, RAM et VRAM dédiée détectée en Gio arrondis (la VRAM sans valeur
 64 bits connue n’est pas comptée). Présence pendant moins de 12 minutes
-après le dernier signal. Fermer suspend les envois, sans retirer les
+après le dernier signal. Quitter suspend les envois, sans retirer les
 capacités. Arrêter dans le client pour les retirer ou révoquer sur le
 portail avant désinstallation. Ne pas aussi déclarer le PC par navigateur.
 Sans données du pilote. `WCN.exe --diagnostic` effectue
@@ -80,13 +80,13 @@ publiques, ce contrôle valide le résultat, pas la preuve du travail effectué.
 Pas de relance automatique après les quatre lots. `WCN.exe --test-cpu`
 vérifie hors ligne les quatre références (78 498 au total) et l’annulation.
 
-#### Aperçu local 2.5.0 — client dans la zone de notification
+#### 2.5.0 — client dans la zone de notification
 
-La version 2.5.0 reste en attente de validation. Voir le
+Voir le
 [dossier de contrôle avant 2.5.1](docs/wcn-validation-2.5.1.md)
 pour les dépendances, les permissions, les flux et les empreintes.
 
-Contrairement à la 2.4.0 publiée, **la croix masque la fenêtre sans arrêter
+Contrairement à la 2.4.0, **la croix masque la fenêtre sans arrêter
 le partage**. Le double-clic sur l’icône près de l’horloge ouvre un tableau
 de bord sombre en lecture seule. Le fichier local
 `%LOCALAPPDATA%\WorldComputingNetwork\dashboard.html` est généré à la demande
@@ -102,12 +102,14 @@ le client. Le démarrage à l’ouverture de session est facultatif et désactiv
 par défaut. L’option du menu s’applique à l’utilisateur Windows courant
 uniquement et lance le client réduit, sans reprise des envois ni des calculs.
 
-#### Aperçu local 2.5.0 — calcul GPU en validation
+#### 2.5.0 — calcul GPU
 
-La [migration GPU](supabase/migrations/20261222000000_gpu.sql) est réservée
-à une **base locale jetable**, après les migrations précédentes. Ni la migration
-ni le nouvel installateur ne sont publiés. La version en ligne reste 2.4.0.
-Attendre la validation de sécurité du poste avant toute exécution Windows.
+La [migration GPU](supabase/migrations/20261222000000_gpu.sql) a été appliquée
+en production après la migration CPU. Ne pas la rejouer. Les quatre lots
+de démonstration sont terminés (262 144 valeurs vérifiées).
+Les [tests SQL synthétiques](supabase/tests/gpu.sql) sont réservés à une
+**base locale jetable**. Voir les [conditions de recette réseau](docs/wcn-validation-2.5.1.md#recette-réseau-250)
+avant toute intervention sur Supabase ou publication.
 
 Un clic GPU distinct réserve pour 60 secondes un seul des quatre blocs
 de 128 lignes du produit FP32 512 × 512. Le noyau OpenCL est intégré au
@@ -140,6 +142,10 @@ mettre à jour le lien versionné et le SHA-256 du portail avant publication.
 2. Exécuter `npm.cmd --prefix apps\web ci`, `npm.cmd --prefix apps\web run build:network`
    puis `npm.cmd --prefix apps\web run preview:network`. Ouvrir
    `http://127.0.0.1:5174/`. Reconstruire après modification du code ou de la clé.
+   Pour tester aussi le téléchargement direct de la 2.5.0 non signée, remplacer
+   la commande de build par `npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs`.
+   Cet aperçu local vérifie le SHA-256 de `dist\wcn\WCN-2.5.0-x64.exe` avant
+   de l’inclure. Le build standard laisse le workflow ajouter le même fichier.
 3. Dans Google Cloud et GitHub OAuth Apps, enregistrer le callback exact
    `https://xcskxczqvbpkureanrmc.supabase.co/auth/v1/callback`. Dans
    Supabase Auth → Providers, renseigner les identifiants et secrets correspondants.
@@ -156,7 +162,7 @@ mettre à jour le lien versionné et le SHA-256 du portail avant publication.
    du pseudonyme et l’isolation entre deux comptes distincts.
 5. Pour publier le build statique, utiliser la racine de `gh-pages` comme
    source de GitHub Pages, avec uniquement le contenu de `apps\web\dist\network`
-   avec `.nojekyll` et l’installateur vérifié `WCN-2.4.0-x64.exe` à la racine.
+   avec `.nojekyll` et l’installateur vérifié `WCN-2.5.0-x64.exe` à la racine.
    Ne pas y mettre les sources ni les fichiers `.env`.
    En alternative, pour le [workflow Actions](.github/workflows/network-pages.yml), déclarer la même
    clé publique comme variable Actions du dépôt. Le workflow manuel doit

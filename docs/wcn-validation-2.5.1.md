@@ -1,6 +1,12 @@
 # World Computing Network — dossier de validation avant 2.5.1
 
-**Décision en attente.** L’objet de l’analyse est le client Windows x64 **2.5.0.0**,
+**Clôture de l’alerte 2.5.0 signalée par l’utilisateur le 22 décembre 2026.**
+Conclusion IT rapportée : « add rules ». La mise en application et la portée
+des règles ne sont pas vérifiées. Cette clôture ne confirme pas un faux positif
+et ne vaut pas autorisation de compiler, tester, installer ou diffuser une
+nouvelle version.
+
+L’objet de l’analyse est le client Windows x64 **2.5.0.0**,
 pas une nouvelle compilation. Le 22 décembre 2026 à 01:21:19 (heure du poste),
 Cortex XDR, composant Analyse locale, a signalé « Exécutable suspect détecté »
 (`c0400055`). Le SHA-256 de l’application installée correspond à celui du
@@ -71,8 +77,72 @@ sur la cause de cette absence.
   contient un indice et un identifiant de réservation, pas de code à exécuter.
   GPU : matrice FP32 de 65 536 valeurs par lot et durée déclarée. Vérification
   de résultat, pas de preuve de calcul. La [migration GPU](../supabase/migrations/20261222000000_gpu.sql)
-  a été testée localement uniquement. Le lien de l’observatoire ouvre
+  a été testée localement puis appliquée sur Supabase. Le lien de l’observatoire ouvre
   `https://opensource4manufacturing.github.io/world-computing/` dans le navigateur.
+
+## Recette réseau 2.5.0
+
+Le 22 décembre 2026, le client léger 2.5.0.0 réinstallé avec l’empreinte
+signalée a terminé le diagnostic et le test GPU local avec le code 0.
+Sur RTX PRO 4000 Blackwell Laptop, le bloc 0 a produit 65 536 valeurs FP32
+conformes (286 µs de noyau rapportées, 49 °C avant et après). SHA-256 des
+octets bruts vérifié indépendamment :
+`d27e7ddcdc68a233dfea7cbd9b1202b45497bd0efa924e136f81206effee035e`.
+Ce test n’a ni réservé ni soumis de lot sur le réseau.
+
+Les six migrations et les tests SQL ont réussi sur PostgreSQL jetable.
+Les quatre empreintes serveur, calculées sur le texte base64 et non sur les
+octets bruts, correspondent aux références indépendantes. Après annulation
+des données de test : quatre lots, zéro validation.
+
+**Recette du 22 décembre 2026.** Les cinq prérequis étaient conformes. Sur
+autorisation explicite, la migration a été appliquée une fois sans sauvegarde
+confirmée. L’API publique a conservé 4 lots CPU et 78 498 nombres premiers.
+Le compteur GPU est passé de 0 à 4 entre les relevés (262 144 valeurs,
+1 288 µs déclarées). Le passage à 1 seul lot n’a pas été observé séparément.
+Ces agrégats ne permettent pas d’attribuer les lots à un poste. Publication
+autorisée pour le portail et l’installateur 2.5.0 non signé uniquement.
+
+**Protocole de référence — ne pas rejouer la migration en production :**
+
+1. Après accord pour la migration, vérifier le projet cible et la possibilité
+   de restauration. La requête suivante doit donner `true` sur les cinq colonnes.
+   Sinon, arrêter et vérifier l’état du schéma sans rejouer les migrations.
+
+   ```sql
+   select to_regclass('public.cpu_batches') is not null as cpu_present,
+          to_regclass('public.gpu_batches') is null as gpu_absent,
+          to_regprocedure('public.observatory()') is not null as observatory_present,
+          to_regprocedure('public.cpu_totals()') is null as cpu_totals_absent,
+          to_regprocedure('public.gpu_job(text,text,uuid,text,integer)') is null as gpu_job_absent;
+   ```
+
+2. Relever `select public.observatory();` puis appliquer une seule fois la
+   [migration GPU](../supabase/migrations/20261222000000_gpu.sql) dans une nouvelle
+   requête. Ne pas exécuter le script de test local sur Supabase. Vérifier
+   les agrégats CPU inchangés, `gpu_verified = 0` et `gpu_us = null`.
+3. Avec consentement explicite du participant, activer le partage et lancer
+   un seul lot depuis le client 2.5.0. Vérifier le retour `verified` et le
+   passage du compteur à 1 avec une durée positive. Arrêter en cas d’écart.
+4. Après consentement pour chacun des trois autres lots, vérifier le total
+   de 4 blocs (262 144 valeurs) et l’absence de nouvelle réservation automatique.
+   Ne publier le portail et l’installateur ensemble qu’après validation de la
+   recette et accord de diffusion.
+
+## Critères de validation d’une édition publique complète
+
+Le pilote Sonceboz d’environ 740 Mo sert de référence fonctionnelle. Sa
+taille n’est ni une exigence de conformité ni une preuve d’équivalence.
+Les contrôles suivants restent à réaliser sur une édition publique complète :
+
+| Exigence | Preuve attendue |
+|---|---|
+| Installation unique par utilisateur | Sur un compte Windows standard, installation, lancement, mise à jour et désinstallation sans demande administrateur ni copie manuelle de DLL. |
+| Dépendances du paquet | Inventaire des versions, origines, licences de redistribution et empreintes de Python, FastAPI, PostgreSQL, llama.cpp et des composants GPU. Distinguer les prérequis fournis par les pilotes. |
+| Indépendance des deux éditions | Vérifier que le paquet public ne contient ni configuration privée Azure, ni certificats privés, ni données Sonceboz. La mise à jour et la désinstallation publiques doivent laisser le pilote privé intact. |
+| Tableau de bord et services locaux | Vérifier que le tableau de bord et la base locale ne sont pas accessibles depuis un autre poste et qu’aucun secret ne figure dans l’interface ou les journaux. |
+| Supabase et consentement | Vérifier sur un environnement de test que la contribution publique utilise une identité distincte, sans reprise des consentements privés ni calcul automatique au démarrage. |
+| Protection du poste | Documenter le verdict sur les fichiers finaux avec la politique Cortex XDR inchangée. Le fonctionnement sans élévation Windows est un contrôle distinct. |
 
 ## Conditions avant toute diffusion
 
