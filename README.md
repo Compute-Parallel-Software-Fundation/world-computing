@@ -89,8 +89,8 @@ l’onglet visible, sans Edge Function ni géolocalisation.
 
 **La branche de référence est la 2.5.0 LTS.** Les trois fichiers publiés
 restent figés, y compris les paquets Full et Linux initialement en préversion.
-Les paquets 2.6.0 sont réservés aux essais et n'apparaissent que dans
-l'aperçu local, sous un volet replié, après vérification des empreintes.
+Les paquets 2.6.1 sont la version courante des clients enrichis et
+apparaissent sous un volet replié après vérification des empreintes.
 Depuis la racine, pour générer les préversions sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
@@ -104,7 +104,7 @@ npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
 
 Le Full exige le client 2.5.0 d'origine et l'installateur léger vérifiés par
 SHA-256. Il ajoute Python embarqué et les moteurs locaux llama.cpp CUDA et
-Vulkan, sans modèle embarqué ni base locale. Le build Full 2.6.0, distinct
+Vulkan, sans modèle embarqué ni base locale. Le build Full 2.6.1, distinct
 du Full 2.5.0 publié, ajoute le raccourci **WCN - Portail local et chat**
 (boucle locale uniquement), la consommation GPU et le chat Qwen3.
 Téléchargement facultatif après confirmation, contrôle SHA-256 au chargement.
@@ -120,7 +120,8 @@ Elle utilise la clé **publiable** du portail et le protocole du client install�
 distingue un client installé d'un navigateur, pas son système d'exploitation.
 Pas de modification SQL. Valider sur Linux x64 avant diffusion.
 
-Le portail pointe vers la [préversion GitHub](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.5.0-preview.1).
+Le portail conserve les paquets 2.5.0 LTS et pointe vers la
+[release 2.6.1](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.6.1).
 L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
 ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
 vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser

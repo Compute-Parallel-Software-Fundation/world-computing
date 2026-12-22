@@ -10,7 +10,7 @@ from build_full import RELEASE, digest, download, stage_portal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "WCN-Linux-2.6.0-x64"
+NAME = "WCN-Linux-2.6.1-x64"
 RUNTIMES = (
     (
         "python",
@@ -84,7 +84,15 @@ def main() -> None:
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         folder = Path(temp)
         stage_portal(folder)
-        files = {p.name: p.read_text("utf-8") for p in folder.iterdir()}
+        names = (
+            "portal.py",
+            "portal.html",
+            "portal.js",
+            "portal.css",
+            "gguf_catalog.py",
+            "cpsf.svg",
+        )
+        files = {name: (folder / name).read_text("utf-8") for name in names}
         files["publishable.txt"] = match[1]
         for name in ("wcn.py", "LISEZMOI.txt"):
             files[name] = (HERE / "linux" / name).read_text("utf-8")

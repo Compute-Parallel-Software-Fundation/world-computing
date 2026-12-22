@@ -54,3 +54,15 @@ class PortalTests(unittest.TestCase):
         for url in ("http://huggingface.co/file", "https://other.example/file"):
             with self.assertRaises(ValueError):
                 portal.ModelRedirect().redirect_request(None, None, 302, "", {}, url)
+
+    @patch.object(
+        portal.subprocess,
+        "check_output",
+        return_value="GPU-x, GPU, 10, 20, 40, 512, 16303\n",
+    )
+    @patch.object(portal, "system_stats", return_value=(100, 25, 32 * 2**30, 8 * 2**30))
+    def test_monitor_separates_ram_from_vram(self, _, __):
+        sample = portal.Monitor().sample()
+        self.assertAlmostEqual(sample["ram"], 24)
+        self.assertAlmostEqual(sample["capacity"], 32)
+        self.assertEqual(sample["cards"][0]["capacity"], 16303)

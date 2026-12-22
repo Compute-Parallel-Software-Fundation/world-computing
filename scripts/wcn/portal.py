@@ -79,10 +79,25 @@ def system_stats():
     ):
         raise ctypes.WinError()
     idle, kernel, user = counters
-    memory = (ctypes.c_ulonglong * 8)(64)
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_ulong),
+            ("load", ctypes.c_ulong),
+            ("total", ctypes.c_ulonglong),
+            ("available", ctypes.c_ulonglong),
+            ("page_file", ctypes.c_ulonglong),
+            ("page_file_available", ctypes.c_ulonglong),
+            ("virtual", ctypes.c_ulonglong),
+            ("virtual_available", ctypes.c_ulonglong),
+            ("extended_available", ctypes.c_ulonglong),
+        ]
+
+    memory = MemoryStatus()
+    memory.length = ctypes.sizeof(memory)
     if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)):
         raise ctypes.WinError()
-    return kernel + user, idle, memory[1], memory[2]
+    return kernel + user, idle, memory.total, memory.available
 
 
 def linux_stats(times, memory):
@@ -128,7 +143,7 @@ class Monitor:
                 for uid, name, *values in csv.reader(
                     result.splitlines(), skipinitialspace=True
                 ):
-                    watts, load, temp, used, capacity = map(reading, values)
+                    watts, load, temp, used, vram = map(reading, values)
                     cards.append(
                         {
                             "uid": uid,
@@ -137,7 +152,7 @@ class Monitor:
                             "load": load,
                             "temp": temp,
                             "used": used,
-                            "capacity": capacity,
+                            "capacity": vram,
                             "wh": self.energy.update(uid, now, watts),
                         }
                     )
@@ -485,6 +500,11 @@ if __name__ == "__main__":
         else:
             print("Portail WCN local • Quitter depuis le portail ou avec Ctrl+C.")
             try:
+                STORE.parent.mkdir(parents=True, exist_ok=True)
+                marker = STORE.parent / "portal.url"
+                temporary = marker.with_suffix(".url.tmp")
+                temporary.write_text(f"{server.origin}/#{server.key}", encoding="ascii")
+                temporary.replace(marker)
                 if not webbrowser.open(f"{server.origin}/#{server.key}"):
                     raise OSError("Impossible d'ouvrir le navigateur")
                 server.serve_forever()
@@ -493,3 +513,7 @@ if __name__ == "__main__":
             finally:
                 server.engine.cancel.set()
                 server.engine.stop()
+                try:
+                    marker.unlink(missing_ok=True)
+                except OSError:
+                    pass

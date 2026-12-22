@@ -1,4 +1,4 @@
-World Computing Network Full 2.6.0 - Windows x64
+World Computing Network Full 2.6.1 - Windows x64
 
 Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
 WCN 2.5.0 garde le tableau de bord simple. Le portail Full est independant.

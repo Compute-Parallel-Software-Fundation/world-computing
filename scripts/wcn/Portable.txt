@@ -1,4 +1,4 @@
-WCN Windows x64 2.6.0 - preversion portable, sans installation
+WCN Windows x64 2.6.1 - version portable, sans installation
 
 Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
 le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis

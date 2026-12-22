@@ -10,18 +10,18 @@ const sha256 =
 const previews = [
 	[
 		"Windows Full · EXE",
-		"WCN-Full-2.6.0-x64.exe",
-		"908E37637AB554559C439110086F46B9283E448A0B5908E199D77B1FA0C9F0EC",
+		"WCN-Full-2.6.1-x64.exe",
+		"3F46ED917B4F37E19B28795AD5013CF5F1646D2AF8FF827D94942FDE93CBD798",
 	],
 	[
 		"Windows portable · ZIP",
-		"WCN-Portable-2.6.0-x64.zip",
-		"C55ADC786CB0184B62CDF249EEBE3651297927CFA824B3A37A5798D61127A93D",
+		"WCN-Portable-2.6.1-x64.zip",
+		"EB241B1626D21214D5EF8C200AA60068A63CA690DDB89BAB73AE40DCA6CD9F2E",
 	],
 	[
 		"Linux · TAR.GZ",
-		"WCN-Linux-2.6.0-x64.tar.gz",
-		"53203C3492CCC629AB72063E968B0835ABF173BDF2AE163FEB7E3C29D98F256E",
+		"WCN-Linux-2.6.1-x64.tar.gz",
+		"5B450209B941F43EC987A3E0E9FAB2E4B6CE7B1A8853EDFCB756C59A34DE5399",
 	],
 ];
 const packageUrl = (name) => new URL(`../../dist/wcn/${name}`, import.meta.url);
@@ -51,7 +51,7 @@ export default defineConfig({
 						hash.update(chunk);
 					}
 					const digest = hash.digest("hex").toUpperCase();
-					const remote = `https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/${name}`;
+					const remote = `https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/${name}`;
 					if (
 						digest !== expected ||
 						!html.includes(remote) ||

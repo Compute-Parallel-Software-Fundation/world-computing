@@ -14,6 +14,11 @@ sealed partial class Client
     const string StartupPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     const string StartupName = "WorldComputingNetwork.Public";
     static readonly string Dashboard = Path.Combine(Folder, "dashboard.html");
+    static readonly string PortalAddress = Path.Combine(Folder, "portal.url");
+    static readonly string PortalScript = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "portal.py");
+    static readonly string PortalRuntime = Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "python"), "pythonw.exe");
+    static readonly string ApplicationIcon = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wcn.ico");
+    readonly Icon applicationIcon = LoadApplicationIcon();
     readonly NotifyIcon tray = new NotifyIcon();
     readonly ContextMenuStrip menu = new ContextMenuStrip();
     readonly ToolStripMenuItem status = new ToolStripMenuItem { Enabled = false };
@@ -94,7 +99,11 @@ sealed partial class Client
 
     void ConfigureStartup(bool toggle)
     {
-        string command = "\"" + Application.ExecutablePath + "\" --tray";
+        string pythonw = Path.Combine(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "python"), "pythonw.exe");
+        string launcher = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "launch_client.py");
+        string command = File.Exists(pythonw) && File.Exists(launcher)
+            ? "\"" + pythonw + "\" -I \"" + launcher + "\""
+            : "\"" + Application.ExecutablePath + "\" --tray";
         try
         {
             using (var key = toggle ? Registry.CurrentUser.CreateSubKey(StartupPath) : Registry.CurrentUser.OpenSubKey(StartupPath))
@@ -126,9 +135,20 @@ sealed partial class Client
         string mode = busy ? "Opération en cours" : timer.Enabled ? "Partage actif" : "Partage inactif";
         status.Text = mode;
         tray.Text = "World Computing Network · " + mode;
-        tray.Icon = timer.Enabled ? SystemIcons.Information : SystemIcons.Application;
+        if (applicationIcon != null) tray.Icon = applicationIcon;
         pause.Enabled = timer.Enabled && !busy;
         if (template != null) WriteDashboard(mode, true);
+    }
+
+    static Icon LoadApplicationIcon()
+    {
+        try
+        {
+            if (File.Exists(ApplicationIcon)) return new Icon(ApplicationIcon);
+            return Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        }
+        catch (IOException) { return SystemIcons.Application; }
+        catch (ArgumentException) { return SystemIcons.Application; }
     }
 
     void OpenPage(string address)
@@ -139,12 +159,58 @@ sealed partial class Client
 
     void OpenDashboard()
     {
+        if (File.Exists(PortalScript) && File.Exists(PortalRuntime))
+        {
+            if (!OpenPortal()) StartPortal();
+            return;
+        }
         if (template == null)
         {
             using (var reader = new StreamReader(typeof(Client).Assembly.GetManifestResourceStream("dashboard")))
                 template = reader.ReadToEnd();
         }
         if (WriteDashboard(status.Text, true)) OpenPage(Dashboard);
+    }
+
+    bool OpenPortal()
+    {
+        try
+        {
+            string address = File.ReadAllText(PortalAddress, Encoding.ASCII).Trim();
+            Uri target;
+            if (!Uri.TryCreate(address, UriKind.Absolute, out target) ||
+                target.Scheme != Uri.UriSchemeHttp ||
+                !IPAddress.IsLoopback(IPAddress.Parse(target.Host)))
+                return false;
+            OpenPage(address);
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+        catch (FormatException) { return false; }
+    }
+
+    void StartPortal()
+    {
+        try
+        {
+            var start = new ProcessStartInfo(PortalRuntime)
+            {
+                Arguments = "-I \"portal.py\"",
+                WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            Process.Start(start);
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                System.Threading.Thread.Sleep(125);
+                if (OpenPortal()) return;
+            }
+            MessageBox.Show("Le portail n’a pas démarré. Utilisez « World Computing Network 2.6 » dans le menu Démarrer.", Text);
+        }
+        catch (Win32Exception ex) { MessageBox.Show(ex.Message, Text); }
+        catch (InvalidOperationException ex) { MessageBox.Show(ex.Message, Text); }
     }
 
     bool WriteDashboard(string mode, bool running)

@@ -16,10 +16,9 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.6.0-x64.exe"
-PORTABLE = OUT / "WCN-Portable-2.6.0-x64.zip"
+FULL = OUT / "WCN-Full-2.6.1-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.6.1-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
-CLIENT_HASH = "e1189a26728660164ca19c8cbf041fad0d07f328efe392826f45e3442c319d7f"
 
 
 def digest(path: Path) -> str:
@@ -27,11 +26,47 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def stage(folder: Path, client: Path) -> None:
+def stage(folder: Path) -> None:
     app = folder / "WCN.exe"
-    shutil.copyfile(client, app)
-    if digest(app) != CLIENT_HASH:
-        raise ValueError("Client WCN 2.5.0 non conforme")
+    compiler = (
+        Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    )
+    key = HERE.parents[1] / "apps/web/network/.env.local"
+    config = key.read_text("utf-8-sig")
+    match = next(
+        (
+            line.split("=", 1)[1]
+            for line in config.splitlines()
+            if line.startswith("VITE_SUPABASE_PUBLISHABLE_KEY=")
+        ),
+        "",
+    )
+    if not match.startswith("sb_publishable_"):
+        raise ValueError("Clé publique WCN requise")
+    publishable = folder / "publishable.txt"
+    publishable.write_text(match, encoding="ascii")
+    subprocess.run(
+        [
+            compiler,
+            "/nologo",
+            "/target:exe",
+            "/platform:x64",
+            "/optimize+",
+            "/codepage:65001",
+            f"/win32icon:{HERE / 'wcn.ico'}",
+            f"/out:{app}",
+            f"/resource:{publishable},publishable",
+            f"/resource:{HERE / 'dashboard.html'},dashboard",
+            "/reference:System.Management.dll",
+            "/reference:System.Windows.Forms.dll",
+            "/reference:System.Drawing.dll",
+            "/reference:System.Security.dll",
+            HERE / "Client.cs",
+            HERE / "Tray.cs",
+            HERE / "Gpu.cs",
+        ],
+        check=True,
+    )
     python = folder / "python"
     with zipfile.ZipFile(
         download(
@@ -107,12 +142,19 @@ def stage(folder: Path, client: Path) -> None:
 
 
 def stage_portal(folder: Path) -> None:
-    for name in ("portal.py", "portal.html", "portal.js", "portal.css"):
+    for name in (
+        "portal.py",
+        "portal.html",
+        "portal.js",
+        "portal.css",
+        "launch_client.py",
+    ):
         shutil.copyfile(HERE / name, folder / name)
     shutil.copyfile(
         HERE.parents[1] / "apps/api/gguf_catalog.py", folder / "gguf_catalog.py"
     )
     shutil.copyfile(HERE.parents[1] / "apps/web/network/cpsf.svg", folder / "cpsf.svg")
+    shutil.copyfile(HERE / "wcn.ico", folder / "wcn.ico")
 
 
 def check_runtime(folder: Path, python: Path) -> None:
@@ -142,7 +184,6 @@ def check_runtime(folder: Path, python: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("client", type=Path, help="WCN.exe 2.5.0 validé")
     parser.add_argument("--portable", action="store_true")
     args = parser.parse_args()
     target = PORTABLE if args.portable else FULL
@@ -151,7 +192,7 @@ def main() -> None:
     if digest(LIGHT) != LIGHT_HASH:
         raise ValueError("Installateur léger non conforme")
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
-        stage(Path(tmp), args.client)
+        stage(Path(tmp))
         if args.portable:
             folder = Path(tmp)
             with zipfile.ZipFile(
@@ -166,7 +207,7 @@ def main() -> None:
                     archive.write(HERE / name, Path(PORTABLE.stem) / name)
                 archive.writestr(
                     f"{PORTABLE.stem}/Portail.cmd",
-                    '@echo off\r\n"%~dp0python\\python.exe" -I "%~dp0portal.py"\r\n',
+                    '@start "" "%~dp0python\\pythonw.exe" -I portal.py\r\n',
                 )
         else:
             compiler = (
