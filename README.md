@@ -85,7 +85,7 @@ recompter les modifications. Retrait ou révocation efface la déclaration.
 La fonction `observatory()` fournit les agrégats toutes les minutes à
 l’onglet visible, sans Edge Function ni géolocalisation.
 
-#### Paquets supplémentaires 2.5.0 — validation locale
+#### Paquets supplémentaires 2.5.0 — préversion 1
 
 L'installateur léger est figé : `build.ps1` refuse de l'écraser. Les deux
 archives supplémentaires sont indépendantes du pilote privé. Depuis la racine,
@@ -109,10 +109,11 @@ Elle utilise la clé **publiable** du portail et le protocole du client install�
 distingue un client installé d'un navigateur, pas son système d'exploitation.
 Pas de modification SQL. Valider sur Linux x64 avant diffusion.
 
-L'aperçu local ajoute les deux fichiers de `dist\wcn` et leurs empreintes
-s'ils sont disponibles ensemble. Ne pas pousser le Full sur `gh-pages` :
-sa taille dépasse la limite GitHub par fichier. Prévoir un hébergement
-d'artefacts séparé et vérifier les licences de redistribution avant publication.
+Le portail pointe vers la [préversion GitHub](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.5.0-preview.1).
+L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
+ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
+vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser
+le Full sur `gh-pages` : sa taille dépasse la limite GitHub par fichier.
 
 #### Client Windows public 2.5.0
 

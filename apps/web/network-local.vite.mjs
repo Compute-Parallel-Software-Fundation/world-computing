@@ -36,16 +36,16 @@ export default defineConfig({
 					for await (const chunk of createReadStream(packageUrl(name))) {
 						hash.update(chunk);
 					}
-					html = html.replace(
-						`<!-- download-${id} -->`,
-						`<a class="button" download href="./${name}">Télécharger ${id === "full" ? "Full (.exe)" : "Linux (.tar.gz)"}</a>
-						<details><summary>SHA-256</summary><code>${hash.digest("hex").toUpperCase()}</code></details>`,
-					);
+					const remote = `https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/${name}`;
+					if (
+						!html.includes(remote) ||
+						!html.includes(hash.digest("hex").toUpperCase())
+					) {
+						throw new Error(`Préversion ${id} non conforme au portail`);
+					}
+					html = html.replace(remote, `./${name}`);
 				}
-				return html.replace(
-					'id="preview-packages" hidden',
-					'id="preview-packages"',
-				);
+				return html;
 			},
 			async writeBundle({ dir }) {
 				if (lightOnly) return;
