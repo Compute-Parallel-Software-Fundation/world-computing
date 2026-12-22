@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.5.0 — édition publique
+### World Computing Network 2.6.1 LTS — édition publique
 
 #### Aperçu local — navigation et administration
 
@@ -96,13 +96,15 @@ Les compteurs de l’observatoire conservent le seuil de trois propriétaires.
 Le globe est actualisé chaque minute ; sa rotation respecte la réduction
 des animations. Le test SQL dédié est [globe.sql](supabase/tests/globe.sql).
 
-#### Paquets supplémentaires 2.5.0 — préversion 1
+#### Packages 2.6.1 LTS et archives 2.5.0
 
-**La branche de référence est la 2.5.0 LTS.** Les trois fichiers publiés
-restent figés, y compris les paquets Full et Linux initialement en préversion.
-Les paquets 2.6.1 sont la version courante des clients enrichis et
-apparaissent sous un volet replié après vérification des empreintes.
-Depuis la racine, pour générer les préversions sans remplacer les fichiers existants,
+**La version de référence est désormais la 2.6.1 LTS.** Windows Full,
+Windows portable et Linux sont mis en avant sur le portail ; Windows Full
+est le téléchargement recommandé. La validation native Linux reste en attente.
+Les packages 2.5.0, ancienne LTS, restent figés et accessibles dans les archives,
+y compris les paquets Full et Linux initialement en préversion.
+Les packages 2.6.1 publiés ne sont ni reconstruits ni remplacés pour ce changement de statut.
+Depuis la racine, pour générer les packages sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
 ```powershell
@@ -113,8 +115,8 @@ avec Python 3.12+ et Inno Setup 6 :
 npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
 ```
 
-Le Full exige le client 2.5.0 d'origine et l'installateur léger vérifiés par
-SHA-256. Il ajoute Python embarqué et les moteurs locaux llama.cpp CUDA et
+Le Full 2.5.0 historique exige le client 2.5.0 d'origine et l'installateur léger vérifiés par
+SHA-256. Le Full 2.6.1 compile son propre client et ajoute Python embarqué et les moteurs locaux llama.cpp CUDA et
 Vulkan, sans modèle embarqué ni base locale. Le build Full 2.6.1, distinct
 du Full 2.5.0 publié, ajoute le raccourci **WCN - Portail local et chat**
 (boucle locale uniquement), la consommation GPU et le chat Qwen3.
@@ -124,15 +126,15 @@ Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wc
 
 Le [ZIP portable](scripts/wcn/Portable.txt) offre les mêmes moteurs sans
 installation Windows. L'archive Linux 2.5.0 requiert Python 3.10+ avec SSL.
-La [préversion Linux](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
+Le [package Linux 2.6.1 LTS](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
 CUDA et Vulkan pour le portail local (`./portail`) ; le partage reste CPU.
 Elle utilise la clé **publiable** du portail et le protocole du client installé
 (`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
 distingue un client installé d'un navigateur, pas son système d'exploitation.
-Pas de modification SQL. Valider sur Linux x64 avant diffusion.
+Pas de modification SQL. Validation native Linux x64 encore nécessaire.
 
-Le portail conserve les paquets 2.5.0 LTS et pointe vers la
-[release 2.6.1](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.6.1).
+Le portail conserve les paquets 2.5.0 en archive et recommande la
+[release 2.6.1 LTS](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.6.1).
 L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
 ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
 vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser

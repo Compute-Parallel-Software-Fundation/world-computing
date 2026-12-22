@@ -23,7 +23,7 @@
   <main>
     <section id="accueil" class="hero">
       <div>
-        <p class="tag"><i></i> Version 2.5.0 LTS</p>
+        <p class="tag"><i></i> Version 2.6.1 LTS</p>
         <h1>Le calcul, <br><em>en commun.</em></h1>
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
         <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
@@ -38,7 +38,7 @@
     </section>
     <section id="windows" class="install">
       <div class="download-intro">
-        <small>02 / Clients x64 · 2.5.0 LTS · version de référence</small>
+        <small>02 / Clients x64 · 2.6.1 LTS · version de référence</small>
         <h2>Votre PC, votre choix.</h2>
         <p>Sous Windows, installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code puis ouvrez World Computing Network depuis le menu Démarrer.</p>
         <p>Après accord, le client Windows envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
@@ -51,7 +51,7 @@
         <div>
           <small>Évolution du client</small>
           <h3 id="version-evolution-title">Du réseau aux outils locaux.</h3>
-          <p>Chaque étape enrichit le réseau sans retirer la branche 2.5.0 LTS.</p>
+          <p>La 2.6.1 est la nouvelle référence LTS. Les packages 2.5.0 restent disponibles en archive, sans modification.</p>
         </div>
         <ol>
           <li><b>2.0</b><span class="evolution-copy">Identité, sécurité RLS</span></li>
@@ -59,39 +59,17 @@
           <li><b>2.2</b><span class="evolution-copy">Observatoire des ressources</span></li>
           <li><b>2.3</b><span class="evolution-copy">Client Windows · télémétrie</span></li>
           <li><b>2.4</b><span class="evolution-copy">Calcul CPU communautaire</span></li>
-          <li class="lts"><b>2.5</b><span class="evolution-copy">GPU · administration · LTS</span></li>
+          <li><b>2.5</b><span class="evolution-copy">GPU · administration · ancienne LTS</span></li>
           <li><b>2.6.0</b><span class="evolution-copy">Full, Linux et portail local</span></li>
-          <li class="current"><b>2.6.1</b><span class="evolution-copy">Chat, icône et lien local unifiés</span></li>
+          <li class="current lts"><b>2.6.1</b><span class="evolution-copy">LTS · chat, icône et lien local unifiés</span></li>
         </ol>
       </section>
-      <article>
-        <h3>Windows léger · recommandé</h3>
-        <p><strong>Installateur non signé.</strong> Windows SmartScreen peut afficher un avertissement. Vérifiez la provenance et l’empreinte avant exécution. En cas de doute, ne l’installez pas.</p>
-        <a class="button" href="./WCN-2.5.0-x64.exe" download>Télécharger la 2.5.0 (.exe)</a>
-        <details><summary>SHA-256</summary><code>E14C522E8F190C9053863597AF1BC6A856713D55BA509F142D394DD812BF7A7F</code></details>
-      </article>
-      <div id="preview-packages">
-        <article>
-          <small>2.5.0 LTS · version de référence</small>
-          <h3>Windows Full · IA locale</h3>
-          <p>Même client et même identité que la version légère, avec Python et llama.cpp pour CUDA et Vulkan. Modèle GGUF non fourni. Pilote compatible requis. Installateur non signé.</p>
-          <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Full-2.5.0-x64.exe">Télécharger Full (.exe · 668 Mo)</a>
-          <details><summary>SHA-256</summary><code>F264CCB4884B8754D74B0940605D72359047951DA91A39E072EAD962EE22B15A</code></details>
-        </article>
-        <article>
-          <small>2.5.0 LTS · version de référence</small>
-          <h3>Linux · terminal CPU</h3>
-          <p>Python 3.10+ requis. Extrayez l’archive sans sudo, puis lancez <code>./wcn.py diagnostic</code>. Utilisez <code>./wcn.py share</code> pour le partage et <code>./wcn.py cpu</code> pour un lot. Test natif Linux en attente.</p>
-          <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Linux-2.5.0-x64.tar.gz">Télécharger Linux (.tar.gz)</a>
-          <details><summary>SHA-256</summary><code>2FB892CA706A2483D4139361DEF999C5F7F54BFCE92050C414450A5DE02BDB4E</code></details>
-        </article>
-      </div>
-      <details class="local-previews">
-        <summary>Version 2.6.1 · Monitoring et chat IA local</summary>
+      <details class="local-previews" open>
+        <summary>2.6.1 LTS · version de référence · Monitoring et chat IA local</summary>
         <p>Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle n’est fourni. Windows non signé. Linux x64 compilé pour Ubuntu ; validation native en attente.</p>
         <div>
           <article>
-            <small>Windows Full · installateur</small>
+            <small>Windows Full · installateur recommandé</small>
             <h3>Portail local et chat IA</h3>
             <p>Installateur par utilisateur avec client WCN 2.6.1. Le Qwen3 se télécharge à la demande et son empreinte est vérifiée.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Full-2.6.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
@@ -110,6 +88,29 @@
             <p>Python embarqué et moteurs CUDA/Vulkan. Partage WCN au premier plan sur CPU. Test Linux natif non réalisé.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Linux-2.6.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
             <details><summary>SHA-256</summary><code>5B450209B941F43EC987A3E0E9FAB2E4B6CE7B1A8853EDFCB756C59A34DE5399</code></details>
+          </article>
+        </div>
+      </details>
+      <details class="local-previews">
+        <summary>Archives 2.5.0 · ancienne LTS · packages figés</summary>
+        <div>
+          <article>
+            <h3>Windows léger · 2.5.0</h3>
+            <p><strong>Installateur non signé.</strong> Windows SmartScreen peut afficher un avertissement. Vérifiez la provenance et l’empreinte avant exécution. En cas de doute, ne l’installez pas.</p>
+            <a class="button" href="./WCN-2.5.0-x64.exe" download>Télécharger la 2.5.0 (.exe)</a>
+            <details><summary>SHA-256</summary><code>E14C522E8F190C9053863597AF1BC6A856713D55BA509F142D394DD812BF7A7F</code></details>
+          </article>
+          <article>
+            <h3>Windows Full · IA locale · 2.5.0</h3>
+            <p>Même client et même identité que la version légère, avec Python et llama.cpp pour CUDA et Vulkan. Modèle GGUF non fourni. Pilote compatible requis. Installateur non signé.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Full-2.5.0-x64.exe">Télécharger Full (.exe · 668 Mo)</a>
+            <details><summary>SHA-256</summary><code>F264CCB4884B8754D74B0940605D72359047951DA91A39E072EAD962EE22B15A</code></details>
+          </article>
+          <article>
+            <h3>Linux · terminal CPU · 2.5.0</h3>
+            <p>Python 3.10+ requis. Extrayez l’archive sans sudo, puis lancez <code>./wcn.py diagnostic</code>. Utilisez <code>./wcn.py share</code> pour le partage et <code>./wcn.py cpu</code> pour un lot. Test natif Linux en attente.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Linux-2.5.0-x64.tar.gz">Télécharger Linux (.tar.gz)</a>
+            <details><summary>SHA-256</summary><code>2FB892CA706A2483D4139361DEF999C5F7F54BFCE92050C414450A5DE02BDB4E</code></details>
           </article>
         </div>
       </details>
@@ -262,7 +263,7 @@
   </main>
   <footer id="site-footer" class="site-footer">
     <div class="footer-brand"><img src="./cpsf.svg" width="30" height="30" alt=""><span class="footer-wordmark"><b class="brand-name">World Computing Network</b><small class="footer-copy">Calcul distribué, consentement explicite.</small></span></div>
-    <span class="footer-status"><i></i> 2.5.0 LTS · réseau public</span>
+    <span class="footer-status"><i></i> 2.6.1 LTS · réseau public</span>
     <small class="footer-note">Développé par Compute Parallel Server Foundation</small>
   </footer>
 </body>
