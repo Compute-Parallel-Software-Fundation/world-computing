@@ -87,12 +87,16 @@ l’onglet visible, sans Edge Function ni géolocalisation.
 
 #### Paquets supplémentaires 2.5.0 — préversion 1
 
-L'installateur léger est figé : `build.ps1` refuse de l'écraser. Les deux
-archives supplémentaires sont indépendantes du pilote privé. Depuis la racine,
+**La branche de référence est la 2.5.0 LTS.** Les trois fichiers publiés
+restent figés, y compris les paquets Full et Linux initialement en préversion.
+Les paquets 2.6.0 sont réservés aux essais et n'apparaissent que dans
+l'aperçu local, sous un volet replié, après vérification des empreintes.
+Depuis la racine, pour générer les préversions sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\wcn\build_full.py "$env:LOCALAPPDATA\Programs\World Computing Network\WCN.exe"
+.\.venv\Scripts\python.exe scripts\wcn\build_full.py "$env:LOCALAPPDATA\Programs\World Computing Network\WCN.exe" --portable
 .\.venv\Scripts\python.exe scripts\wcn\build_linux.py
 .\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn\linux
 npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
@@ -100,10 +104,17 @@ npm.cmd --prefix apps\web run build:network -- --config network-local.vite.mjs
 
 Le Full exige le client 2.5.0 d'origine et l'installateur léger vérifiés par
 SHA-256. Il ajoute Python embarqué et les moteurs locaux llama.cpp CUDA et
-Vulkan, sans modèle, service réseau IA ni base locale. Les deux éditions
+Vulkan, sans modèle embarqué ni base locale. Le build Full 2.6.0, distinct
+du Full 2.5.0 publié, ajoute le raccourci **WCN - Portail local et chat**
+(boucle locale uniquement), la consommation GPU et le chat Qwen3.
+Téléchargement facultatif après confirmation, contrôle SHA-256 au chargement.
+Le tableau de bord du client léger reste inchangé. Les deux éditions
 Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wcn/Full.txt).
 
-L'[archive Linux](scripts/wcn/linux/LISEZMOI.txt) requiert Python 3.10+ avec SSL.
+Le [ZIP portable](scripts/wcn/Portable.txt) offre les mêmes moteurs sans
+installation Windows. L'archive Linux 2.5.0 requiert Python 3.10+ avec SSL.
+La [préversion Linux](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
+CUDA et Vulkan pour le portail local (`./portail`) ; le partage reste CPU.
 Elle utilise la clé **publiable** du portail et le protocole du client installé
 (`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
 distingue un client installé d'un navigateur, pas son système d'exploitation.

@@ -1,4 +1,21 @@
-World Computing Network Full 2.5.0 - Windows x64
+World Computing Network Full 2.6.0 - Windows x64
+
+Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
+WCN 2.5.0 garde le tableau de bord simple. Le portail Full est independant.
+Monitoring : CPU, RAM et sondes NVIDIA via nvidia-smi. Les W et Wh concernent
+le GPU, pas tout le PC. Laissez l'onglet ouvert : historique en memoire,
+intervalles de plus de 8 secondes ignores, tiret si capteur indisponible.
+
+Chat IA : selectionnez Qwen3 4B ou 14B Q4_K_M puis Telecharger et confirmez
+le transfert HTTPS depuis Hugging Face. Le dossier des modeles est
+%LOCALAPPDATA%\WorldComputingNetwork\models (conserve a la desinstallation).
+Ou selectionnez la reference exacte, y compris 14B Q5_K_M, puis indiquez
+le chemin absolu du GGUF existant. Taille et SHA-256 controles au chargement.
+Choisissez CUDA ou Vulkan, puis Charger. Arreter decharge le modele.
+Effacer recommence la conversation. Contexte : 4096 tokens, dont jusqu'a
+512 tokens de reponse. Pas d'envoi des messages ou mesures au reseau WCN.
+Le portail et son moteur ecoutent uniquement sur 127.0.0.1. Utilisez Quitter
+ou Ctrl+C dans la console : fermer l'onglet seul ne coupe pas le serveur.
 
 Le client public WCN est identique a l'edition legere. Les deux installations
 partagent l'identite locale et le tableau de bord. Ne declarez pas le PC deux

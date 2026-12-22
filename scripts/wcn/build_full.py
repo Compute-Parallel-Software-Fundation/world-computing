@@ -16,7 +16,8 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.5.0-x64.exe"
+FULL = OUT / "WCN-Full-2.6.0-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.6.0-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
 CLIENT_HASH = "e1189a26728660164ca19c8cbf041fad0d07f328efe392826f45e3442c319d7f"
 
@@ -83,7 +84,13 @@ def stage(folder: Path, client: Path) -> None:
                 file = Path(entry.filename).name
                 if (
                     file.startswith("LICENSE")
-                    or file in ("llama-completion.exe", "llama-completion-impl.dll")
+                    or file
+                    in (
+                        "llama-completion.exe",
+                        "llama-completion-impl.dll",
+                        "llama-server.exe",
+                        "llama-server-impl.dll",
+                    )
                     or (
                         file.endswith(".dll")
                         and "-impl" not in file
@@ -95,8 +102,22 @@ def stage(folder: Path, client: Path) -> None:
                         (dest / file).open("wb") as output,
                     ):
                         shutil.copyfileobj(source, output)
+    stage_portal(folder)
+    check_runtime(folder, python)
+
+
+def stage_portal(folder: Path) -> None:
+    for name in ("portal.py", "portal.html", "portal.js", "portal.css"):
+        shutil.copyfile(HERE / name, folder / name)
+    shutil.copyfile(
+        HERE.parents[1] / "apps/api/gguf_catalog.py", folder / "gguf_catalog.py"
+    )
+    shutil.copyfile(HERE.parents[1] / "apps/web/network/cpsf.svg", folder / "cpsf.svg")
+
+
+def check_runtime(folder: Path, python: Path) -> None:
     subprocess.run(
-        [python / "python.exe", "-I", "-c", "import subprocess, pathlib"], check=True
+        [python / "python.exe", "-I", "-B", folder / "portal.py", "--check"], check=True
     )
     for backend in ("cuda", "vulkan"):
         dest = folder / backend
@@ -110,24 +131,53 @@ def stage(folder: Path, client: Path) -> None:
         )
         if b"--offline" not in result.stdout + result.stderr:
             raise RuntimeError(f"{backend}: mode hors ligne indisponible")
+        subprocess.run(
+            [dest / "llama-server.exe", "--help"],
+            cwd=dest,
+            capture_output=True,
+            check=True,
+        )
         print(backend, "OK", flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("client", type=Path, help="WCN.exe 2.5.0 validé")
+    parser.add_argument("--portable", action="store_true")
     args = parser.parse_args()
+    target = PORTABLE if args.portable else FULL
+    if target.exists():
+        raise FileExistsError(target)
     if digest(LIGHT) != LIGHT_HASH:
         raise ValueError("Installateur léger non conforme")
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         stage(Path(tmp), args.client)
-        compiler = Path(os.environ["LOCALAPPDATA"]) / "Programs/Inno Setup 6/ISCC.exe"
-        subprocess.run(
-            [compiler, "/Q", f"/DRuntime={tmp}", HERE / "full.iss"], check=True
-        )
+        if args.portable:
+            folder = Path(tmp)
+            with zipfile.ZipFile(
+                PORTABLE, "x", zipfile.ZIP_DEFLATED, compresslevel=3
+            ) as archive:
+                for path in folder.rglob("*"):
+                    if path.is_file() and "__pycache__" not in path.parts:
+                        archive.write(
+                            path, Path(PORTABLE.stem) / path.relative_to(folder)
+                        )
+                for name in ("local_ai.py", "Portable.txt"):
+                    archive.write(HERE / name, Path(PORTABLE.stem) / name)
+                archive.writestr(
+                    f"{PORTABLE.stem}/Portail.cmd",
+                    '@echo off\r\n"%~dp0python\\python.exe" -I "%~dp0portal.py"\r\n',
+                )
+        else:
+            compiler = (
+                Path(os.environ["LOCALAPPDATA"]) / "Programs/Inno Setup 6/ISCC.exe"
+            )
+            subprocess.run(
+                [compiler, "/Q", f"/DRuntime={tmp}", HERE / "full.iss"], check=True
+            )
     if digest(LIGHT) != LIGHT_HASH:
         raise ValueError("Installateur léger modifié")
-    print(FULL, FULL.stat().st_size, digest(FULL))
+    print(target, target.stat().st_size, digest(target))
 
 
 if __name__ == "__main__":

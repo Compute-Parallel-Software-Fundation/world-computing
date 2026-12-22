@@ -166,8 +166,14 @@ main > section:not(.hero) {
 	gap: 1rem;
 	font-size: 0.9rem;
 }
-#windows > .download-intro {
+#windows > .download-intro,
+#windows > .local-previews {
 	grid-column: 1 / -1;
+}
+.local-previews > div {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+	gap: 1rem;
 }
 #preview-packages:not([hidden]) {
 	display: contents;

@@ -24,7 +24,7 @@
   <main>
     <section id="accueil" class="hero">
       <div>
-        <p class="tag"><i></i> Version 2.5.0</p>
+        <p class="tag"><i></i> Version 2.5.0 LTS</p>
         <h1>Le calcul, <br><em>en commun.</em></h1>
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
         <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
@@ -39,7 +39,7 @@
     </section>
     <section id="windows" class="install">
       <div class="download-intro">
-        <small>02 / Clients x64 · 2.5.0</small>
+        <small>02 / Clients x64 · 2.5.0 LTS · version de référence</small>
         <h2>Votre PC, votre choix.</h2>
         <p>Sous Windows, installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code puis ouvrez World Computing Network depuis le menu Démarrer.</p>
         <p>Après accord, le client Windows envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
@@ -49,27 +49,54 @@
         </details>
       </div>
       <article>
-        <h3>Windows léger · version stable</h3>
+        <h3>Windows léger · recommandé</h3>
         <p><strong>Installateur non signé.</strong> Windows SmartScreen peut afficher un avertissement. Vérifiez la provenance et l’empreinte avant exécution. En cas de doute, ne l’installez pas.</p>
         <a class="button" href="./WCN-2.5.0-x64.exe" download>Télécharger la 2.5.0 (.exe)</a>
         <details><summary>SHA-256</summary><code>E14C522E8F190C9053863597AF1BC6A856713D55BA509F142D394DD812BF7A7F</code></details>
       </article>
       <div id="preview-packages">
         <article>
-          <small>Préversion · Windows x64</small>
+          <small>2.5.0 LTS · version de référence</small>
           <h3>Windows Full · IA locale</h3>
           <p>Même client et même identité que la version légère, avec Python et llama.cpp pour CUDA et Vulkan. Modèle GGUF non fourni. Pilote compatible requis. Installateur non signé.</p>
           <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Full-2.5.0-x64.exe">Télécharger Full (.exe · 668 Mo)</a>
           <details><summary>SHA-256</summary><code>F264CCB4884B8754D74B0940605D72359047951DA91A39E072EAD962EE22B15A</code></details>
         </article>
         <article>
-          <small>Préversion · Linux x64</small>
+          <small>2.5.0 LTS · version de référence</small>
           <h3>Linux · terminal CPU</h3>
           <p>Python 3.10+ requis. Extrayez l’archive sans sudo, puis lancez <code>./wcn.py diagnostic</code>. Utilisez <code>./wcn.py share</code> pour le partage et <code>./wcn.py cpu</code> pour un lot. Test natif Linux en attente.</p>
           <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.5.0-preview.1/WCN-Linux-2.5.0-x64.tar.gz">Télécharger Linux (.tar.gz)</a>
           <details><summary>SHA-256</summary><code>2FB892CA706A2483D4139361DEF999C5F7F54BFCE92050C414450A5DE02BDB4E</code></details>
         </article>
       </div>
+      <details class="local-previews">
+        <summary>Préversions 2.6.0 · Monitoring et chat IA local</summary>
+        <p>Pour les essais. Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle n’est fourni. Windows non signé. Linux x64 compilé pour Ubuntu ; validation native en attente.</p>
+        <div>
+          <article>
+            <small>Windows Full · installateur</small>
+            <h3>Portail local et chat IA</h3>
+            <p>Installateur par utilisateur, avec client WCN 2.5.0 inchangé. Le Qwen3 se télécharge à la demande et son empreinte est vérifiée.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Full-2.6.0-x64.exe">Télécharger (.exe · 678 Mo)</a>
+            <details><summary>SHA-256</summary><code>908E37637AB554559C439110086F46B9283E448A0B5908E199D77B1FA0C9F0EC</code></details>
+          </article>
+          <article>
+            <small>Windows portable · ZIP</small>
+            <h3>Mêmes moteurs, sans installateur</h3>
+            <p>Archive complète à extraire dans votre dossier utilisateur. Client de partage Windows 2.5.0 inclus.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Portable-2.6.0-x64.zip">Télécharger (.zip · 702 Mo)</a>
+            <details><summary>SHA-256</summary><code>C55ADC786CB0184B62CDF249EEBE3651297927CFA824B3A37A5798D61127A93D</code></details>
+          </article>
+          <article>
+            <small>Linux · Ubuntu x64</small>
+            <h3>Portail local et partage CPU</h3>
+            <p>Python embarqué et moteurs CUDA/Vulkan. Partage WCN au premier plan sur CPU. Test Linux natif non réalisé.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Linux-2.6.0-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
+            <details><summary>SHA-256</summary><code>53203C3492CCC629AB72063E968B0835ABF173BDF2AE163FEB7E3C29D98F256E</code></details>
+          </article>
+        </div>
+      </details>
     </section>
     <section id="compte" class="install">
       <div>

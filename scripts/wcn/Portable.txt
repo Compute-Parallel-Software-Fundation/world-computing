@@ -1,0 +1,13 @@
+WCN Windows x64 2.6.0 - preversion portable, sans installation
+
+Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
+le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis
+telechargez un Qwen3 apres confirmation ou indiquez un GGUF du catalogue.
+Le chat reste local. Quitter arrete le portail, fermer l'onglet ne suffit pas.
+Les watts sont ceux du GPU NVIDIA, pas du PC. Aucun modele inclus.
+Les modeles telecharges restent dans %LOCALAPPDATA%\WorldComputingNetwork\models.
+
+WCN.exe est le client de partage 2.5.0 inchange. Il conserve son identite
+dans le profil Windows, pas dans le ZIP. Ne lancez pas une autre edition
+en parallele. Quittez depuis l'icone de notification avant de supprimer
+ce dossier et desactivez au prealable le demarrage automatique si active.

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WCN · Station locale</title>
+<link rel="icon" href="/cpsf.svg">
+<link rel="stylesheet" href="/portal.css">
+<script defer src="/portal.js"></script>
+<header>
+  <img src="/cpsf.svg" width="42" alt="">
+  <strong>WCN · Station locale</strong>
+  <nav><button id="monitor" aria-pressed="true">Monitoring</button>
+  <button id="chat" aria-pressed="false">Chat IA</button></nav>
+  <button id="quit">Quitter</button>
+</header>
+<main>
+  <div class="row"><span id="device">Lecture des sondes…</span><select id="gpu" aria-label="Carte graphique" hidden></select><small id="live" role="status"></small></div>
+  <div id="metrics"></div>
+  <section id="graphs">
+    <div class="row"><h2>Activité du poste</h2>
+      <select id="period" aria-label="Période"><option value="5">5 min</option><option value="15">15 min</option><option value="60">60 min</option></select>
+    </div>
+    <div class="charts">
+      <article><b>Puissance GPU · W</b><canvas id="power"></canvas></article>
+      <article><b>Charge CPU <span> / GPU</span> · %</b><canvas id="usage"></canvas></article>
+    </div>
+    <small>Énergie GPU estimée sur les relevés de cet onglet, hors interruptions. Ce n’est pas la consommation totale du PC.</small>
+  </section>
+  <section id="conversation" hidden>
+    <div class="row">
+      <select id="model" aria-label="Modèle Qwen3"></select>
+      <select id="backend" aria-label="Moteur"><option value="cuda">CUDA</option><option value="vulkan">Vulkan</option></select>
+      <button id="download">Télécharger</button>
+      <button id="load" class="primary">Charger</button>
+      <button id="stop" disabled>Arrêter</button>
+    </div>
+    <input id="local" autocomplete="off" placeholder="GGUF du catalogue déjà présent ? Chemin absolu sur ce PC (facultatif)" aria-label="Chemin du fichier GGUF local">
+    <div class="row"><small role="status" id="state">Chat local · Aucun message envoyé au réseau WCN.</small><button id="clear">Effacer</button></div>
+    <div id="messages" role="log"></div>
+    <form class="row"><input id="question" required maxlength="6000" autocomplete="off" placeholder="Votre message…" aria-label="Votre message"><button id="send" class="primary" disabled>Envoyer</button></form>
+  </section>
+</main>
+</html>
