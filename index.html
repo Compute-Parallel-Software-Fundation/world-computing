@@ -8,8 +8,8 @@
   <meta name="referrer" content="no-referrer">
   <title>World Computing Network — Le calcul en commun</title>
   <link rel="icon" type="image/svg+xml" href="./assets/cpsf-Coc81Zux.svg">
-  <script type="module" crossorigin src="./assets/index-D_Ke7Oz-.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Cu7jqntU.css">
+  <script type="module" crossorigin src="./assets/index-DtEaX6CP.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DlKjuN0O.css">
 </head>
 <body>
   <header>
@@ -27,7 +27,7 @@
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
         <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
       </div>
-      <figure><canvas width="1100" height="1100" aria-hidden="true"></canvas><figcaption>Illustration du réseau · pas de données réelles</figcaption></figure>
+      <figure class="network-globe" aria-label="Visualisation animée symbolique du réseau"><canvas width="1100" height="1100" aria-hidden="true"></canvas></figure>
     </section>
     <section id="observatoire">
       <small>01 / Observatoire mondial</small>
@@ -46,6 +46,23 @@
           <p>La croix masque la fenêtre sans suspendre les envois. Pour les arrêter, faites un clic droit sur l’icône près de l’horloge et choisissez « Suspendre les envois » ou « Quitter ». Pour retirer les capacités, arrêtez le partage ou révoquez l’appareil avant désinstallation.</p>
         </details>
       </div>
+      <section class="version-evolution" aria-labelledby="version-evolution-title">
+        <div>
+          <small>Évolution du client</small>
+          <h3 id="version-evolution-title">Du réseau aux outils locaux.</h3>
+          <p>Chaque étape enrichit le réseau sans retirer la branche 2.5.0 LTS.</p>
+        </div>
+        <ol>
+          <li><b>2.0</b><span class="evolution-copy">Identité, sécurité RLS</span></li>
+          <li><b>2.1</b><span class="evolution-copy">Association des appareils</span></li>
+          <li><b>2.2</b><span class="evolution-copy">Observatoire des ressources</span></li>
+          <li><b>2.3</b><span class="evolution-copy">Client Windows · télémétrie</span></li>
+          <li><b>2.4</b><span class="evolution-copy">Calcul CPU communautaire</span></li>
+          <li class="lts"><b>2.5</b><span class="evolution-copy">GPU · administration · LTS</span></li>
+          <li><b>2.6.0</b><span class="evolution-copy">Full, Linux et portail local</span></li>
+          <li class="current"><b>2.6.1</b><span class="evolution-copy">Chat, icône et lien local unifiés</span></li>
+        </ol>
+      </section>
       <article>
         <h3>Windows léger · recommandé</h3>
         <p><strong>Installateur non signé.</strong> Windows SmartScreen peut afficher un avertissement. Vérifiez la provenance et l’empreinte avant exécution. En cas de doute, ne l’installez pas.</p>
@@ -69,29 +86,29 @@
         </article>
       </div>
       <details class="local-previews">
-        <summary>Préversions 2.6.0 · Monitoring et chat IA local</summary>
-        <p>Pour les essais. Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle n’est fourni. Windows non signé. Linux x64 compilé pour Ubuntu ; validation native en attente.</p>
+        <summary>Version 2.6.1 · Monitoring et chat IA local</summary>
+        <p>Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle n’est fourni. Windows non signé. Linux x64 compilé pour Ubuntu ; validation native en attente.</p>
         <div>
           <article>
             <small>Windows Full · installateur</small>
             <h3>Portail local et chat IA</h3>
-            <p>Installateur par utilisateur, avec client WCN 2.5.0 inchangé. Le Qwen3 se télécharge à la demande et son empreinte est vérifiée.</p>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Full-2.6.0-x64.exe">Télécharger (.exe · 678 Mo)</a>
-            <details><summary>SHA-256</summary><code>908E37637AB554559C439110086F46B9283E448A0B5908E199D77B1FA0C9F0EC</code></details>
+            <p>Installateur par utilisateur avec client WCN 2.6.1. Le Qwen3 se télécharge à la demande et son empreinte est vérifiée.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Full-2.6.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
+            <details><summary>SHA-256</summary><code>3F46ED917B4F37E19B28795AD5013CF5F1646D2AF8FF827D94942FDE93CBD798</code></details>
           </article>
           <article>
             <small>Windows portable · ZIP</small>
             <h3>Mêmes moteurs, sans installateur</h3>
-            <p>Archive complète à extraire dans votre dossier utilisateur. Client de partage Windows 2.5.0 inclus.</p>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Portable-2.6.0-x64.zip">Télécharger (.zip · 702 Mo)</a>
-            <details><summary>SHA-256</summary><code>C55ADC786CB0184B62CDF249EEBE3651297927CFA824B3A37A5798D61127A93D</code></details>
+            <p>Archive complète à extraire dans votre dossier utilisateur. Client de partage Windows 2.6.1 inclus.</p>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Portable-2.6.1-x64.zip">Télécharger (.zip · 702 Mo)</a>
+            <details><summary>SHA-256</summary><code>EB241B1626D21214D5EF8C200AA60068A63CA690DDB89BAB73AE40DCA6CD9F2E</code></details>
           </article>
           <article>
             <small>Linux · Ubuntu x64</small>
             <h3>Portail local et partage CPU</h3>
             <p>Python embarqué et moteurs CUDA/Vulkan. Partage WCN au premier plan sur CPU. Test Linux natif non réalisé.</p>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.0-preview.1/WCN-Linux-2.6.0-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
-            <details><summary>SHA-256</summary><code>53203C3492CCC629AB72063E968B0835ABF173BDF2AE163FEB7E3C29D98F256E</code></details>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Linux-2.6.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
+            <details><summary>SHA-256</summary><code>5B450209B941F43EC987A3E0E9FAB2E4B6CE7B1A8853EDFCB756C59A34DE5399</code></details>
           </article>
         </div>
       </details>
@@ -107,6 +124,7 @@
     <section id="reseau">
       <small>Le concept · partager du temps de calcul</small>
       <h2>Deux façons de calculer ensemble.</h2>
+      <div class="actions concept-actions"><a href="#about">À propos de la fondation →</a><a href="#architecture">Voir l’architecture</a></div>
       <div class="modes">
         <article><small>01 / En parallèle · réseau public</small><h3>Des lots indépendants</h3>
           <svg class="blueprint" viewBox="0 0 420 210" role="img" aria-label="Un million de nombres répartis en quatre lots de 250 000. Les résultats des lots sont additionnés : 78 498 nombres premiers.">
@@ -241,6 +259,10 @@
       <div id="admin-content"></div>
     </section>
   </main>
-  <footer><b>World Computing Network · 2.5.0</b><a href="#about">À propos</a><a href="#accueil">Accueil</a></footer>
+  <footer id="site-footer" class="site-footer">
+    <div class="footer-brand"><img src="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2096%2096'%20role='img'%20aria-labelledby='title'%3e%3ctitle%20id='title'%3eCompute%20Parallel%20Server%20Foundation%3c/title%3e%3cdefs%3e%3clinearGradient%20id='edge'%20x2='1'%20y2='1'%3e%3cstop%20stop-color='%2385f3ff'/%3e%3cstop%20offset='1'%20stop-color='%23438aff'/%3e%3c/linearGradient%3e%3clinearGradient%20id='core'%20x2='0'%20y2='1'%3e%3cstop%20stop-color='%23ffc2e5'/%3e%3cstop%20offset='1'%20stop-color='%23ff519d'/%3e%3c/linearGradient%3e%3c/defs%3e%3cg%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'%20stroke-width='10'%3e%3cpath%20stroke='%232867ef'%20d='m10%2066%2038%2021%2038-21'/%3e%3cpath%20stroke='%23439eff'%20d='m10%2048%2038%2021%2038-21'/%3e%3cpath%20stroke='url(%23edge)'%20d='M86%2030%2048%209%2010%2030l38%2021%2015-8'/%3e%3c/g%3e%3cpath%20fill='url(%23core)'%20d='m48%2021%2016%209-16%209-16-9z'/%3e%3ccircle%20cx='85'%20cy='30'%20r='7'%20fill='%23ff86c2'/%3e%3c/svg%3e" width="30" height="30" alt=""><span class="footer-wordmark"><b class="brand-name">World Computing Network</b><small class="footer-copy">Calcul distribué, consentement explicite.</small></span></div>
+    <span class="footer-status"><i></i> 2.5.0 LTS · réseau public</span>
+    <small class="footer-note">Développé par Compute Parallel Server Foundation</small>
+  </footer>
 </body>
 </html>
