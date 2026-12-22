@@ -24,6 +24,8 @@ export type Snapshot = Record<
 > & {
 	verified: number;
 	primes: number;
+	gpu_verified?: number;
+	gpu_us?: number | null;
 	countries: Record<string, number>;
 	history: { day: string; n: number }[];
 };
@@ -218,8 +220,49 @@ export function Observatory({ db }: { db: DatabaseClient }) {
 						possible avant soumission.
 					</p>
 					<p>
-						Aucun code téléchargé, aucun GPU sollicité. Un lot non rendu
-						redevient disponible après une minute.
+						Aucun code téléchargé. Un lot CPU ne sollicite pas le GPU. Un lot
+						non rendu redevient disponible après une minute.
+					</p>
+				</article>
+			</div>
+			<div className="panels">
+				<article>
+					<small>Projet GPU · démonstration</small>
+					<h3>Produit matriciel FP32 · 512 × 512</h3>
+					{data.gpu_verified === undefined ? (
+						<p>Projet pas encore activé sur ce serveur.</p>
+					) : (
+						<>
+							<progress
+								max={4}
+								value={data.gpu_verified}
+								aria-label="Lots GPU validés"
+							/>
+							<p>
+								{data.gpu_verified}/4 lots validés ·{" "}
+								{(data.gpu_verified * 65536).toLocaleString("fr-FR")} valeurs
+								vérifiées
+							</p>
+							<p>
+								{data.gpu_us == null
+									? "Aucune mesure disponible."
+									: `Temps GPU cumulé déclaré : ${data.gpu_us.toLocaleString("fr-FR")} µs, hors transferts.`}
+							</p>
+							{data.gpu_verified === 4 && <p>Projet GPU terminé.</p>}
+						</>
+					)}
+				</article>
+				<article>
+					<h3>Accord GPU distinct</h3>
+					<p>
+						Client 2.5.0 en validation, non distribué. Chaque clic autorise un
+						lot de 128 lignes sur NVIDIA OpenCL. Le partage matériel et le
+						calcul CPU ne donnent aucun accord GPU.
+					</p>
+					<p>
+						1,5 Mio de matrices. Contrôle NVML avant chaque tranche : arrêt à 80
+						°C, si la sonde manque ou si moins de 512 Mio sont libres. Résultats
+						vérifiés par le serveur, durées non certifiées.
 					</p>
 				</article>
 			</div>

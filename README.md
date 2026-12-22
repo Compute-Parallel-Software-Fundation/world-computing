@@ -80,8 +80,55 @@ publiques, ce contrôle valide le résultat, pas la preuve du travail effectué.
 Pas de relance automatique après les quatre lots. `WCN.exe --test-cpu`
 vérifie hors ligne les quatre références (78 498 au total) et l’annulation.
 
-Pour reconstruire : .NET Framework 4.8 x64, Inno Setup 6 par utilisateur,
+#### Aperçu local 2.5.0 — client dans la zone de notification
+
+La version 2.5.0 reste en attente de validation. Voir le
+[dossier de contrôle avant 2.5.1](docs/wcn-validation-2.5.1.md)
+pour les dépendances, les permissions, les flux et les empreintes.
+
+Contrairement à la 2.4.0 publiée, **la croix masque la fenêtre sans arrêter
+le partage**. Le double-clic sur l’icône près de l’horloge ouvre un tableau
+de bord sombre en lecture seule. Le fichier local
+`%LOCALAPPDATA%\WorldComputingNetwork\dashboard.html` est généré à la demande
+et relu toutes les cinq secondes. Il affiche le dernier état connu horodaté,
+sans code d’association ni clé, sans serveur HTTP ni port ouvert. Après une
+interruption brutale du client, le dernier instantané peut rester affiché.
+
+Le clic droit donne accès à la fenêtre Windows pour l’association, les
+consentements et les calculs. Ouvrir le menu ne lance aucun calcul.
+« Suspendre les envois » conserve les capacités publiées ; utiliser
+« Arrêter et retirer » dans la fenêtre pour les retirer. « Quitter » ferme
+le client. Le démarrage à l’ouverture de session est facultatif et désactivé
+par défaut. L’option du menu s’applique à l’utilisateur Windows courant
+uniquement et lance le client réduit, sans reprise des envois ni des calculs.
+
+#### Aperçu local 2.5.0 — calcul GPU en validation
+
+La [migration GPU](supabase/migrations/20261222000000_gpu.sql) est réservée
+à une **base locale jetable**, après les migrations précédentes. Ni la migration
+ni le nouvel installateur ne sont publiés. La version en ligne reste 2.4.0.
+Attendre la validation de sécurité du poste avant toute exécution Windows.
+
+Un clic GPU distinct réserve pour 60 secondes un seul des quatre blocs
+de 128 lignes du produit FP32 512 × 512. Le noyau OpenCL est intégré au
+client. Le GPU NVIDIA est associé à sa sonde NVML par UUID. Les trois
+tampons représentent 1,5 Mio hors contexte et pilote. Arrêt à 80 °C, si
+moins de 512 Mio sont libres ou si une mesure échoue. Annulation et délai
+de 10 secondes coopératifs entre tranches de 16 lignes : ils n’interrompent
+pas un appel au pilote déjà engagé.
+
+La sortie (65 536 valeurs FP32 en ordre ligne, octets réseau, base64 sans
+retours ligne) est contrôlée localement puis comparée par empreinte à
+la référence serveur. Le temps OpenCL cumulé exclut les transferts et reste
+déclaratif. Ces références ne constituent pas une preuve de calcul matériel.
+Après autorisation du poste, `WCN.exe --test-gpu` est le diagnostic hors
+réseau du premier bloc. Ne pas distribuer avant validation réelle.
+
+Pour reconstruire les sources locales : .NET Framework 4.8 x64, Inno Setup 6 par utilisateur,
 clé publique configurée comme ci-dessous, puis `.\scripts\wcn\build.ps1`.
+L’installateur `WCN-2.5.0-x64.exe` contient un seul programme `WCN.exe` :
+le code GPU et le tableau de bord sont intégrés. Le calcul GPU requiert
+toujours les bibliothèques système OpenCL et NVML du pilote NVIDIA.
 Le résultat est dans `dist\wcn`. Une reconstruction peut modifier l’empreinte :
 mettre à jour le lien versionné et le SHA-256 du portail avant publication.
 

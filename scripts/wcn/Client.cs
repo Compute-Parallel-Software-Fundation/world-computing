@@ -10,9 +10,9 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("2.4.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.5.0.0")]
 
-sealed class Client : Form
+sealed partial class Client : Form
 {
     const string Endpoint = "https://xcskxczqvbpkureanrmc.supabase.co/rest/v1/rpc/";
     static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WorldComputingNetwork");
@@ -23,7 +23,8 @@ sealed class Client : Form
     readonly Label state = new Label { Text = "Hors ligne. Aucun envoi automatique." };
     readonly Timer timer = new Timer { Interval = 300000 };
     readonly Button cpu = new Button { Text = "Autoriser un lot CPU · nombres premiers", Enabled = false, BackColor = Color.Firebrick };
-    readonly Label progress = new Label { Text = "1 thread · pauses · calcul limité à 10 s · aucun redémarrage automatique." };
+    readonly Button gpu = new Button { Text = "Autoriser un lot GPU · matrices NVIDIA", Enabled = false, BackColor = Color.Firebrick };
+    readonly Label progress = new Label { Text = "CPU : 1 thread avec pauses, calcul limité à 10 s." };
     System.Threading.CancellationTokenSource work;
     bool busy;
 
@@ -120,19 +121,24 @@ sealed class Client : Form
         return count;
     }
 
-    async Task Compute()
+    async Task Compute(bool graphics)
     {
-        if (work != null) { work.Cancel(); cpu.Enabled = false; return; }
+        if (work != null) { work.Cancel(); cpu.Enabled = gpu.Enabled = false; return; }
         if (busy || !timer.Enabled) return;
+        string method = graphics ? "gpu_job" : "cpu_job";
+        Button active = graphics ? gpu : cpu;
+        string caption = active.Text;
+        cpu.Enabled = !graphics;
+        gpu.Enabled = graphics;
         busy = true;
         stop.Enabled = false;
         work = new System.Threading.CancellationTokenSource();
-        cpu.Text = "Annuler le lot CPU";
+        active.Text = graphics ? "Annuler le lot GPU" : "Annuler le lot CPU";
         progress.Text = "Réservation d’un seul lot…";
         try
         {
             string token = LoadToken();
-            string reply = await Task.Run(() => Rpc("cpu_job", token, ",\"action\":\"consent_one\""));
+            string reply = await Task.Run(() => Rpc(method, token, ",\"action\":\"consent_one\""));
             if (reply == "\"empty\"") { progress.Text = "Aucun lot disponible ou projet terminé."; return; }
             if (reply == "\"busy\"") { progress.Text = "Lot déjà réservé. Attendez une minute."; return; }
             var match = Regex.Match(reply, "\\A\"([0-3]):([0-9a-f-]{36})\"\\z");
@@ -143,19 +149,35 @@ sealed class Client : Form
             string lease = ",\"lease\":\"" + ticket + "\"";
             progress.Text = "Calcul du lot " + (batch + 1) + " sur 4…";
             work.CancelAfter(10000);
-            int count;
-            try { count = await Task.Run(() => CountPrimes(batch, work.Token)); }
-            catch (OperationCanceledException) { count = -1; }
-            cpu.Enabled = false;
-            if (work.IsCancellationRequested || count < 0)
+            int count = 0, micros = 0;
+            string fields = null, reason = "Lot annulé";
+            try
             {
-                reply = await Task.Run(() => Rpc("cpu_job", token, lease + ",\"action\":\"cancel\""));
-                progress.Text = reply == "\"cancelled\"" ? "Lot annulé et libéré." : "Calcul arrêté, libération non confirmée.";
+                if (graphics)
+                {
+                    string data = await Task.Run(() => Gpu.Run(batch, work.Token, out micros));
+                    fields = ",\"matrix\":\"" + data + "\",\"kernel_us\":" + micros;
+                }
+                else
+                {
+                    count = await Task.Run(() => CountPrimes(batch, work.Token));
+                    fields = ",\"answer\":" + count;
+                }
+            }
+            catch (OperationCanceledException) { reason = "Annulation ou délai dépassé"; }
+            catch (DllNotFoundException) { reason = "Pilote NVIDIA ou OpenCL absent"; }
+            catch (EntryPointNotFoundException) { reason = "Pilote incompatible"; }
+            catch (InvalidOperationException ex) { reason = ex.Message; }
+            active.Enabled = false;
+            if (work.IsCancellationRequested || fields == null)
+            {
+                reply = await Task.Run(() => Rpc(method, token, lease + ",\"action\":\"cancel\""));
+                progress.Text = reason + (reply == "\"cancelled\"" ? " · lot libéré." : " · libération non confirmée.");
                 return;
             }
             progress.Text = "Validation par le serveur…";
-            reply = await Task.Run(() => Rpc("cpu_job", token, lease + ",\"action\":\"submit\",\"answer\":" + count));
-            progress.Text = reply == "\"verified\"" ? String.Format("Lot {0}/4 validé : {1} nombres premiers.", batch + 1, count) : "Résultat refusé ou réservation expirée.";
+            reply = await Task.Run(() => Rpc(method, token, lease + ",\"action\":\"submit\"" + fields));
+            progress.Text = reply == "\"verified\"" ? String.Format("Lot {0}/4 validé : {1}.", batch + 1, graphics ? micros + " µs GPU" : count + " nombres premiers") : "Résultat refusé ou réservation expirée.";
         }
         catch (WebException ex) { if (ex.Response != null) ex.Response.Close(); progress.Text = "Service indisponible. Validation non confirmée."; }
         catch (IOException) { progress.Text = "Erreur de lecture. Validation non confirmée."; }
@@ -168,8 +190,9 @@ sealed class Client : Form
             work = null;
             busy = false;
             stop.Enabled = true;
-            cpu.Text = "Autoriser un lot CPU · nombres premiers";
-            cpu.Enabled = timer.Enabled;
+            active.Text = caption;
+            gpu.Enabled = cpu.Enabled = timer.Enabled;
+            UpdateTray();
         }
     }
 
@@ -183,7 +206,7 @@ sealed class Client : Form
         if (busy) return;
         timer.Stop();
         busy = true;
-        start.Enabled = stop.Enabled = code.Enabled = cpu.Enabled = false;
+        start.Enabled = stop.Enabled = code.Enabled = cpu.Enabled = gpu.Enabled = false;
         state.Text = "Envoi en cours…";
         try
         {
@@ -191,7 +214,9 @@ sealed class Client : Form
             string token = pairing ? code.Text.Trim() : LoadToken();
             string replacement = pairing ? NewToken() : null;
             if (pairing) Directory.CreateDirectory(Folder);
-            bool ok = await Task.Run(() => Report(token, replacement, withdraw ? null : Probe()));
+            int[] sample = withdraw ? null : await Task.Run(() => Probe());
+            if (sample != null) hardware = sample;
+            bool ok = await Task.Run(() => Report(token, replacement, sample));
             if (!ok)
             {
                 if (!pairing) File.Delete(Identity);
@@ -217,30 +242,34 @@ sealed class Client : Form
             busy = false;
             code.Enabled = !File.Exists(Identity);
             start.Enabled = !timer.Enabled;
-            cpu.Enabled = timer.Enabled;
+            gpu.Enabled = cpu.Enabled = timer.Enabled;
             stop.Enabled = !code.Enabled;
+            UpdateTray();
         }
     }
 
-    Client()
+    Client(bool background)
     {
-        Text = "World Computing Network · 2.4.0";
+        Text = "World Computing Network · 2.5.0";
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(540, 560);
+        ClientSize = new Size(540, 665);
+        AutoScroll = true;
         Font = new Font("Segoe UI", 10);
         BackColor = Color.FromArgb(22, 25, 31);
         ForeColor = Color.White;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
-        var info = new Label { Text = Summary(Probe()) + "\nVRAM dédiée connue uniquement ; 0 peut signifier inconnue." };
+        hardware = Probe();
+        var info = new Label { Text = Summary(hardware) + "\nVRAM dédiée connue uniquement ; 0 peut signifier inconnue." };
         var help = new Label { Text = "Créez un code Windows dans Mes ordinateurs et collez-le ci-dessous au premier partage. Ne le communiquez à personne." };
-        var consent = new Label { Text = "Activer envoie ces quatre valeurs et votre présence à Supabase toutes les 5 min. Les totaux sont publics, même si vous êtes seul. Fermer suspend les envois mais conserve les capacités. CPU sur clic distinct." };
+        var consent = new Label { Text = "Partage : ces capacités et votre présence sont envoyées toutes les 5 min. Totaux publics même si vous êtes seul. La croix masque la fenêtre sans arrêter le partage. Menu près de l’horloge pour suspendre ou quitter." };
+        var limits = new Label { Text = "GPU : 1,5 Mio de matrices, arrêt à 80 °C, délai cible 10 s. Envoi du résultat et du temps GPU. Aucun calcul automatique." };
         code.Enabled = !File.Exists(Identity);
         stop.Enabled = !code.Enabled;
         start.BackColor = Color.Firebrick;
         stop.BackColor = Color.DarkSlateGray;
         int y = 16;
-        foreach (Control c in new Control[] { info, help, code, consent, start, stop, state, cpu, progress })
+        foreach (Control c in new Control[] { info, help, code, consent, start, stop, state, cpu, limits, gpu, progress })
         {
             c.SetBounds(20, y, 500, c == consent ? 80 : c == code ? 30 : c == state ? 64 : 45);
             Controls.Add(c);
@@ -248,15 +277,37 @@ sealed class Client : Form
         }
         start.Click += async delegate { await Send(false); };
         stop.Click += async delegate { await Send(true); };
-        cpu.Click += async delegate { await Compute(); };
+        cpu.Click += async delegate { await Compute(false); };
+        gpu.Click += async delegate { await Compute(true); };
         timer.Tick += async delegate { await Send(false); };
-        FormClosing += delegate(object sender, FormClosingEventArgs e) { if (busy && e.CloseReason == CloseReason.UserClosing) e.Cancel = true; };
+        SetupTray(background);
+    }
+
+    static int TestGpu()
+    {
+        using (var timeout = new System.Threading.CancellationTokenSource(10000))
+        {
+            try
+            {
+                int micros;
+                string data = Gpu.Run(0, timeout.Token, out micros);
+                Console.WriteLine("65536 FP32 OK, {0} us", micros);
+                using (var sha = SHA256.Create()) Console.WriteLine(BitConverter.ToString(sha.ComputeHash(Convert.FromBase64String(data))).Replace("-", ""));
+                return 0;
+            }
+            catch (InvalidOperationException ex) { Console.WriteLine(ex.Message); }
+            catch (DllNotFoundException ex) { Console.WriteLine(ex.Message); }
+            catch (EntryPointNotFoundException ex) { Console.WriteLine(ex.Message); }
+            catch (OperationCanceledException) { Console.WriteLine("Délai dépassé."); }
+            return 5;
+        }
     }
 
     [STAThread]
     static int Main(string[] args)
     {
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+        if (args.Length == 1 && args[0] == "--test-gpu") return TestGpu();
         if (args.Length == 1 && args[0] == "--test-cpu")
         {
             int[] expected = { 22044, 19494, 18700, 18260 };
@@ -281,7 +332,11 @@ sealed class Client : Form
             if (!created) return 1;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            try { Application.Run(new Client()); }
+            try
+            {
+                using (var client = new Client(args.Length == 1 && args[0] == "--tray"))
+                    Application.Run(client);
+            }
             catch (ManagementException ex) { MessageBox.Show(ex.Message); return 2; }
             catch (UnauthorizedAccessException ex) { MessageBox.Show(ex.Message); return 2; }
             catch (InvalidOperationException ex) { MessageBox.Show(ex.Message); return 2; }
