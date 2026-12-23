@@ -1,5 +1,10 @@
-WCN Windows x64 2.8.0 stable - portable, sans installation
-La 2.7.0 reste LTS ; ses packages et les anciennes versions sont conserves.
+WCN Windows x64 2.9.0-preview.1 experimentale - portable, sans installation
+La 2.8.0 reste stable, la 2.7.0 reste LTS ; packages precedents conserves.
+
+Pour le notebook, lancer Notebook.cmd, lire notebooks\LISEZMOI.txt et ouvrir
+notebooks\wcn_monte_carlo.ipynb avec un kernel Python et NumPy/Jupyter separes.
+L'agent scientifique ne lance ni client de partage ni modele Qwen. Un PC
+local uniquement : Monte-Carlo, progression, annulation et exports CSV/JSON.
 
 Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
 le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis
@@ -8,7 +13,7 @@ Le chat reste local. Quitter arrete le portail, fermer l'onglet ne suffit pas.
 Les watts sont ceux du GPU NVIDIA, pas du PC. Aucun modele inclus.
 Les modeles telecharges restent dans %LOCALAPPDATA%\WorldComputingNetwork\models.
 
-WCN.exe est le client de partage 2.8.0. Il conserve son identite
+WCN.exe est le client de partage 2.9.0-preview.1. Il conserve son identite
 dans le profil Windows, pas dans le ZIP. Ne lancez pas une autre edition
 en parallele. Quittez depuis l'icone de notification avant de supprimer
 ce dossier et desactivez au prealable le demarrage automatique si active.

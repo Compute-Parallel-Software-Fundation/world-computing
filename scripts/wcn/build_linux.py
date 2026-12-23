@@ -10,7 +10,7 @@ from build_full import RELEASE, digest, download, stage_portal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "WCN-Linux-2.8.0-x64"
+NAME = "WCN-Linux-2.9.0-preview.1-x64"
 RUNTIMES = (
     (
         "python",
@@ -88,6 +88,9 @@ def main() -> None:
             "portal.py",
             "jobs.py",
             "attachments.py",
+            "science.py",
+            "wcn_notebook.py",
+            "notebook_portal.py",
             "LICENSE-pypdf",
             "portal.html",
             "portal.js",
@@ -96,24 +99,30 @@ def main() -> None:
             "cpsf.svg",
         )
         files = {name: (folder / name).read_text("utf-8") for name in names}
-        files.update(
-            {
-                path.relative_to(folder).as_posix(): path.read_text("utf-8")
-                for path in (folder / "pypdf").rglob("*")
-                if path.is_file()
-            }
-        )
+        for included in ("pypdf", "notebooks"):
+            files.update(
+                {
+                    path.relative_to(folder).as_posix(): path.read_text("utf-8")
+                    for path in (folder / included).rglob("*")
+                    if path.is_file()
+                }
+            )
         files["publishable.txt"] = match[1]
         for name in ("wcn.py", "LISEZMOI.txt"):
             files[name] = (HERE / "linux" / name).read_text("utf-8")
         files["portail"] = (
             '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./python/bin/python3 -I portal.py\n'
         )
+        files["notebook-agent"] = (
+            '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./python/bin/python3 -I notebook_portal.py\n'
+        )
         with tarfile.open(folder / target.name, "w:gz", compresslevel=3) as archive:
             for name, text in files.items():
                 data = text.encode("utf-8")
                 info = tarfile.TarInfo(f"{NAME}/{name}")
-                info.mode = 0o755 if name in ("wcn.py", "portail") else 0o644
+                info.mode = (
+                    0o755 if name in ("wcn.py", "portail", "notebook-agent") else 0o644
+                )
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
             for backend, url, expected in RUNTIMES:

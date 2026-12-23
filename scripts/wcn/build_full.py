@@ -16,8 +16,8 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.8.0-x64.exe"
-PORTABLE = OUT / "WCN-Portable-2.8.0-x64.zip"
+FULL = OUT / "WCN-Full-2.9.0-preview.1-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.9.0-preview.1-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
 
 
@@ -146,6 +146,9 @@ def stage_portal(folder: Path) -> None:
         "portal.py",
         "jobs.py",
         "attachments.py",
+        "science.py",
+        "wcn_notebook.py",
+        "notebook_portal.py",
         "portal.html",
         "portal.js",
         "portal.css",
@@ -157,6 +160,10 @@ def stage_portal(folder: Path) -> None:
     )
     shutil.copyfile(HERE.parents[1] / "apps/web/network/cpsf.svg", folder / "cpsf.svg")
     shutil.copyfile(HERE / "wcn.ico", folder / "wcn.ico")
+    notebooks = folder / "notebooks"
+    notebooks.mkdir()
+    for name in ("wcn_monte_carlo.ipynb", "requirements.txt", "LISEZMOI.txt"):
+        shutil.copyfile(HERE.parents[1] / "notebooks" / name, notebooks / name)
     with zipfile.ZipFile(
         download(
             "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
@@ -225,6 +232,10 @@ def main() -> None:
                 archive.writestr(
                     f"{PORTABLE.stem}/Portail.cmd",
                     '@start "" "%~dp0python\\pythonw.exe" -I portal.py\r\n',
+                )
+                archive.writestr(
+                    f"{PORTABLE.stem}/Notebook.cmd",
+                    '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0python\\python.exe" -I "%~dp0notebook_portal.py"\r\npause\r\n',
                 )
         else:
             compiler = (

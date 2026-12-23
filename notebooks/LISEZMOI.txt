@@ -1,0 +1,55 @@
+WCN 2.9.0-preview.1 - notebook scientifique experimental
+
+La 2.8.0 reste stable et la 2.7.0 reste LTS. Preferer le portable pour tester
+sans remplacer l'installation Full. Linux natif n'est pas encore valide.
+Les fichiers du notebook, son SDK et l'agent sont inclus dans les packages.
+Un PC local uniquement, pas de code Python arbitraire envoye aux agents,
+pas encore de distribution entre trois PC. Aucun Qwen ni GPU necessaire.
+
+1. Extraire le package dans un dossier personnel (portable/Linux), ou
+   installer le Full apres fermeture de WCN et du portail.
+2. Demarrer l'agent depuis le dossier du client :
+   Windows portable : Notebook.cmd
+   Windows Full : menu Demarrer > WCN - Agent scientifique experimental
+   Linux : ./notebook-agent
+   Garder ce terminal ouvert. Ctrl+C arrete l'agent.
+3. NumPy et Jupyter ne sont pas fournis dans le Python embarque. Utiliser
+   un Python standard 3.11+ et creer un environnement notebook separe.
+   Depuis le dossier du client, avec VS Code et ses extensions Python/Jupyter :
+
+   Windows PowerShell :
+     py -3 -m venv .venv-notebook
+     .\.venv-notebook\Scripts\python.exe -m pip install -r notebooks\requirements.txt
+
+   Linux (Python standard avec venv/pip disponibles) :
+     python3 -m venv .venv-notebook
+     ./.venv-notebook/bin/python -m pip install -r notebooks/requirements.txt
+
+4. Ouvrir notebooks/wcn_monte_carlo.ipynb dans VS Code, choisir ce kernel
+   .venv-notebook et executer les cellules. Le notebook cherche le SDK dans
+   ses dossiers parents : conserver la structure du package. Le kernel et
+   l'agent doivent tourner sur le meme PC. Ne pas exposer l'API au reseau.
+
+Avec les sources du depot, suivre la section Notebook du README :
+installer scripts/wcn/requirements.txt et notebooks/requirements.txt dans
+.venv, puis lancer scripts/wcn/notebook_portal.py.
+
+L'agent ecoute uniquement sur 127.0.0.1 et son profil est separe :
+Windows : %LOCALAPPDATA%\WorldComputingNetwork\notebook
+Linux : ~/.local/share/wcn/notebook
+Ne partager ni portal.url, ni sa cle ; aucun secret dans le notebook.
+Un seul agent par profil. La simulation ne charge ni ne decharge les modeles.
+
+Monte-Carlo pi : 1 000 a 10 millions de points, lots de 10 000,
+graine deterministe, un worker CPU et budget de 60 secondes entre lots.
+prepare ne calcule rien ; start exige consent=True. Interrompre la cellule
+de suivi demande l'annulation, effective entre lots. Pas de reprise apres
+interruption. Un resultat partiel exige allow_partial=True et n'est pas complet.
+L'intervalle de Wilson a 95 % n'est pas une garantie de contenir pi.
+
+Le notebook compare exactement les comptages avec NumPy et trace la convergence.
+Il ecrit CSV/JSON dans wcn-results du dossier courant. Parametres, versions,
+partition et comptages persistent dans science.sqlite3 du profil notebook.
+Arreter l'agent avant de supprimer uniquement cette base pour effacer l'historique.
+Aucune acceleration sur un PC n'est promise. Aucun partage CPU communautaire
+n'est active par le notebook : l'association du client reste une action separee.

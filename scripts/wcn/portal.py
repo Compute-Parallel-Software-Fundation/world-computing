@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from attachments import MAX_FILE, Attachments
 from jobs import Jobs, read_csv
+from science import ScienceJobs
 
 sys.path.insert(
     0,
@@ -531,6 +532,13 @@ class Portal(ThreadingHTTPServer):
         self.engine = Engine()
         self.jobs = Jobs(jobs_path or STORE.parent / "jobs.sqlite3")
         self.attachments = Attachments()
+        self.science = ScienceJobs(self.jobs.path.with_name("science.sqlite3"))
+
+    def server_close(self):
+        try:
+            self.science.close()
+        finally:
+            super().server_close()
 
     def action(self, route, data):
         engine = self.engine
@@ -551,7 +559,10 @@ class Portal(ThreadingHTTPServer):
                 loaded_model=engine.model_identity.split(" · ", 1)[0],
                 job=self.jobs.snapshot(),
                 attachments=self.attachments.snapshot(),
+                science=self.science.snapshot(),
             )
+        if route.startswith("/science/"):
+            return self.science.action(route, data)
         if route == "/jobs/inspect":
             columns, rows = read_csv(data["csv"], data["delimiter"])
             return {"columns": columns, "total": len(rows)}
@@ -582,6 +593,13 @@ class Portal(ThreadingHTTPServer):
         try:
             engine.cancel.clear()
             if route == "/quit":
+                scientific = self.science.snapshot()
+                if scientific and scientific["state"] in (
+                    "prepared",
+                    "running",
+                    "cancelling",
+                ):
+                    self.science.stop(scientific["id"])
                 job = self.jobs.snapshot()
                 if job and job["state"] == "prepared":
                     self.jobs.stop(job["id"])

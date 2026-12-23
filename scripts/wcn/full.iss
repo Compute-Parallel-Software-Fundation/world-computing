@@ -1,8 +1,8 @@
 [Setup]
 AppId=WorldComputingNetwork.Full
 AppName=World Computing Network Full
-AppVersion=2.8.0
-VersionInfoVersion=2.8.0.0
+AppVersion=2.9.0-preview.1
+VersionInfoVersion=2.9.0.1
 DefaultDirName={localappdata}\Programs\World Computing Network Full
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -11,7 +11,7 @@ AppMutex=Local\WorldComputingNetwork.Public
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 OutputDir=..\..\dist\wcn
-OutputBaseFilename=WCN-Full-2.8.0-x64
+OutputBaseFilename=WCN-Full-2.9.0-preview.1-x64
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes
@@ -22,13 +22,17 @@ DisableWelcomePage=no
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-WelcomeLabel2=Full 2.8.0 stable : pièces jointes PDF texte, DOCX, JSON, CSV, TXT et Markdown dans le chat local, jusqu’à 25 Mio par fichier. Classification CSV expérimentale, progression, annulation et export conservés. Aucun modèle fourni. La 2.7.0 reste LTS.%n%nFermez WCN et le portail avant l’installation. Les deux éditions Windows partagent la même identité de poste et ne fonctionnent pas simultanément.
+WelcomeLabel2=Full 2.9.0-preview.1 expérimentale : notebook Monte-Carlo sur un worker CPU local, progression, annulation et export CSV/JSON. NumPy et Jupyter à installer dans un environnement notebook séparé ; aucun modèle requis pour la simulation. Chat et documents conservés. La 2.8.0 reste stable, la 2.7.0 reste LTS.%n%nCette installation remplace le Full existant. Préférez le portable pour tester sans remplacer la stable. Fermez WCN et le portail avant l’installation. Les deux éditions Windows partagent la même identité de poste et ne fonctionnent pas simultanément.
 
 [Files]
 Source: "{#Runtime}\WCN.exe"; DestDir: "{app}"
 Source: "{#Runtime}\portal.*"; DestDir: "{app}"
 Source: "{#Runtime}\jobs.py"; DestDir: "{app}"
 Source: "{#Runtime}\attachments.py"; DestDir: "{app}"
+Source: "{#Runtime}\science.py"; DestDir: "{app}"
+Source: "{#Runtime}\wcn_notebook.py"; DestDir: "{app}"
+Source: "{#Runtime}\notebook_portal.py"; DestDir: "{app}"
+Source: "{#Runtime}\notebooks\*"; DestDir: "{app}\notebooks"; Flags: recursesubdirs createallsubdirs
 Source: "{#Runtime}\pypdf\*"; DestDir: "{app}\pypdf"; Flags: recursesubdirs createallsubdirs
 Source: "{#Runtime}\LICENSE-pypdf"; DestDir: "{app}"
 Source: "{#Runtime}\gguf_catalog.py"; DestDir: "{app}"
@@ -48,6 +52,8 @@ Name: "{userprograms}\World Computing Network Full"; Filename: "{app}\python\pyt
 Name: "{userprograms}\WCN - Client de partage"; Filename: "{app}\python\pythonw.exe"; Parameters: "-I launch_client.py"; WorkingDir: "{app}"; IconFilename: "{app}\wcn.ico"
 Name: "{userprograms}\WCN - IA locale"; Filename: "{app}\python\python.exe"; Parameters: "-I ""{app}\local_ai.py"""; WorkingDir: "{app}"
 Name: "{userprograms}\WCN - Guide Full"; Filename: "{app}\Full.txt"
+Name: "{userprograms}\WCN - Agent scientifique expérimental"; Filename: "{app}\python\python.exe"; Parameters: "-I notebook_portal.py"; WorkingDir: "{app}"; IconFilename: "{app}\wcn.ico"
+Name: "{userprograms}\WCN - Notebook scientifique (guide)"; Filename: "{app}\notebooks\LISEZMOI.txt"
 
 [Code]
 const

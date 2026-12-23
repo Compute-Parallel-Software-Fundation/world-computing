@@ -179,7 +179,55 @@ l'absence d'erreurs du modèle : vérifier les réponses et leurs références.
 Ces imports ne changent pas les limites du **classificateur CSV** (256 Kio,
 200 entrées), ni son export et son historique SQLite.
 
-#### Packages 2.8.0 stable, 2.7.0 LTS et archives 2.6.1 / 2.5.0
+#### Notebook scientifique — 2.9.0-preview.1 expérimentale, un PC uniquement
+
+Le notebook [Monte-Carlo WCN](notebooks/wcn_monte_carlo.ipynb) estime π sur un
+worker CPU local, compare les comptages à une référence NumPy indépendante,
+affiche progression et convergence, et exporte CSV/JSON. **Inclus dans les packages
+2.9.0-preview.1**, avec le SDK, l'agent et le [guide notebook](notebooks/LISEZMOI.txt).
+La 2.8.0 stable et la 2.7.0 LTS restent inchangées ; pas encore de distribution
+sur trois PC ni d'exécution de code Python fourni par un notebook sur les agents.
+
+Avec un package, lancer `Notebook.cmd` (portable Windows), le raccourci
+**WCN - Agent scientifique expérimental** (Full) ou `./notebook-agent` (Linux).
+Le kernel notebook nécessite un Python standard 3.11+ et NumPy/Jupyter dans un
+environnement séparé : ils ne sont pas inclus dans le Python embarqué. Conserver
+la structure du package pour découvrir le SDK. L'agent et le kernel doivent
+tourner sur le même PC. Préférer le portable pour ne pas remplacer le Full stable.
+
+Avec les sources, depuis la racine du dépôt, sans conteneur :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r scripts\wcn\requirements.txt -r notebooks\requirements.txt
+.\.venv\Scripts\python.exe scripts\wcn\notebook_portal.py
+```
+
+Laisser ce terminal ouvert, ouvrir le notebook dans VS Code et choisir `.venv`
+comme kernel. L'API expérimentale écoute seulement sur `127.0.0.1`, sans interface
+web ni modèle Qwen. Son profil séparé est `%LOCALAPPDATA%\WorldComputingNetwork\notebook`
+(Linux : `~/.local/share/wcn/notebook`). `WCNClient` découvre sa session locale ;
+ne jamais partager `portal.url`, sa clé, ou enregistrer cette clé dans le notebook.
+Le portail 2.8.0 et ses modèles ne sont ni arrêtés, ni modifiés.
+
+`prepare` ne calcule rien ; `start(id, consent=True)` autorise explicitement
+un worker CPU. Kernel fixe `monte_carlo_pi_v1`, 1 000 à 10 millions de points,
+lots de 10 000 et budget de 60 secondes contrôlé entre les lots. La graine de
+chaque lot dépend de la graine utilisateur, de son index et de la version du kernel.
+L'agrégation additionne les hits et les points avant d'estimer π : ne pas moyenner
+les estimations des lots de tailles différentes. L'intervalle de Wilson à 95 %
+est une approximation statistique, pas une garantie de contenir π.
+
+Interrompre la cellule de suivi demande l'annulation ; le lot en cours peut finir.
+Les résultats partiels ne sont acceptés qu'avec `allow_partial=True`. Les paramètres,
+comptages, versions du kernel et de Python, partition et résultats persistent dans `science.sqlite3` du profil
+notebook ; pas de reprise automatique après interruption. Un seul agent par profil
+est permis. Ctrl+C arrête l'agent ; pour effacer l'historique, arrêter l'agent puis
+supprimer uniquement sa base `science.sqlite3`. Les exports du notebook sont écrits
+dans le dossier choisi par la cellule d'export, sans clé de session.
+
+Tests ciblés : `.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn -p test_science.py`.
+
+#### Packages 2.9.0-preview.1 expérimentale, 2.8.0 stable et 2.7.0 LTS
 
 **La version stable courante est la 2.8.0 ; la 2.7.0 reste LTS.** Windows Full,
 Windows portable et Linux sont mis en avant sur le portail ; Windows Full
@@ -188,7 +236,7 @@ Les packages 2.6.1 et 2.5.0, anciennes LTS, restent figés et accessibles dans l
 y compris les paquets Full et Linux initialement en préversion.
 Les packages publiés ne sont ni reconstruits, ni renommés, ni remplacés
 pour ce changement de statut. Les scripts de build produisent les fichiers
-`2.8.0` et refusent d'écraser les artefacts existants.
+`2.9.0-preview.1` et refusent d'écraser les artefacts existants.
 Depuis la racine, pour générer les packages sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
@@ -211,7 +259,7 @@ Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wc
 
 Le [ZIP portable](scripts/wcn/Portable.txt) offre les mêmes moteurs sans
 installation Windows. L'archive Linux 2.5.0 requiert Python 3.10+ avec SSL.
-Le [package Linux 2.8.0](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
+Le [package Linux 2.9.0-preview.1](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
 CUDA et Vulkan pour le portail local (`./portail`) ; le partage reste CPU.
 Elle utilise la clé **publiable** du portail et le protocole du client installé
 (`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
@@ -219,7 +267,8 @@ distingue un client installé d'un navigateur, pas son système d'exploitation.
 Pas de modification SQL. Validation native Linux x64 encore nécessaire.
 
 Le portail conserve la 2.7.0 LTS et les paquets 2.6.1 et 2.5.0 en archive
-et propose la [release 2.8.0 stable](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.8.0).
+et propose la [release 2.8.0 stable](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.8.0)
+ainsi que la [2.9.0-preview.1 expérimentale](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.9.0-preview.1).
 L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
 ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
 vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser

@@ -1,5 +1,13 @@
-World Computing Network Full 2.8.0 stable - Windows x64
-La 2.7.0 reste LTS. Ses packages et les anciennes versions sont conserves.
+World Computing Network Full 2.9.0-preview.1 experimentale - Windows x64
+La 2.8.0 reste stable, la 2.7.0 reste LTS. Packages precedents conserves.
+Ce Full remplace l'installation Full existante. Preferer le portable pour
+tester sans remplacer la stable ; ne pas lancer deux clients de partage.
+
+Notebook scientifique : Menu Demarrer > WCN - Agent scientifique experimental.
+Lire notebooks\LISEZMOI.txt puis ouvrir notebooks\wcn_monte_carlo.ipynb.
+Un worker CPU local, sans Qwen : Monte-Carlo, progression, annulation et
+exports CSV/JSON. Jupyter et NumPy dans un environnement notebook separe,
+non fournis dans le runtime natif. Pas encore de calcul distribue entre PC.
 
 Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
 WCN garde le tableau de bord simple. Le portail Full est independant.
