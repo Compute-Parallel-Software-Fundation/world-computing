@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-labelledby="title">
+  <title id="title">Compute Parallel Software Foundation</title>
+  <defs>
+    <linearGradient id="edge" x2="1" y2="1">
+      <stop stop-color="#85f3ff"/>
+      <stop offset="1" stop-color="#438aff"/>
+    </linearGradient>
+    <linearGradient id="core" x2="0" y2="1">
+      <stop stop-color="#ffc2e5"/>
+      <stop offset="1" stop-color="#ff519d"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="10">
+    <path stroke="#2867ef" d="m10 66 38 21 38-21"/>
+    <path stroke="#439eff" d="m10 48 38 21 38-21"/>
+    <path stroke="url(#edge)" d="M86 30 48 9 10 30l38 21 15-8"/>
+  </g>
+  <path fill="url(#core)" d="m48 21 16 9-16 9-16-9z"/>
+  <circle cx="85" cy="30" r="7" fill="#ff86c2"/>
+</svg>
