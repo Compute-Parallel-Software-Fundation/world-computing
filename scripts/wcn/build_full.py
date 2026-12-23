@@ -16,8 +16,8 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.6.1-x64.exe"
-PORTABLE = OUT / "WCN-Portable-2.6.1-x64.zip"
+FULL = OUT / "WCN-Full-2.7.0-preview.1-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.7.0-preview.1-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
 
 
@@ -144,6 +144,7 @@ def stage(folder: Path) -> None:
 def stage_portal(folder: Path) -> None:
     for name in (
         "portal.py",
+        "jobs.py",
         "portal.html",
         "portal.js",
         "portal.css",

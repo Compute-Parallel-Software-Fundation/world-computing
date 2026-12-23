@@ -62,6 +62,7 @@
           <li><b>2.5</b><span class="evolution-copy">GPU · administration · ancienne LTS</span></li>
           <li><b>2.6.0</b><span class="evolution-copy">Full, Linux et portail local</span></li>
           <li class="current lts"><b>2.6.1</b><span class="evolution-copy">LTS · chat, icône et lien local unifiés</span></li>
+          <li><b>2.7.0 preview</b><span class="evolution-copy">Expérimental · classification CSV depuis le chat</span></li>
         </ol>
       </section>
       <details class="local-previews" open>
@@ -88,6 +89,31 @@
             <p>Python embarqué et moteurs CUDA/Vulkan. Partage WCN au premier plan sur CPU. Test Linux natif non réalisé.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Linux-2.6.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
             <details><summary>SHA-256</summary><code>5B450209B941F43EC987A3E0E9FAB2E4B6CE7B1A8853EDFCB756C59A34DE5399</code></details>
+          </article>
+        </div>
+      </details>
+      <details class="local-previews">
+        <summary>2.7.0-preview.1 · expérimental · Classifier un CSV sur ce PC</summary>
+        <p>La 2.6.1 reste la référence LTS. Cette préversion ajoute <code>/classifier</code> au chat local : import CSV UTF-8, catégories, confirmation avant calcul, progression, annulation et export CSV/JSONL. Aucun modèle fourni, aucun envoi de ces textes au réseau WCN.</p>
+        <p>Limites : 256 Kio, 200 entrées, 2 000 caractères par texte. Textes et résultats conservés dans la base locale. Annulation après l’entrée en cours ; aucune reprise automatique après interruption. Vérifiez la qualité sur un jeu annoté. L’installateur Full remplace une installation Full existante ; quittez WCN et le portail avant installation. Windows non signé ; Linux natif non testé.</p>
+        <div>
+          <article>
+            <small>Windows Full · preview</small>
+            <h3>Classification depuis le chat</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Full-2.7.0-preview.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
+            <details><summary>SHA-256</summary><code>6E230B58C5BD3C3DE194A50D22E64C702BDA055BFD367CA8B5AD76F2FEBD5A70</code></details>
+          </article>
+          <article>
+            <small>Windows portable · preview</small>
+            <h3>Sans installation</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Portable-2.7.0-preview.1-x64.zip">Télécharger (.zip · 702 Mo)</a>
+            <details><summary>SHA-256</summary><code>42A4C9362808EA229858C9B327F766B9C8181A93EC78141DA8F65DCC9142AA4A</code></details>
+          </article>
+          <article>
+            <small>Linux · Ubuntu x64 · preview</small>
+            <h3>Portail expérimental</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Linux-2.7.0-preview.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
+            <details><summary>SHA-256</summary><code>8AC225A85542A4E106D1DE6DEE32BE4DE825432FEA58E6457EE3128FE912E061</code></details>
           </article>
         </div>
       </details>

@@ -96,6 +96,53 @@ Les compteurs de l’observatoire conservent le seuil de trois propriétaires.
 Le globe est actualisé chaque minute ; sa rotation respecte la réduction
 des animations. Le test SQL dédié est [globe.sql](supabase/tests/globe.sql).
 
+#### 2.7.0-preview.1 : classifier un CSV depuis le chat
+
+Cette préversion expérimentale est distincte de la **2.6.1 LTS**, qui reste
+la référence. La classification n'est pas incluse dans les packages LTS.
+Elle ne modifie ni le réseau communautaire ni ses lots CPU/GPU.
+Les packages preview utilisent un nouveau nom ; les artefacts LTS restent figés.
+[Téléchargements 2.7.0-preview.1](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.7.0-preview.1) :
+Windows Full, Windows portable et Linux Ubuntu x64 (validation native en attente).
+L'installateur Full remplace l'installation Full locale si elle existe,
+sans supprimer les modèles ni l'identité du poste. Pour revenir à la LTS,
+quitter WCN et le portail puis réinstaller son installateur 2.6.1.
+
+Dans le portail expérimental, charger un modèle Qwen3 puis ouvrir **Chat IA →
+Classifier un CSV**, ou saisir `/classifier`. Importer un CSV UTF-8, choisir
+son séparateur et sa colonne de texte, puis saisir 2 à 8 catégories (une par
+ligne). **Préparer** valide le fichier sans lancer d'inférence ; **Confirmer et
+lancer sur ce PC** démarre le traitement local.
+
+Limites : 256 Kio, 200 entrées et 2 000 caractères par texte. Séparateurs :
+virgule, point-virgule ou tabulation ; première ligne avec noms de colonnes
+distincts. Les textes vides, lignes mal formées et dépassements sont refusés,
+sans troncature silencieuse. Le contexte est vérifié avant chaque génération.
+
+Une seule tâche utilise le moteur à la fois ; le chat est indisponible pendant
+le traitement. Chaque texte est traité indépendamment avec une consigne fixe,
+sans historique de conversation. La sortie JSON impose une catégorie de la
+liste et une justification. « Réussi » signifie format valide, pas exactitude
+prouvée : comparer les classifications à un jeu annoté manuellement.
+
+**Annuler** laisse finir l'entrée en cours (ou attendre le délai moteur) puis
+empêche les suivantes ; cela ne décharge pas le modèle. Les exports CSV et
+JSONL contiennent une ligne par entrée, son index à partir de 1, le texte
+analysé, le résultat ou l'erreur et l'identité du modèle. Les entrées non
+traitées portent `not_processed`. Les autres colonnes du CSV original ne sont
+pas exportées. Le CSV neutralise les formules de tableur ; JSONL conserve le
+texte original.
+
+La base locale `jobs.sqlite3`, à côté du dossier `models`, conserve textes,
+catégories et résultats après fermeture. L'interface montre la dernière tâche.
+Aucun envoi de ces données au réseau WCN, aucune reprise automatique après
+interruption. Pour effacer cet historique, quitter le portail puis supprimer
+uniquement cette base locale. Utiliser des données publiques ou synthétiques
+pour les premières recettes.
+
+Validation : `.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn -p test_portal.py`.
+Les tests utilisent une base temporaire et ne chargent pas de modèle.
+
 #### Packages 2.6.1 LTS et archives 2.5.0
 
 **La version de référence est désormais la 2.6.1 LTS.** Windows Full,

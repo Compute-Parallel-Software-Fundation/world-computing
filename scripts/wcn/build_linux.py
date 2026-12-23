@@ -10,7 +10,7 @@ from build_full import RELEASE, digest, download, stage_portal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "WCN-Linux-2.6.1-x64"
+NAME = "WCN-Linux-2.7.0-preview.1-x64"
 RUNTIMES = (
     (
         "python",
@@ -86,6 +86,7 @@ def main() -> None:
         stage_portal(folder)
         names = (
             "portal.py",
+            "jobs.py",
             "portal.html",
             "portal.js",
             "portal.css",

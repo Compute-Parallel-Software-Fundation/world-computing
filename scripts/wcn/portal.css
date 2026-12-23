@@ -40,6 +40,38 @@ input {
 	font: inherit;
 	padding: 7px 11px;
 }
+textarea {
+	width: 100%;
+	font: inherit;
+	color: inherit;
+	background: #101f34;
+	border: 1px solid #355476;
+	border-radius: 8px;
+	padding: 7px 11px;
+	resize: vertical;
+}
+#classification label {
+	display: grid;
+	gap: 4px;
+	flex: 1;
+	min-width: 140px;
+}
+#classification form,
+#job-card {
+	display: grid;
+	gap: 8px;
+}
+#classification {
+	max-height: 45vh;
+	overflow: auto;
+	flex-shrink: 0;
+}
+#classification [hidden] {
+	display: none;
+}
+#job-progress {
+	width: 100%;
+}
 button,
 select {
 	cursor: pointer;

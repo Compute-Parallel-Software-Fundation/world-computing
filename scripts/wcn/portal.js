@@ -8,6 +8,11 @@ let samples = [],
 	loaded = false,
 	busy = false,
 	closed = false;
+let job = null,
+	jobBusy = false,
+	importedCsv = null;
+const jobActive = () => job && ["running", "cancelling"].includes(job.state);
+const jobPending = () => job && ["prepared", "running", "cancelling"].includes(job.state);
 async function api(route, data = {}) {
 	const res = await fetch(`/${route}`, {
 		method: "POST",
@@ -118,7 +123,7 @@ function render() {
 function controls() {
 	const model = models.find((m) => m.name === $("model").value);
 	for (const id of ["backend", "model", "local"])
-		$(id).disabled = busy || loaded;
+		$(id).disabled = busy || loaded || jobPending();
 	$("download").disabled =
 		busy ||
 		loaded ||
@@ -127,15 +132,24 @@ function controls() {
 		!!$("local").value.trim();
 	$("load").disabled =
 		busy || loaded || !model || (!model.present && !$("local").value.trim());
-	$("send").disabled = busy || !loaded;
-	$("stop").disabled = !busy && !loaded;
+	$("send").disabled = busy || !loaded || jobActive();
+	$("stop").disabled = jobActive() || (!busy && !loaded);
 	$("clear").disabled = busy;
-	$("quit").disabled = busy;
+	$("quit").disabled = busy || jobActive();
+	for (const id of ["csv-file", "csv-delimiter", "csv-categories", "csv-column", "inspect-csv", "prepare-job"])
+		$(id).disabled = busy || jobBusy || jobPending();
+	$("start-job").disabled = jobBusy || busy || !loaded || job?.state !== "prepared";
+	$("cancel-job").disabled = jobBusy || !jobPending() || job?.state === "cancelling";
+	for (const id of ["export-csv", "export-jsonl"])
+		$(id).disabled = jobBusy || !job || jobPending();
 }
 async function poll() {
 	try {
 		const row = await api("status");
 		if (closed) return;
+		loaded = row.loaded;
+		job = row.job;
+		renderJob();
 		row.time = Date.now();
 		samples = samples.filter((s) => s.time > row.time - 3600000);
 		samples.push(row);
@@ -149,7 +163,7 @@ async function poll() {
 		);
 		$("gpu").hidden = row.cards.length < 2;
 		if (JSON.stringify(models) !== JSON.stringify(row.models)) {
-			const selected = $("model").value;
+			const selected = row.loaded_model || $("model").value;
 			models = row.models;
 			$("model").replaceChildren(
 				...models.map(
@@ -163,6 +177,7 @@ async function poll() {
 				),
 			);
 		}
+		if (row.loaded_model) $("model").value = row.loaded_model;
 		controls();
 		render();
 	} catch (e) {
@@ -190,6 +205,11 @@ async function run(route) {
 	)
 		return;
 	const input = $("question").value.trim();
+	if (route === "chat" && input === "/classifier") {
+		$("classification").hidden = false;
+		$("question").value = "";
+		return;
+	}
 	if (route === "chat" && !input) return;
 	busy = true;
 	controls();
@@ -237,10 +257,102 @@ for (const id of ["chat", "monitor"])
 	};
 for (const action of ["load", "download"])
 	$(action).onclick = () => run(action);
-document.querySelector("form").onsubmit = (e) => {
+$("chat-form").onsubmit = (e) => {
 	e.preventDefault();
-	if (loaded) run("chat");
+	if (loaded || $("question").value.trim() === "/classifier") run("chat");
 };
+function renderJob() {
+	$("job-card").hidden = !job;
+	if (!job) return;
+	const states = {
+		prepared: "Préparé · confirmez pour lancer",
+		running: "Classification en cours",
+		cancelling: "Annulation demandée · attend la fin de l’entrée en cours ou le délai du moteur",
+		completed: "Classification terminée",
+		completed_with_errors: "Terminé avec des erreurs · consultez l’export",
+		failed: "Traitement en échec",
+		cancelled: "Traitement annulé",
+		interrupted: "Traitement interrompu · aucune reprise automatique",
+	};
+	$("job-state").textContent = `${states[job.state] || job.state} · ${job.processed}/${job.total} · ${job.succeeded} réussis · ${job.failed} échecs · ${job.categories.join(" / ")}${job.model ? ` · ${job.model}` : ""}`;
+	$("job-progress").max = job.total;
+	$("job-progress").value = job.processed;
+	$("job-error").textContent = job.error;
+	$("start-job").hidden = job.state !== "prepared";
+	$("cancel-job").hidden = !jobPending();
+}
+async function jobAction(route, data) {
+	if (jobBusy) return;
+	jobBusy = true;
+	$("job-notice").textContent = "";
+	controls();
+	try {
+		const result = await api(route, data);
+		if (route === "jobs/export") {
+			const mime = data.format === "csv" ? "text/csv;charset=utf-8" : "application/x-ndjson";
+			const url = URL.createObjectURL(new Blob([data.format === "csv" ? "\ufeff" : "", result.content], { type: mime }));
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = result.filename;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+			$("job-notice").textContent = "Export demandé au navigateur. Le CSV neutralise les formules de tableur ; JSONL conserve les textes originaux.";
+		} else {
+			job = result;
+			renderJob();
+		}
+	} catch (e) {
+		$("job-notice").textContent = e.message;
+	} finally {
+		jobBusy = false;
+		controls();
+	}
+}
+$("classify").onclick = () => { $("classification").hidden = false; };
+$("close-job").onclick = () => { $("classification").hidden = true; };
+function invalidateCsv() {
+	importedCsv = null;
+	$("csv-column").replaceChildren(new Option("Importez le CSV", ""));
+}
+$("csv-file").onchange = $("csv-delimiter").onchange = invalidateCsv;
+$("inspect-csv").onclick = async () => {
+	if (jobBusy || jobPending()) return;
+	jobBusy = true;
+	controls();
+	$("job-notice").textContent = "";
+	try {
+		const file = $("csv-file").files[0];
+		if (!file || file.size > 256 * 1024) throw new Error("Choisissez un CSV UTF-8 de 256 Kio maximum.");
+		const content = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+		const delimiter = $("csv-delimiter").value;
+		const result = await api("jobs/inspect", { csv: content, delimiter });
+		importedCsv = { content, delimiter };
+		$("csv-column").replaceChildren(...result.columns.map((c) => new Option(c, c)));
+		$("job-notice").textContent = `${result.total} entrées détectées. Choisissez la colonne et les catégories.`;
+	} catch (e) {
+		invalidateCsv();
+		$("job-notice").textContent = e.message;
+	} finally {
+		jobBusy = false;
+		controls();
+	}
+};
+$("job-form").onsubmit = (event) => {
+	event.preventDefault();
+	if (!importedCsv) {
+		$("job-notice").textContent = "Lisez les colonnes du CSV avant de préparer.";
+		return;
+	}
+	void jobAction("jobs/prepare", {
+		csv: importedCsv.content, delimiter: importedCsv.delimiter,
+		column: $("csv-column").value,
+		categories: $("csv-categories").value.split(/\r?\n/).map((c) => c.trim()).filter(Boolean),
+	});
+};
+$("start-job").onclick = () => job && jobAction("jobs/start", { id: job.id });
+$("cancel-job").onclick = () => job && jobAction("jobs/cancel", { id: job.id });
+for (const format of ["csv", "jsonl"])
+	$(`export-${format}`).onclick = () => job && jobAction("jobs/export", { id: job.id, format });
 $("stop").onclick = async () => {
 	try {
 		await api("stop");

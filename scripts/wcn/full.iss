@@ -1,8 +1,8 @@
 [Setup]
 AppId=WorldComputingNetwork.Full
 AppName=World Computing Network Full
-AppVersion=2.6.1
-VersionInfoVersion=2.6.1.0
+AppVersion=2.7.0-preview.1
+VersionInfoVersion=2.7.0.1
 DefaultDirName={localappdata}\Programs\World Computing Network Full
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
@@ -11,7 +11,7 @@ AppMutex=Local\WorldComputingNetwork.Public
 DisableProgramGroupPage=yes
 DisableDirPage=yes
 OutputDir=..\..\dist\wcn
-OutputBaseFilename=WCN-Full-2.6.1-x64
+OutputBaseFilename=WCN-Full-2.7.0-preview.1-x64
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=yes
@@ -22,11 +22,12 @@ DisableWelcomePage=no
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-WelcomeLabel2=Full 2.6.1 : portail local, chat IA, icône de notification WCN et client de partage. Aucun modèle fourni.%n%nFermez WCN et le portail avant l’installation. Les deux éditions Windows partagent la même identité de poste et ne fonctionnent pas simultanément.
+WelcomeLabel2=Full 2.7.0-preview.1 : classification CSV expérimentale depuis le chat local, progression, annulation et export. Aucun modèle fourni. La 2.6.1 reste la LTS.%n%nFermez WCN et le portail avant l’installation. Les deux éditions Windows partagent la même identité de poste et ne fonctionnent pas simultanément.
 
 [Files]
 Source: "{#Runtime}\WCN.exe"; DestDir: "{app}"
 Source: "{#Runtime}\portal.*"; DestDir: "{app}"
+Source: "{#Runtime}\jobs.py"; DestDir: "{app}"
 Source: "{#Runtime}\gguf_catalog.py"; DestDir: "{app}"
 Source: "{#Runtime}\cpsf.svg"; DestDir: "{app}"
 Source: "{#Runtime}\wcn.ico"; DestDir: "{app}"

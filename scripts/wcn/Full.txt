@@ -1,4 +1,5 @@
-World Computing Network Full 2.6.1 - Windows x64
+World Computing Network Full 2.7.0-preview.1 - Windows x64
+Version experimentale. La 2.6.1 reste la reference LTS publiee.
 
 Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
 WCN 2.5.0 garde le tableau de bord simple. Le portail Full est independant.
@@ -30,3 +31,20 @@ L'outil utilise Python embarque et llama.cpp, sans serveur, ni envoi au reseau
 WCN. L'inference locale est independante des lots GPU communautaires.
 La limite thermique de ces lots ne s'applique pas a l'outil IA local.
 Ctrl+C interrompt l'inference.
+
+Classification CSV experimentale : dans Chat IA, saisir /classifier ou
+cliquer Classifier un CSV. Charger un modele, importer un CSV UTF-8 (virgule,
+point-virgule ou tabulation), choisir la colonne et 2 a 8 categories.
+Preparer ne calcule rien. Confirmer et lancer sur ce PC lance le traitement.
+Limites : 256 Kio, 200 entrees, 2000 caracteres par texte. Un seul traitement
+a la fois, sans envoi au reseau WCN. Le chat attend la fin du traitement.
+Annuler laisse finir l'entree en cours ou attendre le delai moteur, puis
+empeche les suivantes sans decharger le modele. Export CSV ou JSONL :
+index, texte analyse, categorie, justification, erreur et modele. Les autres
+colonnes du CSV original ne sont pas exportees. Les entrees restantes sont
+not_processed. Le CSV neutralise les formules, JSONL conserve le texte.
+Textes et resultats persistent dans %LOCALAPPDATA%\WorldComputingNetwork\jobs.sqlite3.
+Aucune reprise automatique apres interruption. Pour effacer cet historique,
+quitter le portail puis supprimer uniquement jobs.sqlite3.
+Utiliser des donnees publiques ou synthetiques et verifier avec un jeu annote :
+une reponse au format valide ne garantit pas une classification exacte.

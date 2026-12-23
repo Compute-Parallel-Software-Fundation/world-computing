@@ -1,4 +1,5 @@
-WCN Windows x64 2.6.1 - version portable, sans installation
+WCN Windows x64 2.7.0-preview.1 - portable experimental, sans installation
+La 2.6.1 reste la reference LTS publiee.
 
 Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
 le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis
@@ -7,7 +8,18 @@ Le chat reste local. Quitter arrete le portail, fermer l'onglet ne suffit pas.
 Les watts sont ceux du GPU NVIDIA, pas du PC. Aucun modele inclus.
 Les modeles telecharges restent dans %LOCALAPPDATA%\WorldComputingNetwork\models.
 
-WCN.exe est le client de partage 2.5.0 inchange. Il conserve son identite
+WCN.exe est le client de partage 2.7.0-preview.1. Il conserve son identite
 dans le profil Windows, pas dans le ZIP. Ne lancez pas une autre edition
 en parallele. Quittez depuis l'icone de notification avant de supprimer
 ce dossier et desactivez au prealable le demarrage automatique si active.
+
+Dans Chat IA, /classifier ouvre l'import CSV UTF-8 (256 Kio, 200 entrees,
+2000 caracteres par texte). Choisir la colonne et 2 a 8 categories, Preparer,
+puis confirmer le traitement local. Annuler attend la fin de l'entree en cours
+sans decharger le modele. Export CSV ou JSONL : index et texte analyse,
+resultat ou erreur, modele ; les autres colonnes originales sont omises.
+Textes et resultats restent dans %LOCALAPPDATA%\WorldComputingNetwork\jobs.sqlite3,
+meme apres suppression du ZIP. Aucune reprise automatique apres interruption.
+Quitter le portail avant de supprimer uniquement cette base pour effacer
+l'historique. Utiliser des textes publics ou synthetiques et verifier les
+classifications manuellement : un JSON valide ne garantit pas l'exactitude.
