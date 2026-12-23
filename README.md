@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.6.1 LTS — édition publique
+### World Computing Network 2.7.0 LTS — édition publique
 
 #### Aperçu local — navigation et administration
 
@@ -96,19 +96,20 @@ Les compteurs de l’observatoire conservent le seuil de trois propriétaires.
 Le globe est actualisé chaque minute ; sa rotation respecte la réduction
 des animations. Le test SQL dédié est [globe.sql](supabase/tests/globe.sql).
 
-#### 2.7.0-preview.1 : classifier un CSV depuis le chat
+#### 2.7.0 LTS : classifier un CSV depuis le chat
 
-Cette préversion expérimentale est distincte de la **2.6.1 LTS**, qui reste
-la référence. La classification n'est pas incluse dans les packages LTS.
-Elle ne modifie ni le réseau communautaire ni ses lots CPU/GPU.
-Les packages preview utilisent un nouveau nom ; les artefacts LTS restent figés.
-[Téléchargements 2.7.0-preview.1](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.7.0-preview.1) :
+**La 2.7.0 devient la référence LTS.** Le client existant est promu sans
+reconstruction : le tag `wcn-2.7.0-preview.1`, les noms des packages,
+leurs versions internes et leurs empreintes sont conservés. Le label LTS
+ne vaut pas certification de la qualité des classifications IA.
+La classification ne modifie ni le réseau communautaire ni ses lots CPU/GPU.
+[Téléchargements 2.7.0 LTS](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.7.0-preview.1) :
 Windows Full, Windows portable et Linux Ubuntu x64 (validation native en attente).
 L'installateur Full remplace l'installation Full locale si elle existe,
-sans supprimer les modèles ni l'identité du poste. Pour revenir à la LTS,
-quitter WCN et le portail puis réinstaller son installateur 2.6.1.
+sans supprimer les modèles ni l'identité du poste. Pour revenir à la version
+précédente, quitter WCN et le portail puis réinstaller l'installateur 2.6.1 conservé.
 
-Dans le portail expérimental, charger un modèle Qwen3 puis ouvrir **Chat IA →
+Dans le portail local, charger un modèle Qwen3 puis ouvrir **Chat IA →
 Classifier un CSV**, ou saisir `/classifier`. Importer un CSV UTF-8, choisir
 son séparateur et sa colonne de texte, puis saisir 2 à 8 catégories (une par
 ligne). **Préparer** valide le fichier sans lancer d'inférence ; **Confirmer et
@@ -143,14 +144,16 @@ pour les premières recettes.
 Validation : `.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn -p test_portal.py`.
 Les tests utilisent une base temporaire et ne chargent pas de modèle.
 
-#### Packages 2.6.1 LTS et archives 2.5.0
+#### Packages 2.7.0 LTS et archives 2.6.1 / 2.5.0
 
-**La version de référence est désormais la 2.6.1 LTS.** Windows Full,
+**La version de référence est désormais la 2.7.0 LTS.** Windows Full,
 Windows portable et Linux sont mis en avant sur le portail ; Windows Full
 est le téléchargement recommandé. La validation native Linux reste en attente.
-Les packages 2.5.0, ancienne LTS, restent figés et accessibles dans les archives,
+Les packages 2.6.1 et 2.5.0, anciennes LTS, restent figés et accessibles dans les archives,
 y compris les paquets Full et Linux initialement en préversion.
-Les packages 2.6.1 publiés ne sont ni reconstruits ni remplacés pour ce changement de statut.
+Les packages publiés ne sont ni reconstruits, ni renommés, ni remplacés
+pour ce changement de statut. Les scripts de build conservent les noms
+techniques `2.7.0-preview.1` et refusent d'écraser les artefacts existants.
 Depuis la racine, pour générer les packages sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
@@ -173,15 +176,15 @@ Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wc
 
 Le [ZIP portable](scripts/wcn/Portable.txt) offre les mêmes moteurs sans
 installation Windows. L'archive Linux 2.5.0 requiert Python 3.10+ avec SSL.
-Le [package Linux 2.6.1 LTS](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
+Le [package Linux 2.7.0 LTS](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
 CUDA et Vulkan pour le portail local (`./portail`) ; le partage reste CPU.
 Elle utilise la clé **publiable** du portail et le protocole du client installé
 (`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
 distingue un client installé d'un navigateur, pas son système d'exploitation.
 Pas de modification SQL. Validation native Linux x64 encore nécessaire.
 
-Le portail conserve les paquets 2.5.0 en archive et recommande la
-[release 2.6.1 LTS](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.6.1).
+Le portail conserve les paquets 2.6.1 et 2.5.0 en archive et recommande la
+[release 2.7.0 LTS](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.7.0-preview.1).
 L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
 ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
 vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser

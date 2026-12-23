@@ -1,5 +1,6 @@
 World Computing Network Full 2.7.0-preview.1 - Windows x64
-Version experimentale. La 2.6.1 reste la reference LTS publiee.
+Client promu 2.7.0 LTS sans reconstruction. Nom et version technique
+2.7.0-preview.1 conserves ; les packages 2.6.1 restent disponibles.
 
 Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
 WCN 2.5.0 garde le tableau de bord simple. Le portail Full est independant.

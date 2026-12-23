@@ -23,7 +23,7 @@
   <main>
     <section id="accueil" class="hero">
       <div>
-        <p class="tag"><i></i> Version 2.6.1 LTS</p>
+        <p class="tag"><i></i> Version 2.7.0 LTS</p>
         <h1>Le calcul, <br><em>en commun.</em></h1>
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
         <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
@@ -38,7 +38,7 @@
     </section>
     <section id="windows" class="install">
       <div class="download-intro">
-        <small>02 / Clients x64 · 2.6.1 LTS · version de référence</small>
+        <small>02 / Clients x64 · 2.7.0 LTS · version de référence</small>
         <h2>Votre PC, votre choix.</h2>
         <p>Sous Windows, installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code puis ouvrez World Computing Network depuis le menu Démarrer.</p>
         <p>Après accord, le client Windows envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
@@ -51,7 +51,7 @@
         <div>
           <small>Évolution du client</small>
           <h3 id="version-evolution-title">Du réseau aux outils locaux.</h3>
-          <p>La 2.6.1 est la nouvelle référence LTS. Les packages 2.5.0 restent disponibles en archive, sans modification.</p>
+          <p>La 2.7.0 devient la référence LTS. Le client existant est conservé sans reconstruction ; les versions 2.6.1 et 2.5.0 restent disponibles en archive.</p>
         </div>
         <ol>
           <li><b>2.0</b><span class="evolution-copy">Identité, sécurité RLS</span></li>
@@ -61,59 +61,59 @@
           <li><b>2.4</b><span class="evolution-copy">Calcul CPU communautaire</span></li>
           <li><b>2.5</b><span class="evolution-copy">GPU · administration · ancienne LTS</span></li>
           <li><b>2.6.0</b><span class="evolution-copy">Full, Linux et portail local</span></li>
-          <li class="current lts"><b>2.6.1</b><span class="evolution-copy">LTS · chat, icône et lien local unifiés</span></li>
-          <li><b>2.7.0 preview</b><span class="evolution-copy">Expérimental · classification CSV depuis le chat</span></li>
+          <li><b>2.6.1</b><span class="evolution-copy">Ancienne LTS · chat, icône et lien local unifiés</span></li>
+          <li class="current lts"><b>2.7.0</b><span class="evolution-copy">LTS · classification CSV depuis le chat</span></li>
         </ol>
       </section>
       <details class="local-previews" open>
-        <summary>2.6.1 LTS · version de référence · Monitoring et chat IA local</summary>
-        <p>Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle n’est fourni. Windows non signé. Linux x64 compilé pour Ubuntu ; validation native en attente.</p>
+        <summary>2.7.0 LTS · version de référence · Classifier un CSV sur ce PC</summary>
+        <p>Le client précédemment publié comme 2.7.0-preview.1 est promu LTS sans reconstruction. Les noms des fichiers, le tag de téléchargement et leurs empreintes restent inchangés. La classification utilise <code>/classifier</code> dans le chat local : import CSV UTF-8, catégories, confirmation avant calcul, progression, annulation et export CSV/JSONL. Aucun modèle fourni, aucun envoi de ces textes au réseau WCN.</p>
+        <p>Limites : 256 Kio, 200 entrées, 2 000 caractères par texte. Textes et résultats conservés dans la base locale. Annulation après l’entrée en cours ; aucune reprise automatique après interruption. Vérifiez la qualité sur un jeu annoté. L’installateur Full remplace une installation Full existante ; quittez WCN et le portail avant installation. Windows non signé ; Linux natif non testé.</p>
         <div>
           <article>
-            <small>Windows Full · installateur recommandé</small>
+            <small>Windows Full · LTS · installateur recommandé</small>
+            <h3>Classification depuis le chat</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Full-2.7.0-preview.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
+            <details><summary>SHA-256</summary><code>6E230B58C5BD3C3DE194A50D22E64C702BDA055BFD367CA8B5AD76F2FEBD5A70</code></details>
+          </article>
+          <article>
+            <small>Windows portable · LTS</small>
+            <h3>Sans installation</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Portable-2.7.0-preview.1-x64.zip">Télécharger (.zip · 702 Mo)</a>
+            <details><summary>SHA-256</summary><code>42A4C9362808EA229858C9B327F766B9C8181A93EC78141DA8F65DCC9142AA4A</code></details>
+          </article>
+          <article>
+            <small>Linux · Ubuntu x64 · LTS</small>
+            <h3>Portail local et partage CPU</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Linux-2.7.0-preview.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
+            <details><summary>SHA-256</summary><code>8AC225A85542A4E106D1DE6DEE32BE4DE825432FEA58E6457EE3128FE912E061</code></details>
+          </article>
+        </div>
+      </details>
+      <details class="local-previews">
+        <summary>Archives 2.6.1 · ancienne LTS · Monitoring et chat IA local</summary>
+        <p>Les trois packages 2.6.1 sont conservés sans modification. Python et moteurs CUDA/Vulkan inclus ; pilote graphique compatible requis. Aucun modèle fourni. Windows non signé ; validation Linux native en attente.</p>
+        <div>
+          <article>
+            <small>Windows Full · 2.6.1</small>
             <h3>Portail local et chat IA</h3>
             <p>Installateur par utilisateur avec client WCN 2.6.1. Le Qwen3 se télécharge à la demande et son empreinte est vérifiée.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Full-2.6.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
             <details><summary>SHA-256</summary><code>3F46ED917B4F37E19B28795AD5013CF5F1646D2AF8FF827D94942FDE93CBD798</code></details>
           </article>
           <article>
-            <small>Windows portable · ZIP</small>
+            <small>Windows portable · 2.6.1</small>
             <h3>Mêmes moteurs, sans installateur</h3>
             <p>Archive complète à extraire dans votre dossier utilisateur. Client de partage Windows 2.6.1 inclus.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Portable-2.6.1-x64.zip">Télécharger (.zip · 702 Mo)</a>
             <details><summary>SHA-256</summary><code>EB241B1626D21214D5EF8C200AA60068A63CA690DDB89BAB73AE40DCA6CD9F2E</code></details>
           </article>
           <article>
-            <small>Linux · Ubuntu x64</small>
+            <small>Linux · Ubuntu x64 · 2.6.1</small>
             <h3>Portail local et partage CPU</h3>
             <p>Python embarqué et moteurs CUDA/Vulkan. Partage WCN au premier plan sur CPU. Test Linux natif non réalisé.</p>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.6.1/WCN-Linux-2.6.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
             <details><summary>SHA-256</summary><code>5B450209B941F43EC987A3E0E9FAB2E4B6CE7B1A8853EDFCB756C59A34DE5399</code></details>
-          </article>
-        </div>
-      </details>
-      <details class="local-previews">
-        <summary>2.7.0-preview.1 · expérimental · Classifier un CSV sur ce PC</summary>
-        <p>La 2.6.1 reste la référence LTS. Cette préversion ajoute <code>/classifier</code> au chat local : import CSV UTF-8, catégories, confirmation avant calcul, progression, annulation et export CSV/JSONL. Aucun modèle fourni, aucun envoi de ces textes au réseau WCN.</p>
-        <p>Limites : 256 Kio, 200 entrées, 2 000 caractères par texte. Textes et résultats conservés dans la base locale. Annulation après l’entrée en cours ; aucune reprise automatique après interruption. Vérifiez la qualité sur un jeu annoté. L’installateur Full remplace une installation Full existante ; quittez WCN et le portail avant installation. Windows non signé ; Linux natif non testé.</p>
-        <div>
-          <article>
-            <small>Windows Full · preview</small>
-            <h3>Classification depuis le chat</h3>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Full-2.7.0-preview.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
-            <details><summary>SHA-256</summary><code>6E230B58C5BD3C3DE194A50D22E64C702BDA055BFD367CA8B5AD76F2FEBD5A70</code></details>
-          </article>
-          <article>
-            <small>Windows portable · preview</small>
-            <h3>Sans installation</h3>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Portable-2.7.0-preview.1-x64.zip">Télécharger (.zip · 702 Mo)</a>
-            <details><summary>SHA-256</summary><code>42A4C9362808EA229858C9B327F766B9C8181A93EC78141DA8F65DCC9142AA4A</code></details>
-          </article>
-          <article>
-            <small>Linux · Ubuntu x64 · preview</small>
-            <h3>Portail expérimental</h3>
-            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Linux-2.7.0-preview.1-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
-            <details><summary>SHA-256</summary><code>8AC225A85542A4E106D1DE6DEE32BE4DE825432FEA58E6457EE3128FE912E061</code></details>
           </article>
         </div>
       </details>
@@ -289,7 +289,7 @@
   </main>
   <footer id="site-footer" class="site-footer">
     <div class="footer-brand"><img src="./cpsf.svg" width="30" height="30" alt=""><span class="footer-wordmark"><b class="brand-name">World Computing Network</b><small class="footer-copy">Calcul distribué, consentement explicite.</small></span></div>
-    <span class="footer-status"><i></i> 2.6.1 LTS · réseau public</span>
+    <span class="footer-status"><i></i> 2.7.0 LTS · réseau public</span>
     <small class="footer-note">Développé par Compute Parallel Software Foundation</small>
   </footer>
 </body>

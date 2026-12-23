@@ -1,5 +1,6 @@
 WCN Windows x64 2.7.0-preview.1 - portable experimental, sans installation
-La 2.6.1 reste la reference LTS publiee.
+Client promu 2.7.0 LTS sans reconstruction ; nom et version technique
+2.7.0-preview.1 conserves. La 2.6.1 reste disponible en archive.
 
 Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
 le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis

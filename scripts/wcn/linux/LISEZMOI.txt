@@ -1,5 +1,6 @@
 WCN Linux x64 2.7.0-preview.1 - Ubuntu x64, certificats système requis.
-Préversion expérimentale. La 2.6.1 reste la référence LTS publiée.
+Client promu 2.7.0 LTS sans reconstruction ; nom et version technique
+2.7.0-preview.1 conservés. La 2.6.1 reste disponible en archive.
 Extraction et exécution dans votre dossier personnel, sans sudo.
 
   tar -xzf WCN-Linux-2.7.0-preview.1-x64.tar.gz
