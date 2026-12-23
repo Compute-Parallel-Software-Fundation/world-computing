@@ -549,3 +549,11 @@ class PortalTests(unittest.TestCase):
         self.assertAlmostEqual(sample["ram"], 24)
         self.assertAlmostEqual(sample["capacity"], 32)
         self.assertEqual(sample["cards"][0]["capacity"], 16303)
+        with (
+            patch.object(portal.os, "process_cpu_count", None, create=True),
+            patch.object(portal, "WINDOWS", False),
+            patch.object(
+                portal.os, "sched_getaffinity", return_value={1, 3}, create=True
+            ),
+        ):
+            self.assertEqual(portal.Monitor().sample()["cores"], 2)

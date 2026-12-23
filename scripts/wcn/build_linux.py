@@ -1,5 +1,6 @@
 """Build the Linux preview with embedded Python and local inference."""
 
+import argparse
 import io
 import re
 import tarfile
@@ -10,7 +11,7 @@ from build_full import RELEASE, digest, download, stage_portal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "WCN-Linux-2.9.0-preview.1-x64"
+NAME = "WCN-Linux-2.9.0-preview.2-x64"
 RUNTIMES = (
     (
         "python",
@@ -71,13 +72,19 @@ def add_runtime(archive, backend, path):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--sources", action="store_true", help="Kit Raspberry sans runtime natif."
+    )
+    args = parser.parse_args()
+    archive_name = "WCN-Raspberry-2.9.0-preview.2-sources" if args.sources else NAME
     config = (ROOT / "apps/web/network/.env.local").read_text("utf-8-sig")
     match = re.search(
         r"^VITE_SUPABASE_PUBLISHABLE_KEY=(sb_publishable_[\w-]+)$", config, re.MULTILINE
     )
     if not match:
         raise ValueError("Clé publique WCN requise.")
-    target = ROOT / "dist/wcn" / f"{NAME}.tar.gz"
+    target = ROOT / "dist/wcn" / f"{archive_name}.tar.gz"
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         raise FileExistsError(target)
@@ -89,6 +96,7 @@ def main() -> None:
             "jobs.py",
             "attachments.py",
             "science.py",
+            "science_ssh.py",
             "wcn_notebook.py",
             "notebook_portal.py",
             "LICENSE-pypdf",
@@ -114,19 +122,35 @@ def main() -> None:
             '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./python/bin/python3 -I portal.py\n'
         )
         files["notebook-agent"] = (
-            '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./python/bin/python3 -I notebook_portal.py\n'
+            '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ./python/bin/python3 -I notebook_portal.py "$@"\n'
         )
+        if args.sources:
+            files["LISEZMOI.txt"] = (HERE / "linux" / "RASPBERRY.txt").read_text(
+                "utf-8"
+            )
+            files["LICENSE"] = (ROOT / "LICENSE").read_text("utf-8")
+            for launcher, module in (
+                ("portail", "portal.py"),
+                ("notebook-agent", "notebook_portal.py"),
+            ):
+                files[launcher] = (
+                    '#!/bin/sh\nset -eu\ncd "$(dirname "$0")"\n'
+                    'python="${WCN_PYTHON:-python3}"\n'
+                    '"$python" -c \'import sys; sys.exit("Python 3.12+ requis : definir WCN_PYTHON, sans remplacer le Python systeme.") if sys.version_info < (3,12) else None\'\n'
+                    f'exec "$python" -I {module} "$@"\n'
+                )
         with tarfile.open(folder / target.name, "w:gz", compresslevel=3) as archive:
             for name, text in files.items():
                 data = text.encode("utf-8")
-                info = tarfile.TarInfo(f"{NAME}/{name}")
+                info = tarfile.TarInfo(f"{archive_name}/{name}")
                 info.mode = (
                     0o755 if name in ("wcn.py", "portail", "notebook-agent") else 0o644
                 )
                 info.size = len(data)
                 archive.addfile(info, io.BytesIO(data))
-            for backend, url, expected in RUNTIMES:
-                add_runtime(archive, backend, download(url, expected))
+            if not args.sources:
+                for backend, url, expected in RUNTIMES:
+                    add_runtime(archive, backend, download(url, expected))
         (folder / target.name).rename(target)
     print(target, target.stat().st_size, digest(target))
 

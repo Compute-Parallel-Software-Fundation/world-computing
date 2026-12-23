@@ -13,7 +13,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from notebook_portal import NotebookPortal, profile_lock
-from science import BATCH_SIZE, MAX_SAMPLES, ScienceJobs, batch_seed, count_hits
+from science import BATCH_SIZE, KERNEL, MAX_SAMPLES, ScienceJobs, batch_seed, count_hits
+from science_ssh import SSHWorker, compute_chunk, validate_chunk
 from wcn_notebook import WCNClient, WCNError
 
 
@@ -255,3 +256,193 @@ class ScienceTests(unittest.TestCase):
                 self.fail("Second agent unexpectedly acquired the same profile")
             with profile_lock(folder):
                 pass
+
+    def test_distributed_partition_is_exact_and_preserves_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote = SSHWorker.__new__(SSHWorker)
+
+            def compute(seed, batches, timeout):
+                return compute_chunk(
+                    {"kernel": KERNEL, "seed": seed, "batches": batches}, root / "pi"
+                )["batches"]
+
+            with patch.object(remote, "compute", side_effect=compute) as call:
+                jobs = ScienceJobs(root / "windows" / "science.sqlite3", remote)
+                plan = jobs.prepare(125_500, 2026)
+                jobs.start(plan["id"], True)
+                jobs.worker.join(10)
+                result = jobs.result(plan["id"])
+            self.assertEqual(result["workers"], ["local", "raspberry"])
+            self.assertEqual([b["index"] for b in result["batches"]], list(range(13)))
+            self.assertEqual(result["batches"][-1]["samples"], 5500)
+            self.assertEqual(result["processed_samples"], 125500)
+            self.assertEqual(
+                result["hits"],
+                sum(
+                    count_hits(2026, i, min(10000, 125500 - i * 10000))
+                    for i in range(13)
+                ),
+            )
+            self.assertEqual(
+                {b["worker"] for b in result["batches"]}, {"local", "raspberry"}
+            )
+            self.assertEqual(call.call_count, 1)
+            rows = list(
+                csv.DictReader(io.StringIO(jobs.export(plan["id"], "csv")["content"]))
+            )
+            self.assertEqual(sum(int(row["samples"]) for row in rows), 125500)
+            self.assertTrue(all(row["python"] and row["worker"] for row in rows))
+            jobs.close()
+
+    def test_distributed_cancel_finishes_only_inflight_chunk(self):
+        entered, release = threading.Event(), threading.Event()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            remote = SSHWorker.__new__(SSHWorker)
+
+            def compute(seed, batches, timeout):
+                entered.set()
+                if not release.wait(5):
+                    raise TimeoutError("Test did not release remote chunk")
+                return compute_chunk(
+                    {"kernel": KERNEL, "seed": seed, "batches": batches}, root / "pi"
+                )["batches"]
+
+            jobs = ScienceJobs(root / "windows" / "science.sqlite3", remote)
+            plan = jobs.prepare(1_000_000, 2026)
+            with patch.object(remote, "compute", side_effect=compute) as call:
+                jobs.start(plan["id"], True)
+                try:
+                    self.assertTrue(entered.wait(5))
+                    jobs.stop(plan["id"])
+                finally:
+                    release.set()
+                jobs.worker.join(10)
+            result = jobs.result(plan["id"], True)
+            self.assertEqual(result["state"], "cancelled")
+            self.assertEqual(call.call_count, 1)
+            self.assertLessEqual(result["processed_samples"], 100000)
+            self.assertEqual(
+                sum(b["worker"] == "raspberry" for b in result["batches"]), 5
+            )
+            jobs.close()
+
+    def test_fixed_ssh_protocol_rejects_arbitrary_or_unbounded_work(self):
+        valid = {
+            "kernel": KERNEL,
+            "seed": 2026,
+            "batches": [{"index": 0, "samples": 1000}],
+        }
+        invalid = [
+            {**valid, "kernel": "python"},
+            {**valid, "code": "print(1)"},
+            {**valid, "seed": True},
+            {**valid, "batches": []},
+            {**valid, "batches": valid["batches"] * 2},
+            {**valid, "batches": [{"index": 1000, "samples": 1000}]},
+            {**valid, "batches": [{"index": 0, "samples": 10001}]},
+            {**valid, "batches": [{"index": False, "samples": 1000}]},
+            {**valid, "batches": [{"index": 0, "samples": 1000, "path": "/tmp"}]},
+        ]
+        for payload in invalid:
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                validate_chunk(payload)
+        with tempfile.TemporaryDirectory() as tmp:
+            profile = Path(tmp)
+            with profile_lock(profile, "cpu.lock"), self.assertRaises(OSError):
+                compute_chunk(valid, profile)
+
+    def test_ssh_failures_and_invalid_results_are_explicit(self):
+        remote = SSHWorker.__new__(SSHWorker)
+        remote.command = ["ssh"]
+        batches = [{"index": 1, "samples": 1000}]
+        response = {
+            "kernel": KERNEL,
+            "batches": [
+                {**batches[0], "hits": 785, "worker": "raspberry", "python": "3.12.16"}
+            ],
+        }
+        cases = [
+            subprocess.CompletedProcess([], 255, "", "connection refused"),
+            subprocess.CompletedProcess([], 0, "not json", ""),
+            subprocess.CompletedProcess(
+                [], 0, json.dumps({**response, "batches": []}), ""
+            ),
+            subprocess.CompletedProcess(
+                [],
+                0,
+                json.dumps(
+                    {**response, "batches": [{**response["batches"][0], "hits": 1001}]}
+                ),
+                "",
+            ),
+            subprocess.CompletedProcess(
+                [],
+                0,
+                json.dumps(
+                    {**response, "batches": [{**response["batches"][0], "index": 2}]}
+                ),
+                "",
+            ),
+        ]
+        for completed in cases:
+            with (
+                self.subTest(completed=completed),
+                patch("science_ssh.subprocess.run", return_value=completed),
+                self.assertRaises((ValueError, RuntimeError)),
+            ):
+                remote.compute(2026, batches, 1)
+        with (
+            patch(
+                "science_ssh.subprocess.run",
+                side_effect=subprocess.TimeoutExpired("ssh", 1),
+            ),
+            self.assertRaisesRegex(RuntimeError, "Délai"),
+        ):
+            remote.compute(2026, batches, 1)
+        with tempfile.TemporaryDirectory() as tmp:
+            jobs = ScienceJobs(Path(tmp) / "science.sqlite3", remote)
+            plan = jobs.prepare(100000, 2026)
+            with (
+                patch.object(
+                    remote, "compute", side_effect=RuntimeError("SSH indisponible")
+                ),
+                self.assertLogs("science", level="ERROR"),
+            ):
+                jobs.start(plan["id"], True)
+                jobs.worker.join(5)
+            status = jobs.snapshot(plan["id"])
+            self.assertEqual(status["state"], "failed")
+            self.assertIn("SSH indisponible", status["error"])
+            self.assertLess(status["processed_samples"], 100000)
+            jobs.close()
+
+    def test_existing_history_migrates_without_changing_workers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "science.sqlite3"
+            jobs = ScienceJobs(path)
+            plan = jobs.prepare(1000, 0)
+            jobs.stop(plan["id"])
+            jobs.close()
+            with jobs.connect() as db:
+                db.execute("""CREATE TABLE old_history (
+                    id TEXT PRIMARY KEY, state TEXT NOT NULL, seed INTEGER NOT NULL,
+                    samples INTEGER NOT NULL, batches TEXT NOT NULL DEFAULT '[]',
+                    elapsed REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
+                    python TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    kernel TEXT NOT NULL DEFAULT 'monte_carlo_pi_v1',
+                    batch_size INTEGER NOT NULL DEFAULT 10000
+                )""")
+                db.execute("""INSERT INTO old_history SELECT
+                    id,state,seed,samples,batches,elapsed,error,python,created,kernel,batch_size
+                    FROM science_jobs""")
+                db.execute("DROP TABLE science_jobs")
+                db.execute("ALTER TABLE old_history RENAME TO science_jobs")
+            migrated = ScienceJobs(path, SSHWorker.__new__(SSHWorker))
+            self.assertEqual(migrated.snapshot(plan["id"])["workers"], ["local"])
+            next_plan = migrated.prepare(1000, 0)
+            migrated.remote_worker = None
+            with self.assertRaisesRegex(ValueError, "Workers modifiés"):
+                migrated.start(next_plan["id"], True)
+            migrated.close()

@@ -3,31 +3,12 @@
 import argparse
 import os
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from portal import Handler, Portal
-
-
-@contextmanager
-def profile_lock(folder: Path):
-    folder.mkdir(parents=True, exist_ok=True)
-    with (folder / "agent.lock").open("a+b") as lock:
-        lock.seek(0, os.SEEK_END)
-        if not lock.tell():
-            lock.write(b"0")
-            lock.flush()
-        lock.seek(0)
-        if os.name == "nt":
-            import msvcrt
-
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        yield
+from science import profile_lock
+from science_ssh import SSHWorker
 
 
 class NotebookHandler(Handler):
@@ -36,8 +17,9 @@ class NotebookHandler(Handler):
 
 
 class NotebookPortal(Portal):
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, remote_worker: SSHWorker | None = None):
         super().__init__(jobs_path=folder / "jobs.sqlite3")
+        self.science.remote_worker = remote_worker
         self.RequestHandlerClass = NotebookHandler
 
     def action(self, route, data):
@@ -57,8 +39,12 @@ def main():
     )
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=Path, default=base / "notebook")
+    parser.add_argument(
+        "--ssh-worker", type=Path, help="Configuration privée du worker SSH approuvé."
+    )
     args = parser.parse_args()
-    with profile_lock(args.data_dir), NotebookPortal(args.data_dir) as server:
+    remote = SSHWorker.from_config(args.ssh_worker) if args.ssh_worker else None
+    with profile_lock(args.data_dir), NotebookPortal(args.data_dir, remote) as server:
         marker = args.data_dir / "portal.url"
         value = f"{server.origin}/#{server.key}"
         marker.write_text(value, encoding="ascii")
@@ -66,7 +52,12 @@ def main():
         try:
             print(f"Agent scientifique WCN expérimental : {server.origin}", flush=True)
             print(
-                "Un PC, un worker CPU. Aucun modèle chargé. Ctrl+C pour arrêter.",
+                (
+                    "Deux workers CPU : local et Raspberry via SSH."
+                    if remote
+                    else "Un PC, un worker CPU."
+                )
+                + " Aucun modèle chargé. Ctrl+C pour arrêter.",
                 flush=True,
             )
             server.serve_forever()

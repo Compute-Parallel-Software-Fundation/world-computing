@@ -1,0 +1,80 @@
+WCN Raspberry 2.9.0-preview.2 - KIT SOURCES, sans Python ni moteur IA natif
+
+Valide sur Raspberry Pi 4 ARM32 avec Python prive 3.12.16.
+Ne pas installer le package Linux x64 sur ARM32.
+Ce kit ne remplace pas le Python systeme et ne compile ni Python ni GCC.
+Python 3.12+ fonctionnel est requis avant de lancer les commandes.
+NumPy/Jupyter ne sont pas inclus ; utiliser le notebook sur Windows.
+
+Extraire dans un nouveau dossier personnel, sans ecraser une installation active :
+
+  tar -xzf WCN-Raspberry-2.9.0-preview.2-sources.tar.gz
+  cd WCN-Raspberry-2.9.0-preview.2-sources
+
+Choisir un Python deja installe, par exemple pour le pilote prive existant :
+
+  export WCN_PYTHON="$HOME/.local/opt/wcn-runtime/python-3.12.16/bin/python3.12"
+  "$WCN_PYTHON" --version
+  "$WCN_PYTHON" -I portal.py --check
+  "$WCN_PYTHON" -I wcn.py diagnostic
+
+Le diagnostic hors ligne attend 78 498 nombres premiers.
+pypdf et sa licence sont inclus dans le kit.
+
+Depuis un terminal du bureau Raspberry, ouvrir le portail graphique :
+
+  ./portail
+
+Un navigateur et une session graphique sont requis. Garder le terminal
+ouvert ; Ctrl+C ferme le portail. L'API reste sur 127.0.0.1.
+Aucun moteur de chat IA ARM32 n'est fourni.
+
+Agent scientifique local, independant du portail graphique :
+
+  ./notebook-agent
+
+Un seul agent par profil. Si wcn-science.service utilise deja le profil
+~/.local/share/wcn/notebook, ne pas en lancer un second. Pour essayer ce kit
+sans interrompre le service existant :
+
+  ./notebook-agent --data-dir "$HOME/.local/share/wcn/notebook-preview2-test"
+
+Le client notebook de ce profil exige son URL locale privee, comme decrit
+dans notebooks/LISEZMOI.txt. Ne jamais partager portal.url ou sa cle.
+
+Lire notebooks/LISEZMOI.txt pour les kernels, limites et resultats.
+Le pilote Windows + Pi requiert une cle SSH de calcul dediee, restreinte
+avec forced-command science_ssh.py, et l'empreinte hote verifiee.
+La configuration complete est dans le README du tag wcn-2.9.0-preview.2 :
+https://github.com/OpenSource4Manufacturing/world-computing/blob/wcn-2.9.0-preview.2/README.md
+Sans cette configuration, le calcul reste local. Aucun Python arbitraire
+distant et aucun partage communautaire ne sont actives par le notebook.
+
+Le demarrage automatique n'est pas installe par cette archive.
+Un service existant conserve ses chemins : extraire un nouveau kit ne le
+met pas a jour. Arreter le service avant tout changement de ses fichiers,
+conserver son profil et sa configuration, adapter ses chemins puis relancer.
+
+Inscription publique, distincte du calcul scientifique :
+  https://opensource4manufacturing.github.io/world-computing/#compte
+
+Creer/ouvrir un compte que vous controlez, puis generer un code pour un
+nouveau poste Raspberry dans Mes ordinateurs (ancien libelle Windows).
+Ne pas creer aussi une association navigateur pour le meme Pi.
+
+  "$WCN_PYTHON" -I wcn.py share
+
+Confirmer les capacites, saisir le code prive dans le terminal, puis garder
+le terminal ouvert (presence toutes les 5 minutes). Aucun calcul automatique.
+Pays et consentement globe sont des choix separes dans Mon compte.
+L'identite reste dans ~/.local/share/wcn/device, fichier prive a conserver.
+Ne jamais le partager ni le copier vers une autre machine.
+
+Un lot CPU communautaire volontaire, pendant le partage, dans un autre terminal :
+  "$WCN_PYTHON" -I wcn.py cpu
+
+Ctrl+C suspend la presence (expiration apres 12 minutes), sans retirer les
+capacites. Apres arret du partage, pour retirer les capacites :
+  "$WCN_PYTHON" -I wcn.py withdraw
+
+La 2.8.0 reste stable, la 2.7.0 reste LTS. Aucun modele fourni.

@@ -1,17 +1,20 @@
-WCN Linux x64 2.9.0-preview.1 expérimentale - Ubuntu x64, certificats système requis.
+WCN Linux x64 2.9.0-preview.2 expérimentale - Ubuntu x64, certificats système requis.
 La 2.8.0 reste stable, la 2.7.0 reste LTS ; packages précédents conservés.
 Extraction et exécution dans votre dossier personnel, sans sudo.
 
-  tar -xzf WCN-Linux-2.9.0-preview.1-x64.tar.gz
-  cd WCN-Linux-2.9.0-preview.1-x64
+  tar -xzf WCN-Linux-2.9.0-preview.2-x64.tar.gz
+  cd WCN-Linux-2.9.0-preview.2-x64
   ./portail
 
 Notebook CPU sans interface graphique pour l'agent :
   ./notebook-agent
 Lire notebooks/LISEZMOI.txt ; ouvrir notebooks/wcn_monte_carlo.ipynb avec
-un kernel Python et NumPy/Jupyter séparés sur ce Linux. Un PC local seulement,
-sans Qwen ni GPU : progression, annulation et exports CSV/JSON. Pas encore
-de calcul distribué entre PC. Validation native Linux toujours en attente.
+un kernel Python et NumPy/Jupyter séparés sur ce Linux. Calcul local par défaut,
+sans Qwen ni GPU : progression, annulation et exports CSV/JSON.
+Pilote privé Windows + Raspberry via SSH, à configurer explicitement dans le
+guide notebook. Le package x64 ne convient PAS au Raspberry ARM32 ; utiliser
+le kit Raspberry sources avec un Python 3.12+ séparé.
+Validation native Linux x64 toujours en attente.
 
 Session graphique et navigateur requis. Python 3.14, llama.cpp CUDA 13.5
 et Vulkan inclus, pilotes compatibles à installer séparément. Sondes GPU :

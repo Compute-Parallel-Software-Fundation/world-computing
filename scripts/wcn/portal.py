@@ -166,9 +166,17 @@ class Monitor:
             except (OSError, subprocess.SubprocessError, ValueError, csv.Error):
                 warning = "Sondes NVIDIA indisponibles"
                 self.energy.previous.clear()
+            cpu_count = getattr(os, "process_cpu_count", None)
+            cores = (
+                cpu_count()
+                if cpu_count is not None
+                else os.cpu_count()
+                if WINDOWS
+                else len(os.sched_getaffinity(0))
+            )
             return {
                 "cpu": cpu,
-                "cores": os.process_cpu_count(),
+                "cores": cores,
                 "ram": (capacity - available) / 2**30,
                 "capacity": capacity / 2**30,
                 "cards": cards,

@@ -1,10 +1,11 @@
-WCN 2.9.0-preview.1 - notebook scientifique experimental
+WCN 2.9.0-preview.2 - notebook scientifique experimental
 
 La 2.8.0 reste stable et la 2.7.0 reste LTS. Preferer le portable pour tester
 sans remplacer l'installation Full. Linux natif n'est pas encore valide.
 Les fichiers du notebook, son SDK et l'agent sont inclus dans les packages.
-Un PC local uniquement, pas de code Python arbitraire envoye aux agents,
-pas encore de distribution entre trois PC. Aucun Qwen ni GPU necessaire.
+Un PC local par defaut ; pilote prive Windows + Raspberry via SSH optionnel.
+Pas de code Python arbitraire envoye aux agents ni de distribution generale
+entre trois PC. Aucun Qwen ni GPU necessaire.
 
 1. Extraire le package dans un dossier personnel (portable/Linux), ou
    installer le Full apres fermeture de WCN et du portail.
@@ -33,6 +34,37 @@ pas encore de distribution entre trois PC. Aucun Qwen ni GPU necessaire.
 Avec les sources du depot, suivre la section Notebook du README :
 installer scripts/wcn/requirements.txt et notebooks/requirements.txt dans
 .venv, puis lancer scripts/wcn/notebook_portal.py.
+La 2.9.0-preview.2 ajoute un pilote optionnel Windows + Raspberry
+via --ssh-worker et une cle SSH de calcul restreinte. Ce pilote n'est pas
+contenu dans les anciens packages 2.9.0-preview.1. Le notebook affiche
+les workers annonces avant consentement. Les lots distants restent limites
+au kernel Monte-Carlo fixe, sans execution de Python arbitraire.
+En mode distribue, l'annulation laisse finir au plus cinq lots SSH deja envoyes ;
+une panne SSH fait echouer la simulation, sans repli local silencieux.
+Le notebook lance sur le Pi utilise son agent local. Pour solliciter Windows
+et le Pi ensemble, executer le notebook sur le coordinateur Windows configure.
+
+Depuis le package Windows extrait, apres configuration du worker Pi :
+  .\python\python.exe -I notebook_portal.py --ssh-worker "C:\chemin-prive\ssh-worker.json"
+Ou utiliser Notebook.cmd --ssh-worker "C:\chemin-prive\ssh-worker.json".
+Ne pas lancer aussi un agent scientifique utilisant le meme profil.
+
+Le JSON prive contient exactement host (IPv4), user, identity_file, known_hosts.
+Les chemins sont absolus ; known_hosts contient une seule entree ED25519
+pour l'IP explicitement approuvee. Utiliser une cle de calcul dediee,
+pas la cle d'administration. Sur le Pi, sa ligne authorized_keys doit
+commencer par restrict,command="...python3.12 -I ...science_ssh.py --serve --profile ...".
+La commande forcee n'accepte que wcn-monte-carlo-v1 et des lots fixes bornes.
+Ne pas supprimer les autres cles. La configuration complete et les services
+utilisateur sont documentes dans le README du tag :
+https://github.com/OpenSource4Manufacturing/world-computing/blob/wcn-2.9.0-preview.2/README.md
+
+Le kit WCN-Raspberry-2.9.0-preview.2-sources.tar.gz fournit les scripts
+et pypdf, mais PAS Python, NumPy/Jupyter ou un moteur IA ARM32.
+Un Python 3.12+ deja installe est requis, sans remplacer le Python systeme.
+Le notebook Windows peut utiliser ce worker sans NumPy/Jupyter sur le Pi.
+Ne pas lancer de simulation locale Pi en meme temps qu'un groupe SSH dans
+le meme profil : le verrou CPU refuse ce conflit avec une erreur explicite.
 
 L'agent ecoute uniquement sur 127.0.0.1 et son profil est separe :
 Windows : %LOCALAPPDATA%\WorldComputingNetwork\notebook

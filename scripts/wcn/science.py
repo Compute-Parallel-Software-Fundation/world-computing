@@ -6,15 +6,20 @@ import io
 import json
 import logging
 import math
+import os
 import platform
 import random
 import sqlite3
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from typing import overload
+from typing import TYPE_CHECKING, overload
+
+if TYPE_CHECKING:
+    from science_ssh import SSHWorker
 
 KERNEL = "monte_carlo_pi_v1"
 BATCH_SIZE = 10_000
@@ -23,6 +28,26 @@ MAX_SECONDS = 60
 PENDING = ("prepared", "running", "cancelling")
 TERMINAL = ("completed", "cancelled", "interrupted", "failed")
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def profile_lock(folder: Path, name: str = "agent.lock"):
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / name).open("a+b") as lock:
+        lock.seek(0, os.SEEK_END)
+        if not lock.tell():
+            lock.write(b"0")
+            lock.flush()
+        lock.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
 
 
 def batch_seed(seed: int, index: int) -> int:
@@ -61,12 +86,13 @@ def estimate(hits: int, samples: int) -> dict:
 
 
 class ScienceJobs:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, remote_worker: "SSHWorker | None" = None):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.path = path
         self.lock = threading.Lock()
         self.cancel = threading.Event()
         self.worker: threading.Thread | None = None
+        self.remote_worker = remote_worker
         with self.connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS science_jobs (
                 id TEXT PRIMARY KEY, state TEXT NOT NULL, seed INTEGER NOT NULL,
@@ -74,8 +100,14 @@ class ScienceJobs:
                 elapsed REAL NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
                 python TEXT NOT NULL, created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 kernel TEXT NOT NULL DEFAULT 'monte_carlo_pi_v1',
-                batch_size INTEGER NOT NULL DEFAULT 10000
+                batch_size INTEGER NOT NULL DEFAULT 10000,
+                workers TEXT NOT NULL DEFAULT '["local"]'
             )""")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(science_jobs)")}
+            if "workers" not in columns:
+                db.execute(
+                    """ALTER TABLE science_jobs ADD COLUMN workers TEXT NOT NULL DEFAULT '["local"]'"""
+                )
             db.execute(
                 "UPDATE science_jobs SET state='interrupted',error=? WHERE state IN ('running','cancelling')",
                 ("Portail interrompu ; aucune reprise automatique.",),
@@ -123,7 +155,14 @@ class ScienceJobs:
         if "id" in data and not isinstance(data["id"], str):
             raise TypeError("Identifiant scientifique incorrect.")
         if route == "/science/capabilities":
-            return self.capabilities()
+            return {
+                **self.capabilities(),
+                "worker": "distributed" if self.remote_worker else "local",
+                "parallelism": len(self.workers),
+                "workers": self.workers,
+                "remote_execution": self.remote_worker is not None,
+                "transport": "ssh" if self.remote_worker else "local",
+            }
         if route == "/science/prepare":
             return self.prepare(data["samples"], data["seed"])
         if route == "/science/start":
@@ -135,6 +174,10 @@ class ScienceJobs:
         if route == "/science/result":
             return self.result(data["id"], data.get("allow_partial", False))
         return self.export(data["id"], data["format"], data.get("allow_partial", False))
+
+    @property
+    def workers(self) -> list[str]:
+        return ["local", "raspberry"] if self.remote_worker else ["local"]
 
     @overload
     def snapshot(self, identifier: str) -> dict: ...
@@ -171,7 +214,9 @@ class ScienceJobs:
             created,
             kernel,
             batch_size,
+            workers_json,
         ) = row
+        workers = json.loads(workers_json)
         batches = json.loads(encoded)
         processed = sum(batch["samples"] for batch in batches)
         hits = sum(batch["hits"] for batch in batches)
@@ -190,8 +235,9 @@ class ScienceJobs:
             "error": error,
             "python": python,
             "created": created,
-            "worker": "local",
-            "parallelism": 1,
+            "worker": "distributed" if len(workers) > 1 else "local",
+            "parallelism": len(workers),
+            "workers": workers,
             "batch_size": batch_size,
             "batches": batches,
             **estimate(hits, processed),
@@ -209,7 +255,7 @@ class ScienceJobs:
                 raise ValueError("Terminez ou annulez la simulation existante.")
             identifier = str(uuid.uuid4())
             db.execute(
-                "INSERT INTO science_jobs(id,state,seed,samples,python,kernel,batch_size) VALUES (?,'prepared',?,?,?,?,?)",
+                "INSERT INTO science_jobs(id,state,seed,samples,python,kernel,batch_size,workers) VALUES (?,'prepared',?,?,?,?,?,?)",
                 (
                     identifier,
                     seed,
@@ -217,6 +263,7 @@ class ScienceJobs:
                     platform.python_version(),
                     KERNEL,
                     BATCH_SIZE,
+                    json.dumps(self.workers),
                 ),
             )
         return self.snapshot(identifier)
@@ -224,12 +271,12 @@ class ScienceJobs:
     def start(self, identifier: str, consent: bool) -> dict:
         if consent is not True:
             raise ValueError(
-                "Confirmez explicitement le calcul CPU local (consent=True)."
+                "Confirmez explicitement le calcul sur les workers annoncés (consent=True)."
             )
         with self.lock:
             with self.connect() as db:
                 row = db.execute(
-                    "SELECT state,seed,samples,kernel,batch_size FROM science_jobs WHERE id=?",
+                    "SELECT state,seed,samples,kernel,batch_size,workers FROM science_jobs WHERE id=?",
                     (identifier,),
                 ).fetchone()
                 if not row or row[0] != "prepared":
@@ -237,6 +284,10 @@ class ScienceJobs:
                 if row[3] != KERNEL or row[4] != BATCH_SIZE:
                     raise ValueError(
                         "Kernel ou partition incompatible ; annulez ce plan et préparez une nouvelle simulation."
+                    )
+                if json.loads(row[5]) != self.workers:
+                    raise ValueError(
+                        "Workers modifiés ; annulez ce plan et préparez une nouvelle simulation."
                     )
                 if self.worker and self.worker.is_alive():
                     raise ValueError("Worker scientifique encore occupé.")
@@ -280,30 +331,76 @@ class ScienceJobs:
                 )
         return self.snapshot(identifier)
 
+    def compute_batches(self, seed: int, samples: int, started: float):
+        specifications = [
+            {"index": index, "samples": min(BATCH_SIZE, samples - offset)}
+            for index, offset in enumerate(range(0, samples, BATCH_SIZE))
+        ]
+        chunk_size = min(5, (len(specifications) + 1) // 2) if self.remote_worker else 1
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            for offset in range(
+                0, len(specifications), 2 * chunk_size if self.remote_worker else 1
+            ):
+                if self.cancel.is_set():
+                    break
+                remaining = MAX_SECONDS - (time.monotonic() - started)
+                if remaining <= 0:
+                    raise TimeoutError(
+                        "Limite de 60 secondes atteinte ; résultats partiels conservés."
+                    )
+                local = specifications[offset : offset + chunk_size]
+                remote = (
+                    specifications[offset + chunk_size : offset + 2 * chunk_size]
+                    if self.remote_worker
+                    else []
+                )
+                future = (
+                    pool.submit(
+                        self.remote_worker.compute, seed, remote, min(12.0, remaining)
+                    )
+                    if remote and self.remote_worker
+                    else None
+                )
+                for spec in local:
+                    if self.cancel.is_set():
+                        break
+                    if time.monotonic() - started >= MAX_SECONDS:
+                        raise TimeoutError("Budget scientifique expiré.")
+                    yield {
+                        **spec,
+                        "hits": count_hits(seed, spec["index"], spec["samples"]),
+                        "worker": "local",
+                        "python": platform.python_version(),
+                    }
+                if future is not None:
+                    yield from future.result()
+
     def run(self, identifier: str, seed: int, samples: int):
         started = time.monotonic()
         batches = []
         error = ""
         finished = False
         try:
-            for index, offset in enumerate(range(0, samples, BATCH_SIZE)):
-                if self.cancel.is_set():
-                    break
-                if time.monotonic() - started >= MAX_SECONDS:
+            with profile_lock(self.path.parent, "cpu.lock"):
+                for batch in self.compute_batches(seed, samples, started):
+                    batches.append(batch)
+                    batches.sort(key=lambda item: item["index"])
+                    with self.connect() as db:
+                        db.execute(
+                            "UPDATE science_jobs SET batches=?,elapsed=? WHERE id=?",
+                            (
+                                json.dumps(batches),
+                                time.monotonic() - started,
+                                identifier,
+                            ),
+                        )
+                if time.monotonic() - started > MAX_SECONDS:
                     raise TimeoutError(
-                        "Limite de 60 secondes atteinte ; résultats partiels conservés."
-                    )
-                size = min(BATCH_SIZE, samples - offset)
-                hits = count_hits(seed, index, size)
-                batches.append({"index": index, "samples": size, "hits": hits})
-                with self.connect() as db:
-                    db.execute(
-                        "UPDATE science_jobs SET batches=?,elapsed=? WHERE id=?",
-                        (json.dumps(batches), time.monotonic() - started, identifier),
+                        "Budget scientifique expiré ; résultat partiel conservé."
                     )
             finished = True
         except (OSError, ValueError, TypeError, RuntimeError, sqlite3.Error) as exc:
-            logger.exception("Échec du calcul scientifique local")
+            logger.exception("Échec du calcul scientifique")
             error = str(exc)
         finally:
             if not finished and not error:
@@ -341,8 +438,10 @@ class ScienceJobs:
         elif format == "csv":
             output = io.StringIO(newline="")
             writer = csv.writer(output)
+            provenance = result["worker"] == "distributed"
             writer.writerow(
                 ["job_id", "kernel", "state", "seed", "batch_index", "samples", "hits"]
+                + (["worker", "python"] if provenance else [])
             )
             for batch in result["batches"]:
                 writer.writerow(
@@ -355,6 +454,7 @@ class ScienceJobs:
                         batch["samples"],
                         batch["hits"],
                     ]
+                    + ([batch["worker"], batch["python"]] if provenance else [])
                 )
             content = output.getvalue()
         else:

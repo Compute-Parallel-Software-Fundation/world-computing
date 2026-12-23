@@ -179,12 +179,12 @@ l'absence d'erreurs du modèle : vérifier les réponses et leurs références.
 Ces imports ne changent pas les limites du **classificateur CSV** (256 Kio,
 200 entrées), ni son export et son historique SQLite.
 
-#### Notebook scientifique — 2.9.0-preview.1 expérimentale, un PC uniquement
+#### Notebook scientifique — 2.9.0-preview.2 expérimentale
 
 Le notebook [Monte-Carlo WCN](notebooks/wcn_monte_carlo.ipynb) estime π sur un
 worker CPU local, compare les comptages à une référence NumPy indépendante,
 affiche progression et convergence, et exporte CSV/JSON. **Inclus dans les packages
-2.9.0-preview.1**, avec le SDK, l'agent et le [guide notebook](notebooks/LISEZMOI.txt).
+2.9.0-preview.2**, avec le SDK, l'agent et le [guide notebook](notebooks/LISEZMOI.txt).
 La 2.8.0 stable et la 2.7.0 LTS restent inchangées ; pas encore de distribution
 sur trois PC ni d'exécution de code Python fourni par un notebook sur les agents.
 
@@ -209,6 +209,12 @@ web ni modèle Qwen. Son profil séparé est `%LOCALAPPDATA%\WorldComputingNetwo
 ne jamais partager `portal.url`, sa clé, ou enregistrer cette clé dans le notebook.
 Le portail 2.8.0 et ses modèles ne sont ni arrêtés, ni modifiés.
 
+Sur Raspberry Pi ARM32, les packages Linux x64 ne conviennent pas. L'agent CPU
+peut être déployé depuis les sources avec un Python 3.12+ privé et `pypdf`
+installé, sans remplacer le Python du système. Le monitoring conserve
+l'affinité CPU Linux sur Python 3.12. Cette installation de l'agent ne fournit
+pas, à elle seule, NumPy/Jupyter et ne valide pas les moteurs IA ni le package Ubuntu x64.
+
 `prepare` ne calcule rien ; `start(id, consent=True)` autorise explicitement
 un worker CPU. Kernel fixe `monte_carlo_pi_v1`, 1 000 à 10 millions de points,
 lots de 10 000 et budget de 60 secondes contrôlé entre les lots. La graine de
@@ -227,7 +233,79 @@ dans le dossier choisi par la cellule d'export, sans clé de session.
 
 Tests ciblés : `.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn -p test_science.py`.
 
-#### Packages 2.9.0-preview.1 expérimentale, 2.8.0 stable et 2.7.0 LTS
+##### Pilote privé Windows + Raspberry via SSH — 2.9.0-preview.2
+
+La préversion 2 ajoute `--ssh-worker <configuration-privée.json>` au coordinateur
+`notebook_portal.py`. Sans cette option, le comportement reste local.
+**Les packages 2.9.0-preview.1 déjà publiés ne contiennent pas ce pilote.**
+Le kit `WCN-Raspberry-2.9.0-preview.2-sources.tar.gz` contient les scripts et
+`pypdf`, mais pas de runtime natif : un Python 3.12+ existant est requis.
+Il a été validé sur Pi 4 ARM32 avec le Python privé 3.12.16 ; il ne remplace
+pas le Python système et n'installe ni NumPy/Jupyter ni moteur de chat IA.
+Le notebook Windows peut solliciter le worker Pi sans ces dépendances sur le Pi.
+Il ne distribue que les lots du kernel Monte-Carlo fixe : aucun fichier utilisateur,
+code Python arbitraire, modèle IA ou partage communautaire.
+
+Installer les mêmes modules scientifiques sur le Pi avec son Python privé.
+Vérifier l'empreinte SSH directement avec le propriétaire du Pi. Créer une clé
+ED25519 de calcul distincte de la clé d'administration, et ajouter sa clé publique
+dans `authorized_keys` avec ces restrictions (adapter les chemins absolus) :
+
+```text
+restrict,command="/chemin/python3.12 -I /chemin/science_ssh.py --serve --profile /home/pi/.local/share/wcn/notebook" ssh-ed25519 CLE_PUBLIQUE_CALCUL
+```
+
+Le coordinateur envoie exclusivement `wcn-monte-carlo-v1` ; toute autre commande
+est refusée. Le fichier privé JSON du coordinateur doit avoir exactement les
+champs `host` (IPv4), `user`, `identity_file` et `known_hosts` (chemins absolus).
+Le fichier `known_hosts` dédié contient une seule entrée
+`<IPv4> ssh-ed25519 <clé-hôte-confirmée>`. Ne jamais y mettre une clé privée ni
+committer cette configuration. Le client SSH ignore les configurations globales,
+exige la clé dédiée et la vérification stricte de l'hôte ; aucun mot de passe
+n'est demandé par le calcul.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\wcn\notebook_portal.py --ssh-worker "$env:LOCALAPPDATA\WorldComputingNetwork\notebook\ssh-worker.json"
+```
+
+Le notebook Windows découvre le coordinateur local et affiche les workers avant
+consentement. Les groupes locaux et SSH sont calculés simultanément ; leurs index
+sont disjoints, puis les résultats sont triés et additionnés sans changer les graines.
+JSON et CSV distribués conservent worker et Python par lot. Un petit calcul peut
+n'utiliser que le CPU local. Le coût SSH et un Pi plus lent peuvent dégrader
+les performances : **aucune accélération n'est promise**.
+
+L'annulation laisse finir le groupe SSH déjà envoyé (maximum cinq lots,
+50 000 points), sans nouvelle soumission ensuite. Chaque appel SSH a un délai
+maximal de 12 secondes ; le worker distant a aussi des limites de durée/mémoire.
+Un échec SSH rend la simulation `failed`, avec erreur explicite et résultats
+partiels éventuels, jamais un repli local silencieux. Le verrou `cpu.lock` partagé
+empêche une simulation locale Pi et un groupe SSH de calculer en même temps dans
+le même profil : terminer l'un avant de lancer l'autre.
+
+Pour le démarrage automatique du Pi, utiliser deux services **utilisateur**
+distincts : `wcn-science.service` pour l'agent et `wcn-jupyter.service` pour
+JupyterLab, avec `WantedBy=default.target`, `Restart=on-failure` et `UMask=0077`.
+L'agent utilise son lanceur privé ; Jupyter utilise un environnement séparé,
+reste lié à `127.0.0.1`, avec authentification conservée. Activer explicitement
+la persistance avec `sudo loginctl enable-linger pi`, puis
+`systemctl --user enable --now wcn-science.service wcn-jupyter.service`.
+Ne pas remplacer le Python système ou ouvrir de port LAN.
+
+Accéder à Jupyter par un tunnel `ssh -N -L 8888:127.0.0.1:8888 pi@<IPv4>`,
+avec la **clé d'administration** et le fichier de confiance dédié (options
+`-i`, `IdentitiesOnly=yes`, `UserKnownHostsFile`, `StrictHostKeyChecking=yes`).
+La clé de calcul restreinte ne permet pas de tunnel. Conserver le jeton Jupyter
+hors du notebook et des journaux partagés. Un notebook sur le Pi utilise l'agent
+local du Pi, pas automatiquement le coordinateur Windows.
+
+Arrêter/désactiver les services avec
+`systemctl --user disable --now wcn-science.service wcn-jupyter.service`.
+Ne pas désactiver le linger si d'autres services utilisateur en dépendent.
+Pour revenir au calcul Windows local, arrêter seulement le coordinateur
+expérimental et le relancer sans `--ssh-worker`. L'installation stable reste intacte.
+
+#### Packages 2.9.0-preview.2 expérimentale, 2.8.0 stable et 2.7.0 LTS
 
 **La version stable courante est la 2.8.0 ; la 2.7.0 reste LTS.** Windows Full,
 Windows portable et Linux sont mis en avant sur le portail ; Windows Full

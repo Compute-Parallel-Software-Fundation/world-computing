@@ -16,8 +16,8 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.9.0-preview.1-x64.exe"
-PORTABLE = OUT / "WCN-Portable-2.9.0-preview.1-x64.zip"
+FULL = OUT / "WCN-Full-2.9.0-preview.2-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.9.0-preview.2-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
 
 
@@ -147,6 +147,7 @@ def stage_portal(folder: Path) -> None:
         "jobs.py",
         "attachments.py",
         "science.py",
+        "science_ssh.py",
         "wcn_notebook.py",
         "notebook_portal.py",
         "portal.html",
@@ -235,7 +236,7 @@ def main() -> None:
                 )
                 archive.writestr(
                     f"{PORTABLE.stem}/Notebook.cmd",
-                    '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0python\\python.exe" -I "%~dp0notebook_portal.py"\r\npause\r\n',
+                    '@echo off\r\ncd /d "%~dp0"\r\n"%~dp0python\\python.exe" -I "%~dp0notebook_portal.py" %*\r\npause\r\n',
                 )
         else:
             compiler = (
