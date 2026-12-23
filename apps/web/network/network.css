@@ -703,7 +703,7 @@ main .values {
 	box-shadow: 0 0 10px var(--green);
 }
 @media (max-width: 900px) {
-	.version-evolution {
+	#windows > .version-evolution {
 		grid-template-columns: 1fr;
 	}
 	.site-footer {
