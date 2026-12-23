@@ -681,9 +681,13 @@ main .values {
 .site-footer .brand-name {
 	color: var(--ink);
 }
-#site-footer.site-footer .footer-copy,
-#site-footer.site-footer .footer-note {
+#site-footer.site-footer .footer-copy {
 	font-size: 0.76rem;
+}
+#site-footer.site-footer .footer-note {
+	font-size: 0.6rem;
+	letter-spacing: normal;
+	text-transform: none;
 }
 .footer-status {
 	color: #b8ffea;
