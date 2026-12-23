@@ -10,7 +10,7 @@ from build_full import RELEASE, digest, download, stage_portal
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-NAME = "WCN-Linux-2.7.0-preview.1-x64"
+NAME = "WCN-Linux-2.8.0-x64"
 RUNTIMES = (
     (
         "python",
@@ -87,6 +87,8 @@ def main() -> None:
         names = (
             "portal.py",
             "jobs.py",
+            "attachments.py",
+            "LICENSE-pypdf",
             "portal.html",
             "portal.js",
             "portal.css",
@@ -94,6 +96,13 @@ def main() -> None:
             "cpsf.svg",
         )
         files = {name: (folder / name).read_text("utf-8") for name in names}
+        files.update(
+            {
+                path.relative_to(folder).as_posix(): path.read_text("utf-8")
+                for path in (folder / "pypdf").rglob("*")
+                if path.is_file()
+            }
+        )
         files["publishable.txt"] = match[1]
         for name in ("wcn.py", "LISEZMOI.txt"):
             files[name] = (HERE / "linux" / name).read_text("utf-8")

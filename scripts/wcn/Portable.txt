@@ -1,6 +1,5 @@
-WCN Windows x64 2.7.0-preview.1 - portable experimental, sans installation
-Client promu 2.7.0 LTS sans reconstruction ; nom et version technique
-2.7.0-preview.1 conserves. La 2.6.1 reste disponible en archive.
+WCN Windows x64 2.8.0 stable - portable, sans installation
+La 2.7.0 reste LTS ; ses packages et les anciennes versions sont conserves.
 
 Extrayez tout le ZIP dans un dossier personnel. Lancez Portail.cmd pour
 le monitoring et le chat. Choisissez CUDA ou Vulkan (pilote requis), puis
@@ -9,10 +8,20 @@ Le chat reste local. Quitter arrete le portail, fermer l'onglet ne suffit pas.
 Les watts sont ceux du GPU NVIDIA, pas du PC. Aucun modele inclus.
 Les modeles telecharges restent dans %LOCALAPPDATA%\WorldComputingNetwork\models.
 
-WCN.exe est le client de partage 2.7.0-preview.1. Il conserve son identite
+WCN.exe est le client de partage 2.8.0. Il conserve son identite
 dans le profil Windows, pas dans le ZIP. Ne lancez pas une autre edition
 en parallele. Quittez depuis l'icone de notification avant de supprimer
 ce dossier et desactivez au prealable le demarrage automatique si active.
+
+Chat : joindre PDF texte, DOCX, JSON, CSV, TXT ou Markdown, puis poser
+une question precise. 25 Mio par fichier, trois pieces, 8 millions de
+caracteres extraits et 500 pages PDF maximum. Textes UTF-8 uniquement.
+Sans OCR ni anciens .doc. DOCX : texte principal et tableaux, sans images,
+macros ou fichiers integres. Erreurs explicites pour fichiers illisibles.
+Documents en memoire de la session, sans envoi au reseau WCN ; Quitter
+les supprime. Retirer une piece reinitialise le chat ; Effacer les conserve.
+Jusqu'a six extraits cites, pas une lecture exhaustive. Echanges ecartes
+du contexte signales. Verifier les reponses et leurs references.
 
 Dans Chat IA, /classifier ouvre l'import CSV UTF-8 (256 Kio, 200 entrees,
 2000 caracteres par texte). Choisir la colonne et 2 a 8 categories, Preparer,

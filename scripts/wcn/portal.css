@@ -69,6 +69,33 @@ textarea {
 #classification [hidden] {
 	display: none;
 }
+.attachments label {
+	max-width: 100%;
+}
+#attachment-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	max-height: 18vh;
+	overflow: auto;
+	flex-shrink: 0;
+}
+.attachment {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+	max-width: 100%;
+	padding: 8px;
+	border: 1px solid #355476;
+	border-radius: 8px;
+	overflow-wrap: anywhere;
+}
+.document-sources {
+	display: block;
+	margin: 6px;
+	overflow-wrap: anywhere;
+	white-space: pre-line;
+}
 #job-progress {
 	width: 100%;
 }

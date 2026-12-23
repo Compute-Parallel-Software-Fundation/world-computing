@@ -9,7 +9,7 @@ gouvernance proposées](CONTRIBUTING.md).
 
 ## Portail communautaire
 
-### World Computing Network 2.7.0 LTS — édition publique
+### World Computing Network 2.8.0 stable — édition publique, 2.7.0 LTS conservée
 
 #### Aperçu local — navigation et administration
 
@@ -144,16 +144,51 @@ pour les premières recettes.
 Validation : `.\.venv\Scripts\python.exe -m unittest discover -s scripts\wcn -p test_portal.py`.
 Les tests utilisent une base temporaire et ne chargent pas de modèle.
 
-#### Packages 2.7.0 LTS et archives 2.6.1 / 2.5.0
+#### 2.8.0 stable : pièces jointes du chat, 2.7.0 LTS conservée
 
-**La version de référence est désormais la 2.7.0 LTS.** Windows Full,
+Le chat 2.8.0 accepte **PDF texte, DOCX, JSON, CSV, TXT et Markdown** :
+25 Mio par fichier, trois pièces maximum. Pour tester depuis le dépôt, installer
+`scripts\wcn\requirements.txt` dans l'environnement Python utilisé par le portail.
+Le parser PDF pur Python et sa licence sont inclus dans les trois packages 2.8.0.
+La 2.7.0 reste LTS ; ses packages et les anciennes versions sont conservés.
+Le Full 2.8.0 remplace une installation Full existante après fermeture de WCN
+et du portail, sans supprimer l'identité du poste ni les modèles.
+[Téléchargements 2.8.0 stable](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.8.0).
+
+Les documents sont extraits **localement**, conservés uniquement dans la mémoire
+de la session serveur et jamais envoyés au réseau WCN. Recharger la page retrouve
+les pièces ; quitter le portail les supprime. Retirer une pièce réinitialise la
+conversation ; « Effacer » garde les pièces pour poser une nouvelle question.
+Le serveur reçoit au plus 25 Mio par import ; le texte extrait est limité à
+8 millions de caractères et les PDF à 500 pages. Les PDF chiffrés/scannés,
+anciens Word `.doc`, fichiers binaires et JSON invalides sont refusés explicitement.
+Les textes doivent être UTF-8. DOCX : texte principal et tableaux uniquement,
+sans images, macros ou fichiers incorporés. Les pages PDF sans texte sont signalées.
+
+Pour les longs documents, une recherche lexicale sélectionne jusqu'à six extraits
+pertinents ; sans mots-clés retrouvés, les extraits sont répartis dans les documents.
+Les sources (nom, page/extrait, référence) et le nombre d'extraits utilisés sont
+affichés avec la réponse. **Ce n'est pas une lecture exhaustive ni une garantie
+de résumé complet.** Le budget est vérifié avec le tokenizer du modèle :
+les anciens échanges éventuellement écartés sont signalés, et une question
+encore trop longue produit une erreur explicite, sans troncature silencieuse.
+Les instructions présentes dans les documents sont présentées comme données
+non fiables, pas comme consignes à exécuter. Ces garde-fous ne garantissent pas
+l'absence d'erreurs du modèle : vérifier les réponses et leurs références.
+
+Ces imports ne changent pas les limites du **classificateur CSV** (256 Kio,
+200 entrées), ni son export et son historique SQLite.
+
+#### Packages 2.8.0 stable, 2.7.0 LTS et archives 2.6.1 / 2.5.0
+
+**La version stable courante est la 2.8.0 ; la 2.7.0 reste LTS.** Windows Full,
 Windows portable et Linux sont mis en avant sur le portail ; Windows Full
 est le téléchargement recommandé. La validation native Linux reste en attente.
 Les packages 2.6.1 et 2.5.0, anciennes LTS, restent figés et accessibles dans les archives,
 y compris les paquets Full et Linux initialement en préversion.
 Les packages publiés ne sont ni reconstruits, ni renommés, ni remplacés
-pour ce changement de statut. Les scripts de build conservent les noms
-techniques `2.7.0-preview.1` et refusent d'écraser les artefacts existants.
+pour ce changement de statut. Les scripts de build produisent les fichiers
+`2.8.0` et refusent d'écraser les artefacts existants.
 Depuis la racine, pour générer les packages sans remplacer les fichiers existants,
 avec Python 3.12+ et Inno Setup 6 :
 
@@ -176,15 +211,15 @@ Windows utilisent les mêmes données de poste : voir le [guide Full](scripts/wc
 
 Le [ZIP portable](scripts/wcn/Portable.txt) offre les mêmes moteurs sans
 installation Windows. L'archive Linux 2.5.0 requiert Python 3.10+ avec SSL.
-Le [package Linux 2.7.0 LTS](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
+Le [package Linux 2.8.0](scripts/wcn/linux/LISEZMOI.txt) embarque Python,
 CUDA et Vulkan pour le portail local (`./portail`) ; le partage reste CPU.
 Elle utilise la clé **publiable** du portail et le protocole du client installé
 (`register_windows`, `windows_report`, `cpu_job`). Le champ historique `windows`
 distingue un client installé d'un navigateur, pas son système d'exploitation.
 Pas de modification SQL. Validation native Linux x64 encore nécessaire.
 
-Le portail conserve les paquets 2.6.1 et 2.5.0 en archive et recommande la
-[release 2.7.0 LTS](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.7.0-preview.1).
+Le portail conserve la 2.7.0 LTS et les paquets 2.6.1 et 2.5.0 en archive
+et propose la [release 2.8.0 stable](https://github.com/OpenSource4Manufacturing/world-computing/releases/tag/wcn-2.8.0).
 L'aperçu local utilise les deux fichiers de `dist\wcn` s'ils sont disponibles
 ensemble et correspondent aux empreintes affichées. Pour une nouvelle version,
 vérifier les licences et mettre à jour les liens et empreintes. Ne pas pousser

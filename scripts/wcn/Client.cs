@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: System.Reflection.AssemblyVersion("2.7.0.1")]
+[assembly: System.Reflection.AssemblyVersion("2.8.0.0")]
 
 sealed partial class Client : Form
 {
@@ -250,7 +250,7 @@ sealed partial class Client : Form
 
     Client(bool background)
     {
-        Text = "World Computing Network · 2.7.0-preview.1";
+        Text = "World Computing Network · 2.8.0";
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(540, 665);
         AutoScroll = true;

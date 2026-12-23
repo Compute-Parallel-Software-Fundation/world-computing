@@ -5,15 +5,268 @@ import sqlite3
 import tempfile
 import threading
 import unittest
+import zipfile
 from http.client import HTTPConnection
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import quote
 
 import portal
+from attachments import MAX_FILE, Attachments
 from jobs import Jobs, read_csv
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 
 class PortalTests(unittest.TestCase):
+    @staticmethod
+    def pdf(text=None, encrypted=False):
+        writer = PdfWriter()
+        page = writer.add_blank_page(width=612, height=792)
+        if text:
+            font = DictionaryObject(
+                {
+                    NameObject("/Type"): NameObject("/Font"),
+                    NameObject("/Subtype"): NameObject("/Type1"),
+                    NameObject("/BaseFont"): NameObject("/Helvetica"),
+                }
+            )
+            page[NameObject("/Resources")] = DictionaryObject(
+                {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+            )
+            stream = DecodedStreamObject()
+            stream.set_data(f"BT /F1 12 Tf 20 700 Td ({text}) Tj ET".encode("ascii"))
+            page[NameObject("/Contents")] = writer._add_object(stream)
+        if encrypted:
+            writer.encrypt("secret")
+        output = io.BytesIO()
+        writer.write(output)
+        return output.getvalue()
+
+    @staticmethod
+    def docx(xml):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("word/document.xml", xml)
+        return output.getvalue()
+
+    def test_document_formats_and_relevant_passages(self):
+        manager = Attachments()
+        for name, content in [
+            ("résumé.PDF", self.pdf("Le code de validation est ORION-42.")),
+            (
+                "tableau.docx",
+                self.docx(
+                    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                    "<w:body><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Code ORION-42</w:t></w:r>"
+                    "</w:p></w:tc></w:tr></w:tbl></w:body></w:document>"
+                ),
+            ),
+            ("config.json", b'{"validation": "ORION-42"}'),
+        ]:
+            with self.subTest(name=name):
+                doc = manager.upload(name, content)
+                sources, total, matched = manager.retrieve(
+                    [doc["id"]], "Quel est le code de validation ORION ?"
+                )
+                self.assertTrue(matched)
+                self.assertGreater(total, 0)
+                self.assertIn("ORION-42", sources[0]["text"])
+                if name.endswith("PDF"):
+                    self.assertIn("page 1", sources[0]["location"])
+        with self.assertRaisesRegex(ValueError, "Trois"):
+            manager.upload("quatrieme.txt", b"test")
+        manager.remove(doc["id"])
+        with self.assertRaisesRegex(ValueError, "inconnue"):
+            manager.retrieve([doc["id"]], "code")
+        for name in ["table.csv", "notes.txt", "notes.md", "notes.markdown"]:
+            fresh = Attachments()
+            doc = fresh.upload(
+                name,
+                (
+                    "texte banal\n" * 300
+                    + "Le budget alloué au projet ORION est 742 euros."
+                ).encode(),
+            )
+            sources, _, matched = fresh.retrieve(
+                [doc["id"]], "Quel budget pour ORION ?"
+            )
+            self.assertTrue(matched)
+            self.assertIn("742", sources[0]["text"])
+            self.assertNotIn("extrait 1", sources[0]["location"])
+            sources, _, matched = fresh.retrieve([doc["id"]], "xyzxyz")
+            self.assertFalse(matched)
+            self.assertTrue(sources)
+        writer = PdfWriter()
+        writer.append(io.BytesIO(self.pdf("Code ORION-42")))
+        writer.add_blank_page(width=612, height=792)
+        output = io.BytesIO()
+        writer.write(output)
+        doc = Attachments().upload("mixte.pdf", output.getvalue())
+        self.assertIn("1 page(s) sans texte", doc["warning"])
+
+    def test_documents_reject_invalid_and_unreadable_inputs(self):
+        dtd = '<!DOCTYPE document [<!ENTITY x "secret">]><document>&x;</document>'
+        for name, content in [
+            ("old.doc", b"old"),
+            ("bad.pdf", b"not a PDF"),
+            ("scan.pdf", self.pdf()),
+            ("locked.pdf", self.pdf("secret", True)),
+            ("bad.json", b'{"broken":}'),
+            ("bad.json", b"[" * 2000),
+            ("bad.txt", b"\xff"),
+            ("binary.csv", b"\x00test"),
+            ("bad.docx", b"not a ZIP"),
+            ("bad.docx", self.docx("<broken")),
+            ("entities.docx", self.docx(dtd.encode("utf-16"))),
+            ("empty.txt", b"  \n"),
+            ("..\\outside.txt", b"test"),
+        ]:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                Attachments().upload(name, content)
+        for selection in ["", [None], ["missing", "missing"], ["missing"]]:
+            with self.subTest(selection=selection), self.assertRaises(ValueError):
+                Attachments().retrieve(selection, "question")
+
+    def test_attachment_upload_accepts_exactly_25_mib_and_rejects_more(self):
+        content = "\U0001f30d".encode("utf-8") * (MAX_FILE // 4)
+        manager = Attachments()
+        doc = manager.upload("grand.md", content)
+        self.assertEqual(doc["size"], MAX_FILE)
+        self.assertGreater(doc["chunks"], 1000)
+        with self.assertRaisesRegex(ValueError, "25 Mio"):
+            manager.upload("trop-grand.md", content + b"x")
+        with self.assertRaisesRegex(ValueError, "8 millions"):
+            Attachments().upload("trop-de-texte.txt", b"x" * 8_000_001)
+        with self.assertRaisesRegex(ValueError, "décompressé"):
+            Attachments().upload("bombe.docx", self.docx(b"x" * (MAX_FILE + 1)))
+
+    def test_attachment_api_authentication_limits_and_removal(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            portal.Portal(jobs_path=Path(folder) / "jobs.sqlite3") as server,
+        ):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+
+            def post(route, content, headers=None):
+                connection = HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+                try:
+                    connection.request("POST", route, content, headers or {})
+                    response = connection.getresponse()
+                    return response.status, response.read()
+                finally:
+                    connection.close()
+
+            try:
+                headers = {
+                    "Origin": server.origin,
+                    "X-WCN": server.key,
+                    "X-WCN-Filename": quote("état.json"),
+                }
+                self.assertEqual(post("/attachments/upload", b"{}", {})[0], 403)
+                self.assertEqual(
+                    post(
+                        "/attachments/upload",
+                        b"{}",
+                        {**headers, "Origin": "http://evil.invalid"},
+                    )[0],
+                    403,
+                )
+                self.assertEqual(
+                    post(
+                        "/attachments/upload",
+                        b"{}",
+                        {**headers, "Host": "evil.invalid"},
+                    )[0],
+                    403,
+                )
+                self.assertEqual(
+                    post(
+                        "/attachments/upload",
+                        b"",
+                        {**headers, "Content-Length": str(MAX_FILE + 1)},
+                    )[0],
+                    400,
+                )
+                status, raw = post(
+                    "/attachments/upload", b'{"code":"ORION-42"}', headers
+                )
+                doc = json.loads(raw)
+                self.assertEqual((status, doc["name"]), (200, "état.json"))
+                self.assertEqual(server.attachments.snapshot()[0]["id"], doc["id"])
+                self.assertIsNone(server.engine.process)
+                self.assertEqual(
+                    post("/attachments/remove", json.dumps({"id": doc["id"]}), headers)[
+                        0
+                    ],
+                    200,
+                )
+                self.assertEqual(server.attachments.snapshot(), [])
+                self.assertEqual(
+                    post("/attachments/remove", json.dumps({"id": doc["id"]}), headers)[
+                        0
+                    ],
+                    400,
+                )
+            finally:
+                server.shutdown()
+                thread.join(5)
+
+    def test_chat_context_budget_and_source_references(self):
+        engine = portal.Engine()
+        engine.process = type("Process", (), {"poll": lambda self: None})()
+        calls = []
+
+        def request(method, route, payload):
+            data = json.loads(payload)
+            if route == "/apply-template":
+                return {"prompt": json.dumps(data["messages"])}
+            if route == "/tokenize":
+                return {"tokens": [0] * (len(data["content"]) // 4)}
+            calls.append(data)
+            return {
+                "choices": [
+                    {
+                        "message": {"content": "ORION-42 [D1-E1]"},
+                        "finish_reason": "stop",
+                    }
+                ]
+            }
+
+        engine.request = request
+        manager = Attachments()
+        doc = manager.upload("projet.txt", b"Le code ORION-42 valide le projet.")
+        messages = [
+            {"role": "user", "content": "ancien " * 2200},
+            {"role": "assistant", "content": "ancien"},
+        ]
+        messages += [{"role": "user", "content": "Quel code valide le projet ?"}]
+        result = engine.chat(messages, manager, [doc["id"]])
+        self.assertEqual(result["history_removed"], 1)
+        self.assertEqual(result["sources"][0]["name"], "projet.txt")
+        self.assertIn("pas une lecture intégrale", result["notice"])
+        self.assertNotIn("ORION-42", calls[0]["messages"][0]["content"])
+        self.assertIn("ORION-42", calls[0]["messages"][-1]["content"])
+        self.assertEqual(calls[0]["messages"][0]["role"], "system")
+        self.assertLessEqual(engine.prompt_tokens(calls[0]["messages"]), 3500)
+        plain = engine.chat([{"role": "user", "content": "Bonjour"}], manager, [])
+        self.assertEqual((plain["sources"], plain["history_removed"]), ([], 0))
+        with self.assertRaisesRegex(ValueError, "trop longue"):
+            engine.chat([{"role": "user", "content": "x" * 15000}], manager, [])
+        with self.assertRaisesRegex(ValueError, "incorrecte"):
+            engine.chat([{"role": "user", "content": "question"}], manager, "")
+        manager = Attachments()
+        doc = manager.upload("long.txt", ("ORION " + "x " * 597).encode() * 6)
+        result = engine.chat(
+            [{"role": "user", "content": "ORION " + "x" * 5900}],
+            manager,
+            [doc["id"]],
+        )
+        self.assertGreater(len(result["sources"]), 0)
+        self.assertLess(len(result["sources"]), 6)
+        self.assertLessEqual(engine.prompt_tokens(calls[-1]["messages"]), 3500)
+
     def test_worker_start_failure_does_not_leave_engine_reserved(self):
         class Engine:
             lock = threading.Lock()

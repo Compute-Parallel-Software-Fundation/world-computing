@@ -36,6 +36,13 @@
     </div>
     <input id="local" autocomplete="off" placeholder="GGUF du catalogue déjà présent ? Chemin absolu sur ce PC (facultatif)" aria-label="Chemin du fichier GGUF local">
     <div class="row"><small role="status" id="state">Chat local · Aucun message envoyé au réseau WCN.</small><button id="classify">Classifier un CSV · expérimental</button><button id="clear">Effacer</button></div>
+    <div class="row attachments">
+      <label>Joindre des documents <input id="attachment-files" type="file" multiple accept=".pdf,.docx,.json,.csv,.txt,.md,.markdown"></label>
+      <small>25 Mio par fichier · 3 pièces maximum. PDF texte, DOCX, JSON, CSV, TXT, Markdown. Sans OCR ni anciens fichiers .doc.</small>
+    </div>
+    <small>Documents en mémoire pour cette session, sans envoi au réseau WCN. Les réponses utilisent des extraits, pas une lecture intégrale. Retirer une pièce réinitialise la conversation ; « Effacer » conserve les pièces.</small>
+    <div id="attachment-list" aria-label="Pièces jointes"></div>
+    <small id="attachment-notice" role="status" aria-live="polite"></small>
     <article id="classification" hidden>
       <div class="row"><b>Classification CSV · ce PC uniquement</b><button id="close-job" type="button">Masquer</button></div>
       <small>256 Kio, 200 entrées, 2 000 caractères par texte maximum. Textes et résultats conservés dans la base locale des traitements. Aucun envoi au réseau WCN. Préférez des données publiques ou synthétiques pour ce test.</small>

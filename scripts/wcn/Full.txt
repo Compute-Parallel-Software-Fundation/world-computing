@@ -1,9 +1,8 @@
-World Computing Network Full 2.7.0-preview.1 - Windows x64
-Client promu 2.7.0 LTS sans reconstruction. Nom et version technique
-2.7.0-preview.1 conserves ; les packages 2.6.1 restent disponibles.
+World Computing Network Full 2.8.0 stable - Windows x64
+La 2.7.0 reste LTS. Ses packages et les anciennes versions sont conserves.
 
 Menu Demarrer > WCN - Portail local et chat. Le double-clic sur l'icone
-WCN 2.5.0 garde le tableau de bord simple. Le portail Full est independant.
+WCN garde le tableau de bord simple. Le portail Full est independant.
 Monitoring : CPU, RAM et sondes NVIDIA via nvidia-smi. Les W et Wh concernent
 le GPU, pas tout le PC. Laissez l'onglet ouvert : historique en memoire,
 intervalles de plus de 8 secondes ignores, tiret si capteur indisponible.
@@ -32,6 +31,19 @@ L'outil utilise Python embarque et llama.cpp, sans serveur, ni envoi au reseau
 WCN. L'inference locale est independante des lots GPU communautaires.
 La limite thermique de ces lots ne s'applique pas a l'outil IA local.
 Ctrl+C interrompt l'inference.
+
+Pieces jointes du chat : PDF texte, DOCX, JSON, CSV, TXT, Markdown.
+Joindre les fichiers puis poser une question precise. 25 Mio par fichier,
+trois pieces maximum ; UTF-8 pour les textes, 8 millions de caracteres
+extraits maximum, 500 pages PDF maximum. Sans OCR ni anciens fichiers .doc.
+Les fichiers illisibles, binaires, chiffres et JSON invalides sont refuses.
+DOCX : texte principal et tableaux, sans images, macros ou fichiers integres.
+Les documents restent en memoire de la session, sans envoi au reseau WCN.
+Recharger retrouve les pieces ; Quitter les supprime. Retirer une piece
+reinitialise la conversation, Effacer garde les pieces. Jusqu'a six extraits
+sont recherches localement et cites : ce n'est pas une lecture exhaustive.
+Les echanges ecartes pour respecter le contexte sont signales.
+Verifier les reponses et les references : le modele peut se tromper.
 
 Classification CSV experimentale : dans Chat IA, saisir /classifier ou
 cliquer Classifier un CSV. Charger un modele, importer un CSV UTF-8 (virgule,

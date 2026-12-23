@@ -16,8 +16,8 @@ sys.path.insert(0, str(HERE.parent / "windows"))
 from runtime import RELEASE, download
 
 LIGHT = OUT / "WCN-2.5.0-x64.exe"
-FULL = OUT / "WCN-Full-2.7.0-preview.1-x64.exe"
-PORTABLE = OUT / "WCN-Portable-2.7.0-preview.1-x64.zip"
+FULL = OUT / "WCN-Full-2.8.0-x64.exe"
+PORTABLE = OUT / "WCN-Portable-2.8.0-x64.zip"
 LIGHT_HASH = "e14c522e8f190c9053863597af1bc6a856713d55ba509f142d394dd812bf7a7f"
 
 
@@ -145,6 +145,7 @@ def stage_portal(folder: Path) -> None:
     for name in (
         "portal.py",
         "jobs.py",
+        "attachments.py",
         "portal.html",
         "portal.js",
         "portal.css",
@@ -156,6 +157,21 @@ def stage_portal(folder: Path) -> None:
     )
     shutil.copyfile(HERE.parents[1] / "apps/web/network/cpsf.svg", folder / "cpsf.svg")
     shutil.copyfile(HERE / "wcn.ico", folder / "wcn.ico")
+    with zipfile.ZipFile(
+        download(
+            "https://files.pythonhosted.org/packages/22/9e/d1dfa9f3fe72390050fff365c34137aab93f9d46771046fdd33ba0281ada/pypdf-7.4.2-py3-none-any.whl",
+            "50c057d2928b337757944aff50d9da4f72666381f9f94f3684f490f1380bd3f7",
+        )
+    ) as archive:
+        for name in archive.namelist():
+            if name.startswith("pypdf/") and not name.endswith("/"):
+                archive.extract(name, folder)
+        license_name = next(
+            name
+            for name in archive.namelist()
+            if name.endswith(".dist-info/licenses/LICENSE")
+        )
+        (folder / "LICENSE-pypdf").write_bytes(archive.read(license_name))
 
 
 def check_runtime(folder: Path, python: Path) -> None:

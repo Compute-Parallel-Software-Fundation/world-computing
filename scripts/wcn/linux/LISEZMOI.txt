@@ -1,10 +1,9 @@
-WCN Linux x64 2.7.0-preview.1 - Ubuntu x64, certificats système requis.
-Client promu 2.7.0 LTS sans reconstruction ; nom et version technique
-2.7.0-preview.1 conservés. La 2.6.1 reste disponible en archive.
+WCN Linux x64 2.8.0 stable - Ubuntu x64, certificats système requis.
+La 2.7.0 reste LTS ; ses packages et les anciennes versions sont conservés.
 Extraction et exécution dans votre dossier personnel, sans sudo.
 
-  tar -xzf WCN-Linux-2.7.0-preview.1-x64.tar.gz
-  cd WCN-Linux-2.7.0-preview.1-x64
+  tar -xzf WCN-Linux-2.8.0-x64.tar.gz
+  cd WCN-Linux-2.8.0-x64
   ./portail
 
 Session graphique et navigateur requis. Python 3.14, llama.cpp CUDA 13.5
@@ -13,6 +12,16 @@ nvidia-smi. Watts et Wh du GPU uniquement. Chat local : choisissez le moteur
 et un Qwen3 du catalogue, indiquez le chemin absolu du fichier ou confirmez
 le téléchargement depuis Hugging Face dans ~/.local/share/wcn/models.
 Aucun modèle fourni. Utilisez Quitter pour fermer le serveur local.
+
+Chat : joindre PDF texte, DOCX, JSON, CSV, TXT ou Markdown, puis poser
+une question précise. 25 Mio par fichier, trois pièces, 8 millions de
+caractères extraits et 500 pages PDF maximum. Textes UTF-8 uniquement.
+Sans OCR ni anciens .doc. DOCX : texte principal et tableaux, sans images,
+macros ou fichiers intégrés. Erreurs explicites pour fichiers illisibles.
+Documents en mémoire de la session, sans envoi au réseau WCN ; Quitter
+les supprime. Retirer une pièce réinitialise le chat ; Effacer les conserve.
+Jusqu'à six extraits cités, pas une lecture exhaustive. Échanges écartés
+du contexte signalés. Vérifier les réponses et leurs références.
 
 Chat IA > /classifier : CSV UTF-8, colonne de texte et 2 à 8 catégories.
 Préparer valide sans calcul ; confirmer lance le traitement sur ce PC.

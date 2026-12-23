@@ -11,6 +11,7 @@ let samples = [],
 let job = null,
 	jobBusy = false,
 	importedCsv = null;
+let attachments = [], attachmentBusy = false;
 const jobActive = () => job && ["running", "cancelling"].includes(job.state);
 const jobPending = () => job && ["prepared", "running", "cancelling"].includes(job.state);
 async function api(route, data = {}) {
@@ -132,16 +133,22 @@ function controls() {
 		!!$("local").value.trim();
 	$("load").disabled =
 		busy || loaded || !model || (!model.present && !$("local").value.trim());
-	$("send").disabled = busy || !loaded || jobActive();
+	$("send").disabled = busy || attachmentBusy || !loaded || jobActive();
 	$("stop").disabled = jobActive() || (!busy && !loaded);
-	$("clear").disabled = busy;
-	$("quit").disabled = busy || jobActive();
+	$("clear").disabled = busy || attachmentBusy;
+	$("quit").disabled = busy || attachmentBusy || jobActive();
+	$("attachment-files").disabled = busy || attachmentBusy || jobActive() || attachments.length >= 3;
+	for (const button of $("attachment-list").querySelectorAll("button"))
+		button.disabled = busy || attachmentBusy || jobActive();
 	for (const id of ["csv-file", "csv-delimiter", "csv-categories", "csv-column", "inspect-csv", "prepare-job"])
 		$(id).disabled = busy || jobBusy || jobPending();
 	$("start-job").disabled = jobBusy || busy || !loaded || job?.state !== "prepared";
 	$("cancel-job").disabled = jobBusy || !jobPending() || job?.state === "cancelling";
 	for (const id of ["export-csv", "export-jsonl"])
 		$(id).disabled = jobBusy || !job || jobPending();
+	if (attachmentBusy)
+		for (const id of ["backend", "model", "local", "load", "download", "stop", "start-job", "prepare-job", "inspect-csv", "csv-file", "csv-delimiter", "csv-column", "csv-categories"])
+			$(id).disabled = true;
 }
 async function poll() {
 	try {
@@ -149,6 +156,10 @@ async function poll() {
 		if (closed) return;
 		loaded = row.loaded;
 		job = row.job;
+		if (!attachmentBusy) {
+			attachments = row.attachments;
+			renderAttachments();
+		}
 		renderJob();
 		row.time = Date.now();
 		samples = samples.filter((s) => s.time > row.time - 3600000);
@@ -193,9 +204,10 @@ function clearChat() {
 	messages = [];
 	$("messages").replaceChildren();
 	$("question").value = "";
+	$("attachment-notice").textContent = "";
 }
 async function run(route) {
-	if (busy) return;
+	if (busy || attachmentBusy) return;
 	const model = $("model").value;
 	if (
 		route === "download" &&
@@ -218,11 +230,17 @@ async function run(route) {
 	try {
 		if (route === "chat") {
 			const pending = [...messages, { role: "user", content: input }];
-			const response = await api("chat", { messages: pending });
-			messages = [...pending, { role: "assistant", content: response.answer }];
+			const response = await api("chat", { messages: pending, attachments: attachments.map((doc) => doc.id) });
+			messages = [...pending.slice(response.history_removed * 2), { role: "assistant", content: response.answer }];
 			const bubble = text("p", input);
 			bubble.className = "user";
 			$("messages").append(bubble, text("p", response.answer));
+			if (response.sources.length) {
+				const sources = text("small", response.sources.map((source) => `[${source.reference}] ${source.name} · ${source.location}`).join("\n"));
+				sources.className = "document-sources";
+				$("messages").append(sources);
+			}
+			$("attachment-notice").textContent = response.notice;
 			$("messages").scrollTop = $("messages").scrollHeight;
 			if ($("question").value.trim() === input) $("question").value = "";
 			$("state").textContent = `${model} · ${fmt(response.speed, "tokens/s")}`;
@@ -247,6 +265,67 @@ async function run(route) {
 		controls();
 	}
 }
+function renderAttachments() {
+	$("attachment-list").replaceChildren(...attachments.map((doc) => {
+		const item = document.createElement("div");
+		item.className = "attachment";
+		const remove = text("button", `Retirer ${doc.name}`);
+		remove.type = "button";
+		remove.onclick = () => removeAttachment(doc.id);
+		item.append(text("b", doc.name), text("small", `${fmt(doc.size / 2 ** 20, "Mio", 2)} · ${doc.chunks} extrait(s)`), remove);
+		if (doc.warning) item.append(text("small", doc.warning));
+		return item;
+	}));
+}
+async function removeAttachment(id) {
+	if (attachmentBusy || busy || jobActive()) return;
+	attachmentBusy = true;
+	controls();
+	try {
+		await api("attachments/remove", { id });
+		attachments = attachments.filter((doc) => doc.id !== id);
+		clearChat();
+		$("attachment-notice").textContent = "Pièce retirée de la mémoire ; conversation réinitialisée.";
+	} catch (error) {
+		$("attachment-notice").textContent = error.message;
+	} finally {
+		attachmentBusy = false;
+		renderAttachments();
+		controls();
+	}
+}
+$("attachment-files").onchange = async () => {
+	if (busy || attachmentBusy || jobActive()) return;
+	const files = Array.from($("attachment-files").files);
+	attachmentBusy = true;
+	controls();
+	let imported = 0;
+	try {
+		if (files.length + attachments.length > 3) throw new Error("Trois pièces jointes maximum.");
+		if (files.some((file) => !file.size || file.size > 25 * 2 ** 20)) throw new Error("Fichier vide ou supérieur à 25 Mio.");
+		for (const file of files) {
+			$("attachment-notice").textContent = `Lecture locale de ${file.name}…`;
+			const response = await fetch("/attachments/upload", {
+				method: "POST", headers: { "X-WCN": key, "X-WCN-Filename": encodeURIComponent(file.name), "Content-Type": "application/octet-stream" },
+				body: file,
+			});
+			if (response.status === 403) throw new Error("Relancez le portail depuis le menu Démarrer.");
+			const document = await response.json();
+			if (!response.ok) throw new Error(`${file.name} : ${document.error}`);
+			attachments.push(document);
+			imported += 1;
+			renderAttachments();
+		}
+		$("attachment-notice").textContent = `${imported} document(s) importé(s). Posez une question précise ; les extraits utilisés seront indiqués.`;
+	} catch (error) {
+		$("attachment-notice").textContent = `${imported} document(s) importé(s). ${error.message}`;
+	} finally {
+		attachmentBusy = false;
+		$("attachment-files").value = "";
+		renderAttachments();
+		controls();
+	}
+};
 for (const id of ["chat", "monitor"])
 	$(id).onclick = () => {
 		$("graphs").hidden = id === "chat";
