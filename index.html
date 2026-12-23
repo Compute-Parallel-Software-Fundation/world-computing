@@ -22,7 +22,7 @@
   <main>
     <section id="accueil" class="hero">
       <div>
-        <p class="tag"><i></i> Version 2.7.0 LTS</p>
+        <p class="tag"><i></i> 2.8.0 stable · 2.7.0 LTS</p>
         <h1>Le calcul, <br><em>en commun.</em></h1>
         <p class="intro">Un réseau mondial pour réunir les ressources de calcul des particuliers, des chercheurs et des organisations.</p>
         <div class="actions"><a class="button" href="#reseau">Comprendre le réseau →</a><a href="#compte">Rejoindre le réseau</a></div>
@@ -37,7 +37,7 @@
     </section>
     <section id="windows" class="install">
       <div class="download-intro">
-        <small>02 / Clients x64 · 2.7.0 LTS · version de référence</small>
+        <small>02 / Clients x64 · 2.8.0 stable · 2.7.0 LTS conservée</small>
         <h2>Votre PC, votre choix.</h2>
         <p>Sous Windows, installation par utilisateur, sans démarrage automatique. Dans <a href="#compte">Mes ordinateurs</a>, créez un code puis ouvrez World Computing Network depuis le menu Démarrer.</p>
         <p>Après accord, le client Windows envoie les capacités CPU, GPU, RAM et VRAM et sa présence toutes les cinq minutes. Chaque lot CPU ou GPU nécessite un accord distinct.</p>
@@ -50,7 +50,7 @@
         <div>
           <small>Évolution du client</small>
           <h3 id="version-evolution-title">Du réseau aux outils locaux.</h3>
-          <p>La 2.7.0 devient la référence LTS. Le client existant est conservé sans reconstruction ; les versions 2.6.1 et 2.5.0 restent disponibles en archive.</p>
+          <p>La 2.8.0 stable ajoute les documents au chat local. La 2.7.0 reste LTS, sans reconstruction de ses packages ; les versions 2.6.1 et 2.5.0 restent disponibles en archive.</p>
         </div>
         <ol>
           <li><b>2.0</b><span class="evolution-copy">Identité, sécurité RLS</span></li>
@@ -61,16 +61,43 @@
           <li><b>2.5</b><span class="evolution-copy">GPU · administration · ancienne LTS</span></li>
           <li><b>2.6.0</b><span class="evolution-copy">Full, Linux et portail local</span></li>
           <li><b>2.6.1</b><span class="evolution-copy">Ancienne LTS · chat, icône et lien local unifiés</span></li>
-          <li class="current lts"><b>2.7.0</b><span class="evolution-copy">LTS · classification CSV depuis le chat</span></li>
+          <li class="lts"><b>2.7.0</b><span class="evolution-copy">LTS · classification CSV depuis le chat</span></li>
+          <li class="current"><b>2.8.0</b><span class="evolution-copy">Stable · documents et extraits sourcés dans le chat</span></li>
         </ol>
       </section>
       <details class="local-previews" open>
-        <summary>2.7.0 LTS · version de référence · Classifier un CSV sur ce PC</summary>
+        <summary>2.8.0 stable · Documents dans le chat local</summary>
+        <p>Joignez PDF texte, DOCX, JSON, CSV, TXT et Markdown, jusqu’à 25 Mio par fichier et trois pièces maximum. L’extraction et la recherche des extraits restent sur ce PC ; les réponses indiquent les fichiers et pages/extraits utilisés. Thème bleu et classification CSV expérimentale conservés. Aucun modèle fourni, aucun envoi de ces documents au réseau WCN.</p>
+        <p>Limites : 8 millions de caractères extraits, 500 pages PDF, six extraits maximum par réponse — pas une lecture exhaustive. Pas d’OCR ni d’anciens fichiers .doc ; textes UTF-8. DOCX : texte principal et tableaux, sans images, macros ou fichiers incorporés. Les fichiers illisibles sont signalés. Documents en mémoire de la session : quitter le portail les supprime ; retirer une pièce réinitialise le chat. Vérifiez les réponses et leurs références.</p>
+        <p>Le Full remplace une installation Full existante après fermeture de WCN et du portail, sans supprimer l’identité du poste ni les modèles. Windows non signé ; Linux natif non testé. La 2.7.0 reste LTS et ses packages sont conservés ci-dessous.</p>
+        <div>
+          <article>
+            <small>Windows Full · stable · installateur recommandé</small>
+            <h3>Chat et documents locaux</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.8.0/WCN-Full-2.8.0-x64.exe">Télécharger (.exe · 679 Mo)</a>
+            <details><summary>SHA-256</summary><code>75ACE86F014E48D7B6B1B03814F417BAE424BDB2423C277106AE66AE795C3D08</code></details>
+          </article>
+          <article>
+            <small>Windows portable · stable</small>
+            <h3>Sans installation</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.8.0/WCN-Portable-2.8.0-x64.zip">Télécharger (.zip · 702 Mo)</a>
+            <details><summary>SHA-256</summary><code>C0AE8B62D37E1884BD3404487D8ADB28FFC1EDB9B137C6ADCC2BCAE8BDFA539F</code></details>
+          </article>
+          <article>
+            <small>Linux · Ubuntu x64 · stable</small>
+            <h3>Portail local et partage CPU</h3>
+            <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.8.0/WCN-Linux-2.8.0-x64.tar.gz">Télécharger (.tar.gz · 778 Mo)</a>
+            <details><summary>SHA-256</summary><code>8D08495A12C35AEAD62F71CD5ADA6F08C529B4430BA2124DC2905C3AF4DECBF3</code></details>
+          </article>
+        </div>
+      </details>
+      <details class="local-previews">
+        <summary>2.7.0 LTS · version de référence LTS · Classifier un CSV sur ce PC</summary>
         <p>Le client précédemment publié comme 2.7.0-preview.1 est promu LTS sans reconstruction. Les noms des fichiers, le tag de téléchargement et leurs empreintes restent inchangés. La classification utilise <code>/classifier</code> dans le chat local : import CSV UTF-8, catégories, confirmation avant calcul, progression, annulation et export CSV/JSONL. Aucun modèle fourni, aucun envoi de ces textes au réseau WCN.</p>
         <p>Limites : 256 Kio, 200 entrées, 2 000 caractères par texte. Textes et résultats conservés dans la base locale. Annulation après l’entrée en cours ; aucune reprise automatique après interruption. Vérifiez la qualité sur un jeu annoté. L’installateur Full remplace une installation Full existante ; quittez WCN et le portail avant installation. Windows non signé ; Linux natif non testé.</p>
         <div>
           <article>
-            <small>Windows Full · LTS · installateur recommandé</small>
+            <small>Windows Full · LTS conservée</small>
             <h3>Classification depuis le chat</h3>
             <a class="button" href="https://github.com/OpenSource4Manufacturing/world-computing/releases/download/wcn-2.7.0-preview.1/WCN-Full-2.7.0-preview.1-x64.exe">Télécharger (.exe · 678 Mo)</a>
             <details><summary>SHA-256</summary><code>6E230B58C5BD3C3DE194A50D22E64C702BDA055BFD367CA8B5AD76F2FEBD5A70</code></details>
@@ -288,7 +315,7 @@
   </main>
   <footer id="site-footer" class="site-footer">
     <div class="footer-brand"><img src="data:image/svg+xml,%3csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2096%2096'%20role='img'%20aria-labelledby='title'%3e%3ctitle%20id='title'%3eCompute%20Parallel%20Software%20Foundation%3c/title%3e%3cdefs%3e%3clinearGradient%20id='edge'%20x2='1'%20y2='1'%3e%3cstop%20stop-color='%2385f3ff'/%3e%3cstop%20offset='1'%20stop-color='%23438aff'/%3e%3c/linearGradient%3e%3clinearGradient%20id='core'%20x2='0'%20y2='1'%3e%3cstop%20stop-color='%23ffc2e5'/%3e%3cstop%20offset='1'%20stop-color='%23ff519d'/%3e%3c/linearGradient%3e%3c/defs%3e%3cg%20fill='none'%20stroke-linecap='round'%20stroke-linejoin='round'%20stroke-width='10'%3e%3cpath%20stroke='%232867ef'%20d='m10%2066%2038%2021%2038-21'/%3e%3cpath%20stroke='%23439eff'%20d='m10%2048%2038%2021%2038-21'/%3e%3cpath%20stroke='url(%23edge)'%20d='M86%2030%2048%209%2010%2030l38%2021%2015-8'/%3e%3c/g%3e%3cpath%20fill='url(%23core)'%20d='m48%2021%2016%209-16%209-16-9z'/%3e%3ccircle%20cx='85'%20cy='30'%20r='7'%20fill='%23ff86c2'/%3e%3c/svg%3e" width="30" height="30" alt=""><span class="footer-wordmark"><b class="brand-name">World Computing Network</b><small class="footer-copy">Calcul distribué, consentement explicite.</small></span></div>
-    <span class="footer-status"><i></i> 2.7.0 LTS · réseau public</span>
+    <span class="footer-status"><i></i> 2.8.0 stable · 2.7.0 LTS · réseau public</span>
     <small class="footer-note">Développé par Compute Parallel Software Foundation</small>
   </footer>
 </body>
